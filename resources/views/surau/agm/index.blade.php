@@ -19,7 +19,7 @@
                         <i class="fa-solid fa-calendar-days me-1"></i> MESYUARAT AGUNG TAHUNAN (AGM)
                     </div>
                     <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
-                    <small class="text-white-50">Setiap sesi meliputi dua tahun: Bil. 1 (tahun pertama) dan Bil. 2 (tahun kedua).</small>
+                    <small class="text-white-50">Setiap sesi meliputi tempoh pelantikan dua tahun: Bil. 1 (tahun pelantikan AJK) dan Bil. 2 (tahun kedua).</small>
                 </div>
             </div>
             <a href="{{ route('surau.agm.create') }}" class="btn btn-light fw-bold flex-shrink-0">
@@ -60,9 +60,27 @@
                     <span class="badge {{ $sesi->committees_count ? 'bg-success' : 'bg-warning text-dark' }}">
                         {{ $sesi->committees_count ? $sesi->committees_count . ' AJK' : 'AJK BELUM DIISI' }}
                     </span>
-                    <a href="{{ $semasa ? route('surau.jawatankuasa.edit') : route('surau.jawatankuasa.edit', ['sesi' => $sesi->id]) }}" class="btn btn-sm btn-outline-primary fw-semibold">
-                        <i class="fa-solid fa-users me-1"></i> {{ $semasa ? 'Senarai AJK' : 'Lihat AJK' }}
-                    </a>
+                    @php
+                        $bil1 = $sesi->mesyuarat->firstWhere('bilangan', 1);
+                    @endphp
+                    @if($semasa)
+                        @if($bil1 && $bil1->kehadiran_count > 0)
+                            <a href="{{ route('surau.agm.keputusan.index', $bil1) }}#ajk" class="btn btn-sm btn-outline-primary fw-semibold">
+                                <i class="fa-solid fa-users me-1"></i> {{ $sesi->committees_count ? 'Senarai AJK (AGM Bil. 1)' : 'Lantik AJK (AGM Bil. 1)' }}
+                            </a>
+                        @endif
+                    @else
+                        <a href="{{ route('surau.jawatankuasa.edit', ['sesi' => $sesi->id]) }}" class="btn btn-sm btn-outline-secondary fw-semibold">
+                            <i class="fa-solid fa-users me-1"></i> Lihat AJK
+                        </a>
+                    @endif
+                    <form action="{{ route('surau.agm.sesi.destroy', $sesi) }}" method="POST" class="form-padam-sesi d-inline" data-label="Sesi {{ $sesi->label }}">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold" title="Padam Sesi &amp; Bersihkan Draf Kewangan">
+                            <i class="fa-solid fa-trash-can me-1"></i> Padam Sesi
+                        </button>
+                    </form>
                 </div>
             </div>
             <div class="card-body p-3 p-md-4">
@@ -77,15 +95,22 @@
                                     </span>
                                     @if($m && $m->dikunciPengesahan())
                                         @php [$lbl, $cls, $ikon] = $m->labelStatusPengesahan(); @endphp
-                                        <a href="{{ route('surau.agm.pengesahan.index', $m) }}" class="badge {{ $cls }} text-decoration-none" title="Lihat status pengesahan JAWI">
-                                            <i class="fa-solid {{ $ikon }} me-1"></i>{{ $lbl }}
-                                        </a>
+                                        <div class="d-flex align-items-center gap-1.5">
+                                            <a href="{{ route('surau.agm.pengesahan.index', $m) }}" class="badge {{ $cls }} text-decoration-none" title="Lihat status pengesahan JAWI">
+                                                <i class="fa-solid {{ $ikon }} me-1"></i>{{ $lbl }}
+                                            </a>
+                                            <form action="{{ route('surau.agm.destroy', $m) }}" method="POST" class="form-padam-agm d-inline" data-label="Bil. {{ $bil }} ({{ $m->tahun }}) sesi {{ $sesi->label }}">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-outline-danger p-1 px-2" title="Padam Rekod Mesyuarat"><i class="fa-solid fa-trash"></i></button>
+                                            </form>
+                                        </div>
                                     @elseif($m)
                                         <div class="d-flex gap-1">
                                             <a href="{{ route('surau.agm.edit', $m) }}" class="btn btn-sm btn-outline-primary" title="Kemaskini">
                                                 <i class="fa-solid fa-pen"></i>
                                             </a>
-                                            <form action="{{ route('surau.agm.destroy', $m) }}" method="POST" class="form-padam-agm" data-label="Bil. {{ $bil }} ({{ $m->tahun }}) sesi {{ $sesi->label }}">
+                                            <form action="{{ route('surau.agm.destroy', $m) }}" method="POST" class="form-padam-agm d-inline" data-label="Bil. {{ $bil }} ({{ $m->tahun }}) sesi {{ $sesi->label }}">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Padam"><i class="fa-solid fa-trash"></i></button>
@@ -152,21 +177,44 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    // Padam Mesyuarat
     document.querySelectorAll('.form-padam-agm').forEach(form => {
         form.addEventListener('submit', function (e) {
             e.preventDefault();
             const label = form.dataset.label;
             const teruskan = () => form.submit();
             if (typeof Swal === 'undefined') {
-                if (confirm(`Padam rekod Mesyuarat ${label}?`)) teruskan();
+                if (confirm(`Padam rekod Mesyuarat ${label}? Draf kewangan kosong yang berkaitan turut akan dibersihkan.`)) teruskan();
                 return;
             }
             Swal.fire({
                 icon: 'warning',
                 title: 'Padam Rekod Mesyuarat?',
-                html: `Rekod Mesyuarat <strong>${label}</strong> beserta senarai jemputannya akan dipadam.`,
+                html: `Rekod Mesyuarat <strong>${label}</strong> akan dipadam.<br><small class="text-muted mt-2 d-block"><i class="fa-solid fa-circle-info me-1 text-primary"></i>Jika tiada transaksi kewangan aktif, draf rekod modul kewangan yang berkaitan turut akan dibersihkan secara automatik.</small>`,
                 showCancelButton: true,
                 confirmButtonText: 'Ya, Padam',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#dc2626',
+            }).then(r => { if (r.isConfirmed) teruskan(); });
+        });
+    });
+
+    // Padam Sesi Keseluruhan
+    document.querySelectorAll('.form-padam-sesi').forEach(form => {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const label = form.dataset.label;
+            const teruskan = () => form.submit();
+            if (typeof Swal === 'undefined') {
+                if (confirm(`Padam ${label} beserta semua rekod mesyuarat, senarai AJK dan draf kewangan kosong?`)) teruskan();
+                return;
+            }
+            Swal.fire({
+                icon: 'warning',
+                title: `Padam ${label}?`,
+                html: `Semua rekod mesyuarat di bawah <strong>${label}</strong> dan senarai AJK sesi ini akan dipadam.<br><small class="text-danger mt-2 d-block fw-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i>Draf modul kewangan bagi tahun sesi ini turut akan dibersihkan daripada senarai tahun kewangan.</small>`,
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Padam Sesi',
                 cancelButtonText: 'Batal',
                 confirmButtonColor: '#dc2626',
             }).then(r => { if (r.isConfirmed) teruskan(); });

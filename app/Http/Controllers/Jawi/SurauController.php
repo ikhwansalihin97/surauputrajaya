@@ -56,6 +56,24 @@ class SurauController extends Controller
         return view('admin.jawi.surau.create', compact('masjids', 'users'));
     }
 
+    public function show(Surau $surau)
+    {
+        $surau->load([
+            'masjid',
+            'user',
+            'committees',
+            'agmSesi.mesyuarat',
+            'pertukaranPentadbir.kepada',
+            'application',
+        ]);
+
+        $sesiSemasa = $surau->sesiSemasa();
+        $penamaAkaun = $surau->penamaAkaunSemasa();
+        $penamaJson = $surau->penama_akaun ? json_decode($surau->penama_akaun, true) : null;
+
+        return view('admin.jawi.surau.show', compact('surau', 'sesiSemasa', 'penamaAkaun', 'penamaJson'));
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([

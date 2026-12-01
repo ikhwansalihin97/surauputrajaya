@@ -5,10 +5,22 @@
         ?? ''
     );
 
-    $isAdmin     = in_array($activeRole, ['admin', 'pentadbir sistem']);
-    $isJawi      = in_array($activeRole, ['jawi', 'pentadbir jawi']);
-    $isMasjid    = in_array($activeRole, ['masjid', 'pentadbir masjid']);
+    $isAdmin      = in_array($activeRole, ['admin', 'pentadbir sistem']);
+    $isJawi       = in_array($activeRole, ['jawi', 'pentadbir jawi']);
+    $isMasjid     = in_array($activeRole, ['masjid', 'pentadbir masjid']);
+    $isSurau      = $activeRole === 'surau' || ($activeRole === '' && auth()->user()->hasRole('surau'));
+    $isBendahari  = $activeRole === 'bendahari' || ($activeRole === '' && auth()->user()->hasRole('bendahari'));
+    $isPengerusi  = $activeRole === 'pengerusi' || ($activeRole === '' && auth()->user()->hasRole('pengerusi'));
+    $isPemeriksa  = $activeRole === 'pemeriksa' || ($activeRole === '' && auth()->user()->hasRole('pemeriksa'));
     $isAdminOrJawi = $isAdmin || $isJawi;
+
+    $activeSurau = null;
+    $surauProfileLocked = false;
+    if ($isSurau) {
+        $activeSurau = auth()->user()->activeSurau();
+        $surauProfileLocked = $activeSurau
+            && $activeSurau->status_maklumat !== 'DIKEMASKINI_SEPENUHNYA';
+    }
 
     $pendingCount = 0;
     if ($isAdminOrJawi) {
@@ -19,30 +31,35 @@
     $isRoute = fn($pattern) => request()->routeIs($pattern);
 @endphp
 
-<div class="d-flex flex-column h-100 py-3 px-2" style="color:#475569;">
+<div class="d-flex flex-column h-100 py-3 px-2"
+     style="color:#475569;"
+     @if($surauProfileLocked) data-surau-profile-locked="true" @endif>
 
-    {{-- ── Brand mark ── --}}
-    <!-- <div class="px-2 mb-4 text-center">
-        <div class="d-inline-flex align-items-center gap-2">
-            <div class="rounded-2 d-flex align-items-center justify-content-center"
-                 style="width:32px;height:32px;background-color:#1e40af;flex-shrink:0;">
-                <i class="fa-solid fa-kaaba" style="font-size:0.78rem;color:#fff;"></i>
-            </div>
-            <div class="text-start">
-                <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:#e2e8f0;">E-SURAU</div>
-                <div style="font-size:0.60rem;color:#475569;letter-spacing:0.04em;">PANEL PENTADBIRAN</div>
-            </div>
-        </div>
-    </div> -->
+    @if($surauProfileLocked)
+        <style>
+            [data-surau-profile-locked] nav a:not([data-profile-allowed]) {
+                opacity: 0.45;
+                cursor: not-allowed;
+                pointer-events: none;
+                filter: grayscale(0.35);
+            }
+        </style>
+    @endif
 
     {{-- ── Nav items ── --}}
-    <nav class="flex-grow-1" style="overflow-y:auto;">
+    <nav class="flex-grow-1" style="overflow-y:auto;"
+         @if($surauProfileLocked)
+             aria-label="Lengkapkan maklumat surau untuk membuka menu"
+             onclick="if (!event.target.closest('a[data-profile-allowed]')) { event.preventDefault(); }"
+         @endif>
         <ul class="nav flex-column gap-1 list-unstyled m-0 p-0">
 
             {{-- Dashboard --}}
             @php
                 $dashRoute = $isMasjid ? 'admin.masjid.dashboard' : 'dashboard';
-                $dashActive = $isMasjid ? $isRoute('admin.masjid.dashboard') : $isRoute('dashboard');
+                $dashActive = $isMasjid
+                    ? $isRoute('admin.masjid.dashboard')
+                    : ($isRoute('dashboard') || $isRoute('pemeriksa.dashboard') || $isRoute('pengerusi.dashboard'));
             @endphp
             <li>
                 <a href="{{ route($dashRoute) }}"
@@ -54,28 +71,14 @@
 
             {{-- ── PENGURUSAN (Admin & JAWI) ── --}}
             @if($isAdminOrJawi)
-                <!-- <li class="sidebar-section-label mt-3">Pengurusan</li>
-
-                <li>
-                    <a href="{{ route('admin.permohonan.index') }}"
-                       class="sidebar-nav-link {{ $isRoute('admin.permohonan.*') ? 'active' : '' }}">
-                        <i class="fa-solid fa-folder-open nav-icon"></i>
-                        <span class="flex-grow-1">Permohonan Surau</span>
-                        @if($pendingCount > 0)
-                            <span class="badge rounded-pill ms-auto"
-                                  style="background-color:#dc2626;font-size:0.67rem;padding:2px 6px;">{{ $pendingCount }}</span>
-                        @endif
-                    </a>
-                </li> -->
-
                 @if($isAdmin)
-                <li>
-                    <a href="{{ route('admin.users.index') }}"
-                       class="sidebar-nav-link {{ $isRoute('admin.users.*') ? 'active' : '' }}">
-                        <i class="fa-solid fa-users nav-icon"></i>
-                        <span>Pengurusan Pengguna</span>
-                    </a>
-                </li>
+                    <li>
+                        <a href="{{ route('admin.users.index') }}"
+                           class="sidebar-nav-link {{ $isRoute('admin.users.*') ? 'active' : '' }}">
+                            <i class="fa-solid fa-users nav-icon"></i>
+                            <span>Pengurusan Pengguna</span>
+                        </a>
+                    </li>
                 @endif
             @endif
 
@@ -129,8 +132,9 @@
             @endif
 
             {{-- ── PENTADBIR SURAU ── --}}
-            @if(!$isAdmin && !$isJawi && !$isMasjid)
-                <li class="sidebar-section-label mt-3">Surau Saya</li>
+            @if($isSurau)
+                <li class="sidebar-section-label mt-3">Pentadbir Surau</li>
+
                 @if(\App\Models\SurauPertukaranPentadbir::where('kepada_user_id', auth()->id())->aktif()->exists()
                     || request()->routeIs('pertukaran-pentadbir.*'))
                     <li>
@@ -141,49 +145,118 @@
                         </a>
                     </li>
                 @endif
-                @if(\App\Models\Surau::where('user_id', auth()->id())->exists())
-                    <li>
-                        <a href="{{ route('surau.maklumat.edit') }}"
-                           class="sidebar-nav-link {{ $isRoute('surau.maklumat.*') ? 'active' : '' }}">
-                            <i class="fa-solid fa-pen-to-square nav-icon"></i>
-                            <span>Kemaskini Maklumat Surau</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ route('surau.agm.index') }}"
-                           class="sidebar-nav-link {{ $isRoute('surau.agm.*') ? 'active' : '' }}">
-                            <i class="fa-solid fa-people-roof nav-icon"></i>
-                            <span>Mesyuarat Agung Tahunan</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ route('surau.jawatankuasa.edit') }}"
-                           class="sidebar-nav-link {{ $isRoute('surau.jawatankuasa.*') ? 'active' : '' }}">
-                            <i class="fa-solid fa-users nav-icon"></i>
-                            <span>Maklumat Jawatankuasa</span>
-                            @unless(auth()->user()->activeSurau()?->agmSesi()->exists())
-                                <i class="fa-solid fa-lock ms-auto small text-muted" title="Rekod Mesyuarat AGM terlebih dahulu"></i>
-                            @endunless
-                        </a>
-                    </li>
-                @endif
+
+                <li>
+                    <a href="{{ route('surau.maklumat.edit') }}"
+                       data-profile-allowed="true"
+                       class="sidebar-nav-link {{ $isRoute('surau.maklumat.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-pen-to-square nav-icon"></i>
+                        <span>Kemaskini Maklumat Surau</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('surau.agm.index') }}"
+                       class="sidebar-nav-link {{ $isRoute('surau.agm.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-people-roof nav-icon"></i>
+                        <span>Mesyuarat Agung Tahunan</span>
+                    </a>
+                </li>
+                <li>
+                    <span class="sidebar-nav-link text-muted opacity-50" style="cursor: not-allowed;" title="Pelantikan &amp; pengemaskinian AJK diuruskan melalui Mesyuarat AGM Bil. 1">
+                        <i class="fa-solid fa-users nav-icon"></i>
+                        <span class="flex-grow-1">Maklumat Jawatankuasa</span>
+                        <i class="fa-solid fa-lock ms-auto small text-muted" title="Melalui AGM Bil. 1"></i>
+                    </span>
+                </li>
             @endif
 
+            {{-- ── BENDAHARI ── --}}
+            @if($isBendahari)
+                <li class="sidebar-section-label mt-3">Kewangan Surau</li>
+                <li>
+                    <a href="{{ route('surau.kewangan_v2.index') }}"
+                       class="sidebar-nav-link {{ ($isRoute('surau.kewangan_v2.index') && request()->routeIs('surau.kewangan_v2.index')) ? 'active' : '' }}">
+                        <i class="fa-solid fa-chart-pie nav-icon text-primary"></i>
+                        <span class="flex-grow-1">Pengurusan Kewangan</span>
+                        <span class="badge bg-primary text-white ms-auto" style="font-size: 0.65rem;">Lejar</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('surau.kewangan_v2.tahunan.index') }}"
+                       class="sidebar-nav-link {{ $isRoute('surau.kewangan_v2.tahunan.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-calendar-days nav-icon text-success"></i>
+                        <span class="flex-grow-1">Kewangan Tahunan</span>
+                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle ms-auto" style="font-size: 0.65rem;">Tahunan</span>
+                    </a>
+                </li>
+            @endif
+
+            {{-- ── PENGERUSI ── --}}
+            @if($isPengerusi)
+                <li class="sidebar-section-label mt-3">Pengurusan Pengerusi</li>
+                @php
+                    $pengerusiSurau = auth()->user()->activeSurau();
+                    $pengerusiV2Menunggu = 0;
+                    $pengerusiV2PenyataMenunggu = 0;
+                    if ($pengerusiSurau) {
+                        $pengerusiV2Menunggu = \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $pengerusiSurau->id)
+                            ->where('status', 'MENUNGGU')
+                            ->count();
+
+                        $pengerusiV2PenyataMenunggu = \App\Models\SurauKewanganV2PenyataTahunan::where('surau_id', $pengerusiSurau->id)
+                            ->where('status_pengerusi', 'MENUNGGU')
+                            ->count();
+                    }
+                @endphp
+                <li>
+                    <a href="{{ route('pengerusi.pengesahan.index') }}"
+                       class="sidebar-nav-link {{ ($isRoute('pengerusi.pengesahan.*') || $isRoute('pengerusi.aliran_v2.*')) ? 'active' : '' }}">
+                        <i class="fa-solid fa-calendar-check nav-icon"></i>
+                        <span class="flex-grow-1">Pengesahan Bulanan</span>
+                        @if($pengerusiV2Menunggu > 0)
+                            <span class="badge bg-warning text-dark ms-auto">{{ $pengerusiV2Menunggu }}</span>
+                        @endif
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('pengerusi.penyata_v2.show', (int) date('Y')) }}"
+                       class="sidebar-nav-link {{ $isRoute('pengerusi.penyata_v2.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-file-signature nav-icon"></i>
+                        <span class="flex-grow-1">Pengesahan Penyata Tahunan</span>
+                        @if($pengerusiV2PenyataMenunggu > 0)
+                            <span class="badge bg-danger text-white ms-auto">Perlu Sah</span>
+                        @endif
+                    </a>
+                </li>
+            @endif
+
+            {{-- ── PEMERIKSA KIRA-KIRA ── --}}
+            @if($isPemeriksa)
+                <li class="sidebar-section-label mt-3">Semakan Audit</li>
+                <li>
+                    <a href="{{ route('pemeriksa.audit_v2.index') }}"
+                       class="sidebar-nav-link {{ $isRoute('pemeriksa.audit_v2.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-clipboard-list nav-icon text-primary"></i>
+                        <span class="flex-grow-1">Audit Penyata</span>
+                    </a>
+                </li>
+            @endif
 
             <li class="sidebar-section-label mt-3">Keselamatan</li>
 
             @if($isAdmin)
-            <li>
-                <a href="{{ route('admin.audit-logs.index') }}"
-                   class="sidebar-nav-link {{ ($isRoute('admin.audit-logs.*') || $isRoute('admin.audit.*')) ? 'active' : '' }}">
-                    <i class="fa-solid fa-clock-rotate-left nav-icon"></i>
-                    <span>Audit Trail</span>
-                </a>
-            </li>
+                <li>
+                    <a href="{{ route('admin.audit-logs.index') }}"
+                       class="sidebar-nav-link {{ ($isRoute('admin.audit-logs.*') || $isRoute('admin.audit.*')) ? 'active' : '' }}">
+                        <i class="fa-solid fa-clock-rotate-left nav-icon"></i>
+                        <span>Audit Trail</span>
+                    </a>
+                </li>
             @endif
 
             <li>
                 <a href="{{ route('2fa.setup') }}"
+                   data-profile-allowed="true"
                    class="sidebar-nav-link {{ $isRoute('2fa.setup') ? 'active' : '' }}">
                     <i class="fa-solid fa-shield-halved nav-icon" style="color:{{ $isRoute('2fa.setup') ? '#fff' : '#f59e0b' }};"></i>
                     <span class="flex-grow-1">Tetapan 2FA</span>
@@ -195,23 +268,4 @@
 
         </ul>
     </nav>
-
-    {{-- ── User info (bottom) ── --}}
-    <!-- <div class="mt-auto px-2 pt-3" style="border-top:1px solid #dbeafe;">
-        <div class="d-flex align-items-center gap-2">
-            <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                 style="width:32px;height:32px;background-color:#1e40af;">
-                <i class="fa-solid fa-user" style="font-size:0.72rem;color:#fff;"></i>
-            </div>
-            <div class="overflow-hidden">
-                <div class="text-truncate fw-semibold" style="font-size:0.80rem;color:#1e3a8a;max-width:160px;">
-                    {{ auth()->user()->name }}
-                </div>
-                <div class="text-uppercase font-monospace" style="font-size:0.60rem;color:#64748b;letter-spacing:0.06em;">
-                    {{ session('active_role') ?? auth()->user()->roles->first()?->slug ?? 'PENGGUNA' }}
-                </div>
-            </div>
-        </div>
-    </div> -->
-
 </div>

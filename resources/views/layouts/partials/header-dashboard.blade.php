@@ -46,6 +46,18 @@
                     'label' => 'Pentadbir Surau',
                     'color' => '#d97706',
                 ],
+                'pengerusi' => [
+                    'label' => 'Pengerusi Surau',
+                    'color' => '#4338ca',
+                ],
+                'bendahari' => [
+                    'label' => 'Bendahari Surau',
+                    'color' => '#059669',
+                ],
+                'pemeriksa' => [
+                    'label' => 'Pemeriksa Kira-Kira',
+                    'color' => '#0284c7',
+                ],
                 default => [
                     'label' => 'Pengguna',
                     'color' => '#475569',
@@ -123,8 +135,8 @@
                                 $isActive = session('active_role') == $role->slug;
                                 $rIcon = match($role->slug) {
                                     'admin'  => 'fa-user-shield',
-                                    'masjid' => 'fa-mosque',
                                     'jawi'   => 'fa-building-columns',
+                                    'masjid' => 'fa-mosque',
                                     'surau'  => 'fa-kaaba',
                                     default  => 'fa-user-gear'
                                 };

@@ -26,7 +26,7 @@
                             <p>Tuan/Puan <strong>{{ $application->pemohon_nama }}</strong>,</p>
                             <p>Merujuk kepada permohonan pendaftaran surau bagi <strong>{{ $application->nama_surau }}</strong> (No. Rujukan: <code style="background:#eff6ff; color:#1e40af; padding:3px 8px; border-radius:4px; font-family:monospace; font-weight:bold; border:1px solid #bfdbfe;">{{ $application->reference_no }}</code>).</p>
 
-                            <p>Dukacita dimaklumkan bahawa fail <strong>Minit Mesyuarat Penubuhan / AGM</strong> (Tahun {{ $minit->tahun_minit ?? date('Y') }}) yang dimuat naik didapati <strong style="color:#dc2626;">DITOLAK / TIDAK DISAHKAN</strong> oleh pihak JAWI atas sebab berikut:</p>
+                            <p>Dimaklumkan bahawa fail <strong>Minit Mesyuarat Penubuhan / AGM</strong> (Tahun {{ $minit->tahun_minit ?? date('Y') }}) yang dimuat naik didapati <strong style="color:#dc2626;">DITOLAK / TIDAK DISAHKAN</strong> oleh pihak JAWI atas sebab berikut:</p>
 
                             <!-- ULASAN BOX -->
                             <div style="background-color:#fef2f2; border-left:4px solid #dc2626; border-top:1px solid #fecaca; border-right:1px solid #fecaca; border-bottom:1px solid #fecaca; padding:16px 18px; margin:20px 0; border-radius:0 8px 8px 0; color:#991b1b;">
@@ -38,8 +38,8 @@
 
                             <!-- CTA BUTTON -->
                             <div style="text-align:center; margin:30px 0;">
-                                <a href="{{ route('permohonan.semak') }}" style="background-color:#1e40af; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
-                                    Muat Naik Semula Minit Mesyuarat &rarr;
+                                <a href="{{ route('login') }}" style="background-color:#1e40af; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
+                                    Log Masuk Sistem &rarr;
                                 </a>
                             </div>
 

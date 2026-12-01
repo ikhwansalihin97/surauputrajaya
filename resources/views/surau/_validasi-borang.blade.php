@@ -25,7 +25,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const reasonFor = (el) => {
         const v = el.validity;
         if (v.valueMissing) return 'wajib diisi';
-        if (v.patternMismatch) return 'hanya boleh mengandungi nombor';
+        if (v.tooShort) return `mestilah tepat ${el.minLength} digit`;
+        if (v.patternMismatch) return 'mestilah tepat 12 digit nombor sahaja';
         if (v.rangeUnderflow) return `mestilah sekurang-kurangnya ${el.min}`;
         if (v.rangeOverflow) return `tidak boleh melebihi ${el.max}`;
         if (v.stepMismatch) return 'nilai perpuluhan tidak sah';
@@ -54,7 +55,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
         form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
 
-        if (invalid.length === 0) return;
+        if (invalid.length === 0) {
+            // Borang sah: matikan butang simpan serta-merta (synchronous) sebelum submit
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-75', 'disabled');
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan...';
+            }
+            return; // biar borang submit seperti biasa
+        }
 
         e.preventDefault();
         invalid.forEach(el => el.classList.add('is-invalid'));

@@ -98,7 +98,7 @@ class KemaskiniController extends Controller
 
             // Dokumen sedia ada dibawa ke draf (fail yang sama, tidak disalin).
             // Senarai AJK dijana semula semasa dihantar; minit mesyuarat mesti baharu.
-            foreach ($current->documents->where('jenis_dokumen', '!=', 'SALINAN_SENARAI_AJK') as $document) {
+            foreach ($current->documents->whereNotIn('jenis_dokumen', ['SALINAN_SENARAI_AJK', 'MINIT_MESYUARAT']) as $document) {
                 $copy = $document->replicate();
                 $copy->application_id = $draft->id;
                 $copy->save();
@@ -215,12 +215,12 @@ class KemaskiniController extends Controller
             }
 
             if ($request->hasFile('minit_mesyuarat')) {
-                $draft->meetingMinutes()->delete();
-                ApplicationMeetingMinutes::create([
-                    'application_id'    => $draft->id,
-                    'tahun_minit'       => date('Y'),
-                    'fail_path'         => $request->file('minit_mesyuarat')->store('minit_mesyuarat', 'public'),
-                    'status_pengesahan' => 'DALAM_SEMAKAN',
+                $draft->documents()->where('jenis_dokumen', 'MINIT_MESYUARAT')->delete();
+                ApplicationDocument::create([
+                    'application_id' => $draft->id,
+                    'jenis_dokumen'  => 'MINIT_MESYUARAT',
+                    'fail_path'      => $request->file('minit_mesyuarat')->store('dokumen_surau', 'public'),
+                    'fail_nama_asal' => $request->file('minit_mesyuarat')->getClientOriginalName(),
                 ]);
             }
         });
@@ -315,7 +315,8 @@ class KemaskiniController extends Controller
     private function rules(Request $request, Application $draft, bool $isSubmit): array
     {
         $ajkCount   = count($request->input('ajk_nama', []));
-        $hasMinutes = $draft->meetingMinutes()->exists();
+        $hasMinutes = $draft->documents()->where('jenis_dokumen', 'MINIT_MESYUARAT')->exists()
+            || $draft->meetingMinutes()->exists();
 
         return [
             'nama_surau'              => ['required', 'string', 'max:255'],

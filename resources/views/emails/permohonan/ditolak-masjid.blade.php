@@ -24,7 +24,7 @@
                         <td style="padding:30px;">
                             <p style="margin-top:0;">Assalamu'alaikum WBT dan Salam Sejahtera,</p>
                             <p>Tuan/Puan <strong>{{ $application->pemohon_nama }}</strong>,</p>
-                            <p>Dukacita dimaklumkan bahawa permohonan pendaftaran surau anda telah <strong>DITOLAK / TIDAK DISAHKAN</strong> di peringkat Pentadbir Masjid Kariah.</p>
+                            <p>Dimaklumkan bahawa permohonan pendaftaran surau anda telah <strong>DITOLAK / TIDAK DISAHKAN</strong> di peringkat Pentadbir Masjid Kariah.</p>
 
                             <!-- SUMMARY TABLE -->
                             <table width="100%" cellpadding="10" cellspacing="0" style="border-collapse:collapse; margin:20px 0; font-size:14px; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">
@@ -64,8 +64,8 @@
 
                             <!-- CTA BUTTON -->
                             <div style="text-align:center; margin:30px 0;">
-                                <a href="{{ route('permohonan.semak') }}" style="background-color:#1e40af; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
-                                    Semak Status Permohonan &rarr;
+                                <a href="{{ route('login') }}" style="background-color:#1e40af; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
+                                    Log Masuk Sistem &rarr;
                                 </a>
                             </div>
 

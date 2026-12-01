@@ -134,7 +134,11 @@ class Application extends Model
 
     public function meetingMinutes()
     {
-        return $this->hasMany(ApplicationMeetingMinutes::class);
+        if (\Illuminate\Support\Facades\Schema::hasTable('application_meeting_minutes')) {
+            return $this->hasMany(ApplicationMeetingMinutes::class);
+        }
+
+        return $this->hasMany(ApplicationDocument::class)->where('jenis_dokumen', 'MINIT_MESYUARAT');
     }
 
     public function user()

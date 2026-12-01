@@ -95,7 +95,11 @@
             <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Sesi Semasa
         </a>
     @else
-    @include('surau._borang-ajk', ['kembaliUrl' => route('dashboard')])
+        @include('surau._borang-ajk', [
+            'kembaliUrl' => route('dashboard'),
+            'senaraiKehadiran' => $senaraiKehadiran,
+            'mesyuarat' => $bil1,
+        ])
     @endif
 </div>
 

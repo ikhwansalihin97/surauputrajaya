@@ -7,7 +7,7 @@
     $tahunMula = (int) old('tahun_mula', $tahunMula);
     $bilangan  = (int) old('bilangan', $mesyuarat->bilangan ?: 1);
     $tahunIni  = now()->year;
-    $pilihan   = range($tahunIni + 1, $tahunIni - 10);
+    $pilihan   = range($tahunIni + 2, $tahunIni - 10);
     // Sertakan sesi sedia ada di luar julat lalai
     $pilihan = collect($pilihan)->merge(array_keys($sesiSedia))->push($tahunMula)->unique()->sortDesc()->values()->all();
 
@@ -23,26 +23,31 @@
     }
 @endphp
 
-<div class="container py-4" style="max-width: 860px;">
+<div class="container py-4">
 
     @include('surau._pemilih')
 
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
         <div class="hero-shape-1"></div>
         <div class="hero-shape-2"></div>
-        <div class="d-flex align-items-center position-relative">
-            <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                <i class="fa-solid fa-calendar-plus fa-lg"></i>
-            </div>
-            <div>
-                <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
-                    <i class="fa-solid fa-people-roof me-1"></i> MESYUARAT AGUNG TAHUNAN (AGM)
+        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 position-relative">
+            <div class="d-flex align-items-center">
+                <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
+                    <i class="fa-solid fa-calendar-plus fa-lg"></i>
                 </div>
-                <h4 class="fw-bold mb-0 text-white">
-                    {{ $edit ? "Kemaskini Mesyuarat Bil. {$mesyuarat->bilangan} ({$mesyuarat->tahun})" : 'Rekod Mesyuarat AGM' }}
-                </h4>
-                <small class="text-white-50">{{ $surau->nama_surau }}</small>
+                <div>
+                    <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
+                        <i class="fa-solid fa-people-roof me-1"></i> MESYUARAT AGUNG TAHUNAN (AGM)
+                    </div>
+                    <h4 class="fw-bold mb-0 text-white">
+                        {{ $edit ? "Kemaskini Mesyuarat Bil. {$mesyuarat->bilangan} ({$mesyuarat->tahun})" : 'Rekod Mesyuarat AGM' }}
+                    </h4>
+                    <small class="text-white-50">{{ $surau->nama_surau }}</small>
+                </div>
             </div>
+            <a href="{{ route('surau.agm.index') }}" class="btn btn-light fw-bold flex-shrink-0">
+                <i class="fa-solid fa-arrow-left me-1"></i> Senarai Mesyuarat AGM
+            </a>
         </div>
     </div>
 
@@ -70,11 +75,11 @@
                 <i class="fa-solid fa-calendar-days me-2 text-primary"></i>Sesi &amp; Bilangan Mesyuarat
             </div>
             <div class="card-body p-4">
-                <div class="row g-3">
+                <div class="row g-3 mb-4">
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold small">Sesi <span class="text-danger">*</span></label>
+                        <label class="form-label fw-semibold small">Tahun Pelantikan <span class="text-danger">*</span></label>
                         @if($edit)
-                            <input type="text" class="form-control" value="{{ $mesyuarat->sesi->label }}" disabled>
+                            <input type="text" class="form-control" value="{{ $mesyuarat->sesi->tahun_mula }}" disabled>
                             <input type="hidden" id="tahunMula" value="{{ $tahunMula }}">
                         @else
                             <select name="tahun_mula" id="tahunMula" class="form-select @error('tahun_mula') is-invalid @enderror" required>
@@ -83,32 +88,64 @@
                                         $st = $statusSesi[$t];
                                         $penuh = count($st['direkod']) >= 2;
                                         $tutup = $st['bertindih'] || $penuh;
-                                        $nota = $st['bertindih'] ? ' — bertindih dengan sesi ' . $st['bertindih'] . '/' . ($st['bertindih'] + 1)
+                                        $nota = $st['bertindih'] ? ' — bertindih dengan sesi ' . $st['bertindih'] . '/' . ($st['bertindih'] + 2)
                                               : ($penuh ? ' — Bil. 1 & Bil. 2 telah direkodkan'
                                               : ($st['sedia'] ? ' — sesi sedia ada' : ''));
                                     @endphp
                                     <option value="{{ $t }}" data-direkod="{{ implode(',', $st['direkod']) }}"
-                                        {{ $tahunMula === $t ? 'selected' : '' }} {{ $tutup ? 'disabled' : '' }}>{{ $t }}/{{ $t + 1 }}{{ $nota }}</option>
+                                        {{ $tahunMula === $t ? 'selected' : '' }} {{ $tutup ? 'disabled' : '' }}>
+                                        {{ $t }} (Sesi {{ $t }}/{{ $t + 2 }}){{ $nota }}
+                                    </option>
                                 @endforeach
                             </select>
-                            <div class="form-text">Sesi dua tahun. Cth: 2026/2027. Sesi yang bertindih dengan sesi sedia ada tidak boleh dipilih.</div>
+                            <div class="form-text">Tahun pelantikan AJK baharu (tahun mesyuarat Bil. 1 diadakan).</div>
                         @endif
                     </div>
                     <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Maklumat Sesi (Dikira Automatik)</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light text-primary"><i class="fa-solid fa-calendar-check"></i></span>
+                            <input type="text" id="paparanSesi" class="form-control bg-light fw-bold text-primary"
+                                   value="{{ $edit ? $mesyuarat->sesi->label : ($tahunMula . '/' . ($tahunMula + 2)) }}" readonly>
+                        </div>
+                        <div class="form-text">Tempoh pelantikan 2 tahun: <span id="labelTempoh">{{ $tahunMula }} hingga {{ $tahunMula + 2 }}</span>.</div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12">
                         <label class="form-label fw-semibold small">Bilangan Mesyuarat <span class="text-danger">*</span></label>
                         @if($edit)
                             <input type="text" class="form-control" value="Bil. {{ $mesyuarat->bilangan }} ({{ $mesyuarat->tahun }})" disabled>
                             <input type="hidden" id="bilanganTetap" value="{{ $bilangan }}">
                         @else
-                            <div class="btn-group w-100" role="group">
-                                @foreach([1, 2] as $bil)
-                                    <input type="radio" class="btn-check" name="bilangan" id="bil{{ $bil }}" value="{{ $bil }}" {{ $bilangan === $bil ? 'checked' : '' }} required>
-                                    <label class="btn btn-outline-primary fw-semibold" for="bil{{ $bil }}">
-                                        Bil. {{ $bil }} (<span class="tahun-bil" data-bil="{{ $bil }}">{{ $tahunMula + $bil - 1 }}</span>)<span class="bil-direkod d-none" data-bil="{{ $bil }}"> &check; direkod</span>
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <input type="radio" class="btn-check" name="bilangan" id="bil1" value="1" {{ $bilangan === 1 ? 'checked' : '' }} required>
+                                    <label class="btn btn-outline-primary text-start w-100 p-3 h-100" for="bil1">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold fs-6">Bil. 1 (<span class="tahun-bil" data-bil="1">{{ $tahunMula }}</span>)</span>
+                                            <span class="bil-direkod badge bg-success d-none" data-bil="1"><i class="fa-solid fa-check me-1"></i>Direkodkan</span>
+                                        </div>
+                                        <div class="small text-muted">Tahun Pertama: Pelantikan AJK &amp; Pentadbir baharu bagi sesi <span class="sesi-bil-label">{{ $tahunMula }}/{{ $tahunMula + 2 }}</span>.</div>
                                     </label>
-                                @endforeach
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="radio" class="btn-check" name="bilangan" id="bil2" value="2" {{ $bilangan === 2 ? 'checked' : '' }} required>
+                                    <label class="btn btn-outline-primary text-start w-100 p-3 h-100" for="bil2">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold fs-6">Bil. 2 (<span class="tahun-bil" data-bil="2">{{ $tahunMula + 1 }}</span>)</span>
+                                            <span class="bil-direkod badge bg-success d-none" data-bil="2"><i class="fa-solid fa-check me-1"></i>Direkodkan</span>
+                                        </div>
+                                        <div class="small text-muted">Tahun Kedua: Pembentangan Minit &amp; Laporan Kewangan (tiada pemilihan AJK).</div>
+                                    </label>
+                                </div>
                             </div>
                             @error('bilangan')<div class="small text-danger mt-1">{{ $message }}</div>@enderror
+                            <div class="alert alert-info border-0 rounded-2 p-2 mt-2 mb-0 small d-flex align-items-center">
+                                <i class="fa-solid fa-circle-info me-2 text-info fs-6"></i>
+                                <span>Tahun <strong id="tahunSeterusnya">{{ $tahunMula + 2 }}</strong> akan menjadi <strong>Bil. 1</strong> bagi sesi baharu (<strong id="sesiSeterusnya">{{ $tahunMula + 2 }}/{{ $tahunMula + 4 }}</strong>) yang memerlukan pelantikan semula AJK.</span>
+                            </div>
                         @endif
                     </div>
                 </div>
@@ -184,6 +221,23 @@ document.addEventListener('DOMContentLoaded', function () {
         const bilEl = document.querySelector('input[name="bilangan"]:checked') || document.getElementById('bilanganTetap');
         const bil = parseInt(bilEl?.value || '1', 10);
         const tahun = mula + bil - 1;
+
+        // Kemaskini paparan sesi automatik (cth: 2026/2028)
+        const sesiLabel = `${mula}/${mula + 2}`;
+        const paparanSesi = document.getElementById('paparanSesi');
+        if (paparanSesi) paparanSesi.value = sesiLabel;
+
+        const labelTempoh = document.getElementById('labelTempoh');
+        if (labelTempoh) labelTempoh.textContent = `${mula} hingga ${mula + 2}`;
+
+        document.querySelectorAll('.sesi-bil-label').forEach(el => el.textContent = sesiLabel);
+
+        const tahunSeterusnya = document.getElementById('tahunSeterusnya');
+        if (tahunSeterusnya) tahunSeterusnya.textContent = mula + 2;
+
+        const sesiSeterusnya = document.getElementById('sesiSeterusnya');
+        if (sesiSeterusnya) sesiSeterusnya.textContent = `${mula + 2}/${mula + 4}`;
+
         document.querySelectorAll('.tahun-bil').forEach(el => el.textContent = mula + parseInt(el.dataset.bil, 10) - 1);
         tahunTarikh.textContent = tahun;
         tarikh.min = `${tahun}-01-01`;

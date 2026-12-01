@@ -152,22 +152,7 @@ class AdminPermohonanController extends Controller
 
         // 1. Semakan khas jika pegawai meluluskan permohonan
         if ($request->status === 'APPROVED') {
-            // A. Semak fail Minit Mesyuarat jika wujud
-            if ($application->meetingMinutes->isNotEmpty()) {
-                $hasDisahkanMinit = $application->meetingMinutes
-                    ->where('status_pengesahan', 'DISAHKAN')
-                    ->isNotEmpty();
-
-                $hasPendingMinit = $application->meetingMinutes
-                    ->whereIn('status_pengesahan', ['DALAM_SEMAKAN', 'PENDING'])
-                    ->isNotEmpty();
-
-                if (!$hasDisahkanMinit || $hasPendingMinit) {
-                    return back()->with('error', 'Gagal meluluskan permohonan! Sila pastikan fail Minit Mesyuarat telah disahkan (DISAHKAN) terlebih dahulu.');
-                }
-            }
-
-            // B. Semak sama ada temujanji lawatan tapak telah diatur / dibuat
+            // Semak sama ada temujanji lawatan tapak telah diatur / dibuat
             $hasAppointment = $application->appointment !== null || $application->appointments->isNotEmpty();
             if (!$hasAppointment) {
                 return back()->with('error', 'Gagal meluluskan permohonan! Lawatan tapak belum diatur. Permohonan hanya boleh diluluskan selepas lawatan tapak dibuat.');
@@ -255,8 +240,13 @@ class AdminPermohonanController extends Controller
             $application->user_id = $user->id;
             $application->save();
 
-            // Wujudkan / kemaskini rekod rasmi surau (jadual suraus)
-            \App\Models\Surau::syncFromApprovedApplication($application, $previousApproved);
+            // Wujudkan / kemaskini rekod rasmi surau (jadual suraus) beserta No. Rujukan JAWI
+            $noRujukanJawi = trim((string) $request->input('no_rujukan_jawi', ''));
+            \App\Models\Surau::syncFromApprovedApplication(
+                $application,
+                $previousApproved,
+                $noRujukanJawi !== '' ? $noRujukanJawi : null
+            );
 
             // Serahan pentadbir: pentadbir lama kehilangan peranan surau jika tidak lagi mentadbir surau lain
             $previousAdmin = $previousApproved?->user;
@@ -428,14 +418,18 @@ class AdminPermohonanController extends Controller
         abort_unless((int) $application->user_id === (int) Auth::id(), 403, 'Anda tidak dibenarkan memuat naik minit bagi permohonan ini.');
 
         if ($request->hasFile('fail_minit')) {
-            $path = $request->file('fail_minit')->store('minit_mesyuarat', 'public');
+            $path = $request->file('fail_minit')->store('dokumen_surau', 'public');
 
-            \App\Models\ApplicationMeetingMinutes::create([
-                'application_id' => $request->application_id,
-                'tahun_minit' => date('Y'),
-                'fail_path' => $path,
-                'status_pengesahan' => 'DALAM_SEMAKAN'
-            ]);
+            \App\Models\ApplicationDocument::updateOrCreate(
+                [
+                    'application_id' => $request->application_id,
+                    'jenis_dokumen'  => 'MINIT_MESYUARAT',
+                ],
+                [
+                    'fail_path'      => $path,
+                    'fail_nama_asal' => $request->file('fail_minit')->getClientOriginalName(),
+                ]
+            );
         }
 
         return back()->with('success', 'Minit mesyuarat berjaya dimuat naik.');

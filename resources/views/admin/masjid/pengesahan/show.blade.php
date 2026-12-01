@@ -479,6 +479,7 @@
 
                                 // 2. Formatkan pemetaan tajuk untuk paparan mesra pengguna
                                 $labelMapping = [
+                                    'MINIT_MESYUARAT'   => 'Minit Mesyuarat Penubuhan',
                                     'IC_PENGERUSI'      => 'Salinan IC Pengerusi',
                                     'IC_SETIAUSAHA'     => 'Salinan IC Setiausaha',
                                     'IC_BENDAHARI'      => 'Salinan IC Bendahari',
@@ -527,57 +528,6 @@
                             <div class="col-12">
                                 <div class="p-3 border rounded bg-light text-center text-muted small">
                                     <i class="fa-solid fa-folder-xmark me-1"></i> Tiada fail dokumen sokongan dimuat naik.
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-
-                    <!-- Sub-Seksyen B: Minit Mesyuarat dengan Butang Sahkan -->
-                    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
-                        <i class="fa-solid fa-clipboard-list me-1 text-success"></i> Minit Mesyuarat Penubuhan
-                    </h6>
-
-                    <div class="row g-3">
-                        @if(isset($application->meetingMinutes) && $application->meetingMinutes->count() > 0)
-                            @foreach($application->meetingMinutes as $minut)
-                                @php
-                                    $minutPath = $minut->fail_path ?? $minut->file_path;
-                                @endphp
-                                <div class="col-12">
-                                    <div class="p-3 border rounded bg-light d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                                        <div class="overflow-hidden">
-                                            <div class="fw-bold small text-dark">
-                                                Minit Mesyuarat Penubuhan {{ $minut->tahun_minit ? "({$minut->tahun_minit})" : '' }}
-                                            </div>
-                                           <div class="text-muted small">
-                                                Status Pengesahan: 
-                                                @if($minut->status_pengesahan === 'DISAHKAN')
-                                                    <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i> DISAHKAN</span>
-                                                @elseif($minut->status_pengesahan === 'DITOLAK')
-                                                    <span class="badge bg-danger"><i class="fa-solid fa-xmark me-1"></i> DITOLAK</span>
-                                                @else
-                                                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-clock me-1"></i> DALAM SEMAKAN</span>
-                                                @endif
-                                            </div>
-                                        </div>
-
-                                        <!-- Tindakan Muat Turun & Borang Pengesahan Mini -->
-                                        <div class="d-flex align-items-center gap-2">
-                                            @if($minutPath)
-                                                <a href="{{ asset('storage/' . $minutPath) }}" target="_blank" class="btn btn-sm btn-outline-dark">
-                                                    <i class="fa-solid fa-download me-1"></i> Lihat Fail
-                                                </a>
-                                            @endif
-
-                                            
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        @else
-                            <div class="col-12">
-                                <div class="p-3 border rounded bg-light text-center text-muted small">
-                                    <i class="fa-solid fa-folder-xmark me-1"></i> Tiada fail minit mesyuarat dimuat naik.
                                 </div>
                             </div>
                         @endif

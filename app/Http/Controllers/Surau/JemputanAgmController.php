@@ -8,6 +8,8 @@ use App\Models\EmailLog;
 use App\Models\Surau;
 use App\Models\SurauAgmJemputan;
 use App\Models\SurauAgmMesyuarat;
+use App\Models\SurauCommittee;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +83,113 @@ class JemputanAgmController extends Controller
 
         return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
             ->with('success', "{$rows->count()} jemputan telah ditambah ke senarai. Klik Hantar untuk menghantar e-mel jemputan.");
+    }
+
+    /**
+     * Masukkan semua senarai AJK bagi sesi AGM berkenaan ke dalam senarai jemputan secara automatik
+     */
+    public function importAjk(SurauAgmMesyuarat $mesyuarat)
+    {
+        $surau = $this->authorizeMesyuarat($mesyuarat);
+
+        $sesi = $mesyuarat->sesi;
+        if (!$sesi) {
+            return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
+                ->with('error', 'Sesi mesyuarat tidak ditemui.');
+        }
+
+        $ajkList = SurauCommittee::where('agm_sesi_id', $sesi->id)
+            ->whereNotNull('email')
+            ->where('email', '!=', '')
+            ->get();
+
+        if ($ajkList->isEmpty()) {
+            return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
+                ->with('error', 'Tiada rekod AJK berserta e-mel dijumpai bagi sesi ini.');
+        }
+
+        $emelSedia = $mesyuarat->jemputan()->pluck('email')->map(fn($e) => strtolower(trim($e)))->all();
+        $ditambah = 0;
+
+        DB::transaction(function () use ($mesyuarat, $ajkList, $emelSedia, &$ditambah) {
+            foreach ($ajkList as $ajk) {
+                $email = strtolower(trim($ajk->email));
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    continue;
+                }
+                if (in_array($email, $emelSedia, true)) {
+                    continue;
+                }
+
+                $mesyuarat->jemputan()->create([
+                    'nama' => trim($ajk->nama),
+                    'email' => $email,
+                    'created_by' => Auth::id(),
+                ]);
+                $emelSedia[] = $email;
+                $ditambah++;
+            }
+        });
+
+        $this->log($surau, $mesyuarat, "{$ditambah} AJK ditambah ke senarai jemputan");
+
+        if ($ditambah === 0) {
+            return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
+                ->with('warning', 'Semua AJK sesi ini telah pun berada dalam senarai jemputan.');
+        }
+
+        return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
+            ->with('success', "{$ditambah} orang AJK sesi {$sesi->label} telah berjaya dimasukkan ke dalam senarai jemputan.");
+    }
+
+    /**
+     * Masukkan Pegawai JAWI ke dalam senarai jemputan secara automatik
+     */
+    public function importJawi(SurauAgmMesyuarat $mesyuarat)
+    {
+        $surau = $this->authorizeMesyuarat($mesyuarat);
+
+        $jawiUsers = User::whereHas('roles', fn ($q) => $q->where('slug', 'jawi'))
+            ->where('is_active', true)
+            ->get();
+
+        if ($jawiUsers->isEmpty()) {
+            return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
+                ->with('error', 'Tiada akaun Pegawai JAWI aktif dijumpai dalam sistem.');
+        }
+
+        $emelSedia = $mesyuarat->jemputan()->pluck('email')->map(fn($e) => strtolower(trim($e)))->all();
+        $ditambah = 0;
+
+        DB::transaction(function () use ($mesyuarat, $jawiUsers, $emelSedia, &$ditambah) {
+            foreach ($jawiUsers as $user) {
+                $email = strtolower(trim($user->email));
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    continue;
+                }
+                if (in_array($email, $emelSedia, true)) {
+                    continue;
+                }
+
+                $mesyuarat->jemputan()->create([
+                    'nama' => trim($user->name) . ' (Pegawai JAWI)',
+                    'email' => $email,
+                    'created_by' => Auth::id(),
+                ]);
+                $emelSedia[] = $email;
+                $ditambah++;
+            }
+        });
+
+        $this->log($surau, $mesyuarat, "{$ditambah} Pegawai JAWI ditambah ke senarai jemputan");
+
+        if ($ditambah === 0) {
+            return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
+                ->with('warning', 'Semua Pegawai JAWI telah pun berada dalam senarai jemputan.');
+        }
+
+        return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
+            ->with('success', "{$ditambah} orang Pegawai JAWI telah berjaya dimasukkan ke dalam senarai jemputan.");
     }
 
     public function destroy(SurauAgmMesyuarat $mesyuarat, SurauAgmJemputan $jemputan)

@@ -1,479 +1,373 @@
 @extends('layouts.app')
 
 @section('content')
+<div class="container py-4">
 
-{{-- ── 1. Hero Welcome Banner Pentadbir Sistem ── --}}
-<div class="hero-welcome-card p-4 mb-4 shadow-sm">
-    <div class="hero-shape-1"></div>
-    <div class="hero-shape-2"></div>
-    <div class="row align-items-center position-relative">
+    {{-- ── 1. HERO BANNER PENTADBIR SISTEM ── --}}
+    <div class="hero-welcome-card p-4 mb-4 shadow-sm">
+        <div class="hero-shape-1"></div>
+        <div class="hero-shape-2"></div>
+        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
+            <div class="d-flex align-items-center">
+                <div class="rounded-3 p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm"
+                     style="width: 56px; height: 56px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.28);">
+                    <i class="fa-solid fa-server fa-2xl"></i>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                        <span class="badge bg-white bg-opacity-25 px-2.5 py-1 text-white fw-semibold" style="font-size:0.72rem; letter-spacing:0.04em;">
+                            <i class="fa-solid fa-shield-halved me-1"></i> PANEL PUSAT KAWALAN PENTADBIR SISTEM
+                        </span>
+                        <span class="badge bg-white text-primary px-2.5 py-1 fw-bold" style="font-size:0.72rem;">
+                            <i class="fa-solid fa-calendar-day me-1"></i> {{ now()->translatedFormat('l, d F Y') }}
+                        </span>
+                        <span class="badge bg-success text-white px-2.5 py-1 fw-semibold" style="font-size:0.72rem;">
+                            <i class="fa-solid fa-circle-check me-1"></i> Status: Operasi Normal
+                        </span>
+                    </div>
+                    <h4 class="fw-bold text-white mb-1">Selamat Datang, {{ Auth::user()->name }}</h4>
+                    <div class="small text-white-50" style="font-size: 0.85rem;">
+                        Pusat pemantauan integriti pengguna, keselamatan akses, rekod institusi surau &amp; jejak audit sistem e-Surau JAWI.
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a href="{{ route('admin.users.index') }}" class="btn btn-light fw-bold px-3 py-2 shadow-sm rounded-2 text-primary">
+                    <i class="fa-solid fa-users-gear me-1.5"></i> Urus Pengguna ({{ $totalUsers ?? 0 }})
+                </a>
+                <a href="{{ route('admin.audit-logs.index') }}" class="btn btn-outline-light fw-semibold px-3 py-2 shadow-sm rounded-2">
+                    <i class="fa-solid fa-shield-cat me-1.5"></i> Jejak Audit
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── 2. METRIK KPI UTAMA SISTEM (4 KAD EKSEKUTIF) ── --}}
+    <div class="row g-3 mb-4">
+        {{-- Kad 1: Pengguna Sistem --}}
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 bg-white" style="border-left: 4px solid #1e40af !important;">
+                <div class="card-body p-3.5">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <span class="text-muted small fw-semibold text-uppercase" style="font-size: 11px;">Pengguna Berdaftar</span>
+                            <h4 class="fw-bold text-dark mb-0 font-monospace mt-1">{{ $totalUsers ?? 0 }}</h4>
+                        </div>
+                        <div class="rounded-3 p-2 bg-primary bg-opacity-10 text-primary">
+                            <i class="fa-solid fa-users fa-lg"></i>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between small pt-1 border-top">
+                        <span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>{{ $activeUsers ?? 0 }} Aktif</span>
+                        <span class="text-muted">{{ $inactiveUsers ?? 0 }} Dinyahaktif</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Kad 2: Surau & Institusi --}}
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 bg-white" style="border-left: 4px solid #0284c7 !important;">
+                <div class="card-body p-3.5">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <span class="text-muted small fw-semibold text-uppercase" style="font-size: 11px;">Surau Berdaftar</span>
+                            <h4 class="fw-bold text-dark mb-0 font-monospace mt-1">{{ $totalSurau ?? 0 }}</h4>
+                        </div>
+                        <div class="rounded-3 p-2 bg-info bg-opacity-10 text-info">
+                            <i class="fa-solid fa-kaaba fa-lg"></i>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between small pt-1 border-top">
+                        <span class="text-secondary"><i class="fa-solid fa-mosque me-1"></i>{{ $totalMasjids ?? 0 }} Masjid / Kariah</span>
+                        <span class="badge bg-light text-dark border">{{ $totalApplications ?? 0 }} Permohonan</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Kad 3: Keselamatan & Perlindungan 2FA --}}
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 bg-white" style="border-left: 4px solid #16a34a !important;">
+                <div class="card-body p-3.5">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <span class="text-muted small fw-semibold text-uppercase" style="font-size: 11px;">Pematuhan Keselamatan</span>
+                            <h4 class="fw-bold text-success mb-0 font-monospace mt-1">{{ $usersWith2fa ?? 0 }}</h4>
+                        </div>
+                        <div class="rounded-3 p-2 bg-success bg-opacity-10 text-success">
+                            <i class="fa-solid fa-shield-halved fa-lg"></i>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between small pt-1 border-top">
+                        <span class="text-muted">Akaun Ber-2FA</span>
+                        <span class="text-primary fw-semibold"><i class="fa-solid fa-signature me-1"></i>{{ $usersWithTandatangan ?? 0 }} Bertandatangan</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Kad 4: Jejak Audit Log Keselamatan --}}
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 bg-white" style="border-left: 4px solid #d97706 !important;">
+                <div class="card-body p-3.5">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <span class="text-muted small fw-semibold text-uppercase" style="font-size: 11px;">Aktiviti Jejak Audit</span>
+                            <h4 class="fw-bold text-warning-emphasis mb-0 font-monospace mt-1">{{ $totalAuditLogs ?? 0 }}</h4>
+                        </div>
+                        <div class="rounded-3 p-2 bg-warning bg-opacity-10 text-warning-emphasis">
+                            <i class="fa-solid fa-clock-rotate-left fa-lg"></i>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center justify-content-between small pt-1 border-top">
+                        <span class="text-muted">Aktiviti Direkodkan</span>
+                        <a href="{{ route('admin.audit-logs.index') }}" class="text-decoration-none fw-semibold small">Semak Log &rarr;</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── 3. SEKSYEN PINTAS TINDAKAN SISTEM (QUICK ACCESS CARDS) ── --}}
+    <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white">
+        <div class="card-body p-3 px-4">
+            <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+                <div class="fw-bold text-dark small text-uppercase letter-spacing-1">
+                    <i class="fa-solid fa-bolt text-warning me-1.5"></i> Tindakan Pantas Pentadbir Sistem
+                </div>
+                <small class="text-muted">Pintasan modul pengurusan utama</small>
+            </div>
+            <div class="row g-2">
+                <div class="col-6 col-md-3">
+                    <a href="{{ route('admin.users.index') }}" class="btn btn-light border w-100 p-2.5 text-start rounded-3 d-flex align-items-center gap-2.5 text-decoration-none hover-lift">
+                        <div class="rounded-2 p-2 bg-primary bg-opacity-10 text-primary flex-shrink-0">
+                            <i class="fa-solid fa-user-plus"></i>
+                        </div>
+                        <div class="overflow-hidden">
+                            <div class="fw-bold text-dark text-truncate" style="font-size: 13px;">Daftar &amp; Urus User</div>
+                            <small class="text-muted" style="font-size: 11px;">Semak peranan akaun</small>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6 col-md-3">
+                    <a href="{{ route('admin.permohonan.index') }}" class="btn btn-light border w-100 p-2.5 text-start rounded-3 d-flex align-items-center gap-2.5 text-decoration-none hover-lift">
+                        <div class="rounded-2 p-2 bg-info bg-opacity-10 text-info flex-shrink-0">
+                            <i class="fa-solid fa-file-circle-check"></i>
+                        </div>
+                        <div class="overflow-hidden">
+                            <div class="fw-bold text-dark text-truncate" style="font-size: 13px;">Semakan Permohonan</div>
+                            <small class="text-muted" style="font-size: 11px;">{{ $applicationStatusCounts['pending'] ?? 0 }} permohonan baharu</small>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6 col-md-3">
+                    <a href="{{ route('admin.audit-logs.index') }}" class="btn btn-light border w-100 p-2.5 text-start rounded-3 d-flex align-items-center gap-2.5 text-decoration-none hover-lift">
+                        <div class="rounded-2 p-2 bg-warning bg-opacity-10 text-warning-emphasis flex-shrink-0">
+                            <i class="fa-solid fa-shield-cat"></i>
+                        </div>
+                        <div class="overflow-hidden">
+                            <div class="fw-bold text-dark text-truncate" style="font-size: 13px;">Log Audit Trail</div>
+                            <small class="text-muted" style="font-size: 11px;">Pantau keselamatan</small>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6 col-md-3">
+                    <a href="{{ route('profile.edit') }}#tandatangan" class="btn btn-light border w-100 p-2.5 text-start rounded-3 d-flex align-items-center gap-2.5 text-decoration-none hover-lift">
+                        <div class="rounded-2 p-2 bg-success bg-opacity-10 text-success flex-shrink-0">
+                            <i class="fa-solid fa-signature"></i>
+                        </div>
+                        <div class="overflow-hidden">
+                            <div class="fw-bold text-dark text-truncate" style="font-size: 13px;">Spesimen Tandatangan</div>
+                            <small class="text-muted" style="font-size: 11px;">Tetapan profil digital</small>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── 4. PERANAN PENGGUNA & CARTA KOMPOSISI ── --}}
+    <div class="row g-3 mb-4">
+        {{-- Senarai Agihan Peranan Pengguna --}}
         <div class="col-lg-8">
-            <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                <span class="badge bg-white bg-opacity-25 px-2.5 py-1 text-white fw-semibold" style="font-size:0.72rem; letter-spacing:0.04em;">
-                    <i class="fa-solid fa-shield-halved me-1"></i> PANEL PENTADBIR SISTEM
-                </span>
-                <span class="badge bg-white text-primary px-2.5 py-1 fw-bold" style="font-size:0.72rem;">
-                    <i class="fa-solid fa-calendar-day me-1"></i> {{ now()->translatedFormat('l, d F Y') }}
-                </span>
-                <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 px-2.5 py-1" style="font-size:0.72rem;">
-                    <i class="fa-solid fa-circle-check me-1"></i> Sistem Beroperasi
-                </span>
-            </div>
-            <h4 class="fw-bold text-white mb-1">Selamat Datang, {{ Auth::user()->name }}!</h4>
-            <p class="mb-0 text-white-50" style="font-size: 0.85rem; max-width: 620px;">
-                Pengurusan pentadbiran pengguna, pemantauan integriti pangkalan data &amp; jejak audit keselamatan sistem e-Surau JAWI.
-            </p>
-        </div>
-        <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
-            <div class="d-inline-flex flex-column gap-2 align-items-lg-end">
-                <a href="{{ route('admin.users.index') }}" class="btn btn-light fw-bold px-3 py-2 shadow-sm rounded-2 text-primary hover-lift" style="font-size:0.83rem;">
-                    <i class="fa-solid fa-users-gear me-1.5"></i> Pengurusan Pengguna ({{ $totalUsers ?? 0 }})
-                </a>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- ── 2. KPI Statistik Operasi Sistem ── --}}
-<div class="d-flex align-items-center justify-content-between mb-2">
-    <div class="section-title mb-0">
-        <i class="fa-solid fa-chart-line me-1"></i> Statistik Operasi Sistem
-    </div>
-    <span class="badge bg-white text-success border border-success-subtle shadow-sm small font-monospace px-2 py-1">
-        <i class="fa-solid fa-circle text-success me-1" style="font-size:0.5rem;"></i>Status Sihat
-    </span>
-</div>
-<div class="row g-3 mb-4">
-    {{-- Jumlah Pengguna --}}
-    <div class="col-xl-3 col-md-6">
-        <div class="card border-0 shadow-sm rounded-3 kpi-card hover-lift h-100" style="border-left:4px solid #1e40af !important;">
-            <div class="card-body p-3 d-flex flex-column justify-content-between">
-                <div class="d-flex align-items-start justify-content-between">
-                    <div>
-                        <div class="section-title mb-1">Jumlah Pengguna</div>
-                        <div class="fw-bold font-monospace" style="font-size:1.9rem; color:#0f172a; line-height:1.1;">
-                            {{ $totalUsers ?? 0 }}
-                        </div>
-                        <div style="font-size:0.75rem; color:#16a34a; font-weight:600; margin-top:4px;">
-                            <i class="fa-solid fa-user-check me-1"></i>{{ $activeUsers ?? 0 }} pengguna aktif
-                        </div>
+            <div class="card border-0 shadow-sm rounded-3 h-100 bg-white">
+                <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-bold d-flex align-items-center gap-2" style="font-size: 0.9rem; color:#0f172a;">
+                        <i class="fa-solid fa-id-card-clip text-primary"></i>
+                        <span>Komposisi &amp; Agihan Peranan Pengguna Sistem</span>
                     </div>
-                    <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
-                         style="width:44px;height:44px;background-color:#eff6ff;border:1px solid #dbeafe;">
-                        <i class="fa-solid fa-users" style="color:#1e40af;font-size:1.1rem;"></i>
-                    </div>
+                    <a href="{{ route('admin.users.index') }}" class="btn btn-sm btn-light border fw-semibold text-primary px-2.5 py-1" style="font-size: 0.75rem;">
+                        <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Urus Pengguna
+                    </a>
                 </div>
-                @php
-                    $uPct = ($totalUsers > 0) ? round(($activeUsers / $totalUsers) * 100) : 0;
-                @endphp
-                <div class="kpi-progress mt-2">
-                    <div class="kpi-progress-bar bg-primary" style="width: {{ $uPct }}%;"></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Permohonan Surau --}}
-    <div class="col-xl-3 col-md-6">
-        <div class="card border-0 shadow-sm rounded-3 kpi-card hover-lift h-100" style="border-left:4px solid #0284c7 !important;">
-            <div class="card-body p-3 d-flex flex-column justify-content-between">
-                <div class="d-flex align-items-start justify-content-between">
-                    <div>
-                        <div class="section-title mb-1">Permohonan Surau</div>
-                        <div class="fw-bold font-monospace" style="font-size:1.9rem; color:#0f172a; line-height:1.1;">
-                            {{ $totalApplications ?? 0 }}
-                        </div>
-                        <div style="font-size:0.75rem; color:#0284c7; font-weight:600; margin-top:4px;">
-                            <i class="fa-solid fa-folder-open me-1"></i>Keseluruhan rekod
-                        </div>
-                    </div>
-                    <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
-                         style="width:44px;height:44px;background-color:#f0f9ff;border:1px solid #bae6fd;">
-                        <i class="fa-solid fa-file-invoice" style="color:#0284c7;font-size:1.1rem;"></i>
-                    </div>
-                </div>
-                <div class="kpi-progress mt-2">
-                    <div class="kpi-progress-bar" style="width: 100%; background-color:#0284c7;"></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Masjid / Kariah --}}
-    <div class="col-xl-3 col-md-6">
-        <div class="card border-0 shadow-sm rounded-3 kpi-card hover-lift h-100" style="border-left:4px solid #0ea5e9 !important;">
-            <div class="card-body p-3 d-flex flex-column justify-content-between">
-                <div class="d-flex align-items-start justify-content-between">
-                    <div>
-                        <div class="section-title mb-1">Masjid / Kariah</div>
-                        <div class="fw-bold font-monospace" style="font-size:1.9rem; color:#0f172a; line-height:1.1;">
-                            {{ $totalMasjids ?? 0 }}
-                        </div>
-                        <div style="font-size:0.75rem; color:#0ea5e9; font-weight:600; margin-top:4px;">
-                            <i class="fa-solid fa-mosque me-1"></i>Aktif dalam sistem
-                        </div>
-                    </div>
-                    <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
-                         style="width:44px;height:44px;background-color:#f0f9ff;border:1px solid #bae6fd;">
-                        <i class="fa-solid fa-mosque" style="color:#0ea5e9;font-size:1.1rem;"></i>
-                    </div>
-                </div>
-                <div class="kpi-progress mt-2">
-                    <div class="kpi-progress-bar" style="width: 100%; background-color:#0ea5e9;"></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Log Audit Keselamatan --}}
-    <div class="col-xl-3 col-md-6">
-        <div class="card border-0 shadow-sm rounded-3 kpi-card hover-lift h-100" style="border-left:4px solid #d97706 !important;">
-            <div class="card-body p-3 d-flex flex-column justify-content-between">
-                <div class="d-flex align-items-start justify-content-between">
-                    <div>
-                        <div class="section-title mb-1">Log Audit Keselamatan</div>
-                        <div class="fw-bold font-monospace" style="font-size:1.9rem; color:#0f172a; line-height:1.1;">
-                            {{ $totalAuditLogs ?? 0 }}
-                        </div>
-                        <div style="font-size:0.75rem; color:#d97706; font-weight:600; margin-top:4px;">
-                            <i class="fa-solid fa-shield-halved me-1"></i>Rekod jejak aktiviti
-                        </div>
-                    </div>
-                    <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
-                         style="width:44px;height:44px;background-color:#fffbeb;border:1px solid #fef3c7;">
-                        <i class="fa-solid fa-clock-rotate-left" style="color:#d97706;font-size:1.1rem;"></i>
-                    </div>
-                </div>
-                <div class="kpi-progress mt-2">
-                    <div class="kpi-progress-bar" style="width: 100%; background-color:#d97706;"></div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- ── 3. Roles Breakdown & Komposisi Pengguna ── --}}
-<div class="row g-3 mb-4">
-    {{-- Senarai Peranan Pengguna --}}
-    <div class="col-lg-8">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between" style="border-bottom: 1px solid #e2e8f0;">
-                <div class="fw-bold d-flex align-items-center gap-2" style="font-size:0.875rem; color:#0f172a;">
-                    <i class="fa-solid fa-id-card-clip" style="color:#1e40af;"></i>
-                    <span>Ringkasan Peranan Pengguna</span>
-                </div>
-                <a href="{{ route('admin.users.index') }}" class="btn btn-sm btn-light border fw-semibold text-primary px-2.5 py-1" style="font-size:0.75rem;">
-                    <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Urus Pengguna
-                </a>
-            </div>
-            <div class="card-body p-3">
-                <div class="row g-2.5">
-                    @forelse($rolesWithCount ?? [] as $roleItem)
-                        @php
-                            [$roleColor, $roleBg, $roleBorder, $roleIcon] = match($roleItem->slug) {
-                                'admin'  => ['#1e40af', '#eff6ff', '#bfdbfe', 'fa-user-shield'],
-                                'jawi'   => ['#0284c7', '#f0f9ff', '#bae6fd', 'fa-building-columns'],
-                                'masjid' => ['#0ea5e9', '#f0f9ff', '#bae6fd', 'fa-mosque'],
-                                'surau'  => ['#d97706', '#fffbeb', '#fde68a', 'fa-kaaba'],
-                                default  => ['#64748b', '#f8fafc', '#e2e8f0', 'fa-user'],
-                            };
-                            $rolePct = ($totalUsers > 0) ? round(($roleItem->users_count / $totalUsers) * 100) : 0;
-                        @endphp
-                        <div class="col-md-6 col-xl-4">
-                            <div class="card border-0 shadow-none rounded-3 p-3 h-100 hover-lift" style="background-color: #f8fafc; border: 1px solid #e2e8f0 !important; border-left: 3px solid {{ $roleColor }} !important;">
-                                <div class="d-flex align-items-center justify-content-between mb-2">
-                                    <div class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
-                                         style="width:36px;height:36px;background-color:{{ $roleBg }};border:1px solid {{ $roleBorder }};">
-                                        <i class="fa-solid {{ $roleIcon }}" style="color:{{ $roleColor }};font-size:0.95rem;"></i>
+                <div class="card-body p-3 px-4">
+                    <div class="row g-2.5">
+                        @forelse($rolesWithCount ?? [] as $roleItem)
+                            @php
+                                [$roleColor, $roleBg, $roleBorder, $roleIcon] = match($roleItem->slug) {
+                                    'admin'  => ['#1e40af', '#eff6ff', '#bfdbfe', 'fa-user-shield'],
+                                    'jawi'   => ['#0284c7', '#f0f9ff', '#bae6fd', 'fa-building-columns'],
+                                    'masjid' => ['#0ea5e9', '#f0f9ff', '#bae6fd', 'fa-mosque'],
+                                    'surau'  => ['#d97706', '#fffbeb', '#fde68a', 'fa-kaaba'],
+                                    default  => ['#64748b', '#f8fafc', '#e2e8f0', 'fa-user'],
+                                };
+                                $rolePct = ($totalUsers > 0) ? round(($roleItem->users_count / $totalUsers) * 100) : 0;
+                            @endphp
+                            <div class="col-md-6 col-xl-4">
+                                <div class="card border rounded-3 p-3 h-100 bg-light shadow-none" style="border-left: 3px solid {{ $roleColor }} !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <div class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
+                                             style="width:34px;height:34px;background-color:{{ $roleBg }};border:1px solid {{ $roleBorder }};">
+                                            <i class="fa-solid {{ $roleIcon }}" style="color:{{ $roleColor }};font-size:0.9rem;"></i>
+                                        </div>
+                                        <span class="badge rounded-pill fw-bold" style="background-color: {{ $roleBg }}; color: {{ $roleColor }}; font-size: 0.68rem; border: 1px solid {{ $roleBorder }};">
+                                            {{ $rolePct }}%
+                                        </span>
                                     </div>
-                                    <span class="badge rounded-pill fw-bold" style="background-color: {{ $roleBg }}; color: {{ $roleColor }}; font-size: 0.68rem; border: 1px solid {{ $roleBorder }};">
-                                        {{ $rolePct }}%
+                                    <div class="fw-bold font-monospace text-dark" style="font-size: 1.35rem; line-height: 1.1;">
+                                        {{ $roleItem->users_count }}
+                                    </div>
+                                    <div class="text-truncate fw-semibold text-secondary mt-1 small" title="{{ $roleItem->name }}">
+                                        {{ $roleItem->name }}
+                                    </div>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="col-12 text-center py-4 text-muted small">
+                                Tiada maklumat peranan ditemui.
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Carta Donut Komposisi Pengguna --}}
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm rounded-3 h-100 bg-white">
+                <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-bold d-flex align-items-center gap-2" style="font-size: 0.9rem; color:#0f172a;">
+                        <i class="fa-solid fa-chart-pie text-info"></i>
+                        <span>Carta Komposisi</span>
+                    </div>
+                    <span class="badge bg-light text-secondary border font-monospace" style="font-size:0.68rem;">Donut</span>
+                </div>
+                <div class="card-body p-3 d-flex flex-column justify-content-center align-items-center" style="min-height: 240px;">
+                    <div style="width: 100%; max-width: 240px; height: 180px;">
+                        <canvas id="chartRolesAdmin"></canvas>
+                    </div>
+                    <div class="text-center text-muted small mt-2">
+                        <span class="fw-bold text-dark font-monospace">{{ $totalUsers ?? 0 }}</span> Jumlah Keseluruhan Akaun
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── 5. DUA JADUAL UTAMA: LOG AUDIT KESELAMATAN & PENGGUNA TERKINI ── --}}
+    <div class="row g-3 mb-4">
+        {{-- Log Audit Keselamatan Terkini --}}
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-3 h-100 bg-white">
+                <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-bold d-flex align-items-center gap-2" style="font-size: 0.9rem; color:#0f172a;">
+                        <i class="fa-solid fa-shield-halved text-warning-emphasis"></i>
+                        <span>Jejak Audit Aktiviti Terkini</span>
+                    </div>
+                    <a href="{{ route('admin.audit-logs.index') }}" class="btn btn-sm btn-outline-warning text-dark px-2.5 py-1 fw-semibold" style="font-size: 0.75rem;">
+                        Log Penuh <i class="fa-solid fa-arrow-right ms-1"></i>
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+                            <thead class="table-light text-secondary">
+                                <tr>
+                                    <th class="ps-4" style="width: 150px;">Pelaku / Pengguna</th>
+                                    <th>Keterangan Aktiviti</th>
+                                    <th class="text-end pe-4" style="width: 130px;">Masa</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($recentAuditLogs ?? [] as $log)
+                                    <tr>
+                                        <td class="ps-4">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="rounded-circle bg-warning bg-opacity-15 text-warning-emphasis d-flex align-items-center justify-content-center fw-bold" style="width: 28px; height: 28px; font-size: 11px;">
+                                                    {{ substr($log->causer?->name ?? 'S', 0, 1) }}
+                                                </div>
+                                                <span class="fw-semibold text-dark text-truncate" style="max-width: 110px;">{{ $log->causer?->name ?? 'Sistem' }}</span>
+                                            </div>
+                                        </td>
+                                        <td class="text-secondary">
+                                            <div class="text-truncate" style="max-width: 320px;" title="{{ $log->description }}">
+                                                {{ $log->description }}
+                                            </div>
+                                        </td>
+                                        <td class="text-end pe-4 text-muted font-monospace small">
+                                            {{ $log->created_at ? $log->created_at->diffForHumans() : '-' }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="3" class="text-center py-4 text-muted">
+                                            <i class="fa-solid fa-circle-check text-success fa-2x mb-2 d-block"></i>
+                                            Tiada rekod log aktiviti terkini.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Pengguna Baru Didaftarkan --}}
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-3 h-100 bg-white">
+                <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-bold d-flex align-items-center gap-2" style="font-size: 0.9rem; color:#0f172a;">
+                        <i class="fa-solid fa-user-clock text-primary"></i>
+                        <span>Pengguna Baru Didaftarkan</span>
+                    </div>
+                    <a href="{{ route('admin.users.index') }}" class="btn btn-sm btn-outline-primary px-2.5 py-1 fw-semibold" style="font-size: 0.75rem;">
+                        Semua Pengguna <i class="fa-solid fa-arrow-right ms-1"></i>
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        @forelse($recentUsers ?? [] as $u)
+                            <div class="list-group-item p-3 px-4 d-flex align-items-center justify-content-between gap-2">
+                                <div class="d-flex align-items-center gap-2.5 overflow-hidden">
+                                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width: 34px; height: 34px; font-size: 13px;">
+                                        {{ substr($u->name, 0, 1) }}
+                                    </div>
+                                    <div class="overflow-hidden">
+                                        <div class="fw-bold text-dark text-truncate" style="font-size: 13px;">{{ $u->name }}</div>
+                                        <div class="text-muted small text-truncate" style="font-size: 11px;">{{ $u->email }}</div>
+                                    </div>
+                                </div>
+                                <div class="text-end flex-shrink-0">
+                                    <span class="badge {{ $u->is_active ? 'bg-success bg-opacity-10 text-success border border-success-subtle' : 'bg-secondary' }}" style="font-size: 10.5px;">
+                                        {{ $u->is_active ? 'Aktif' : 'Nyahaktif' }}
                                     </span>
                                 </div>
-                                <div class="fw-bold font-monospace" style="font-size:1.4rem;color:#0f172a;line-height:1.1;">
-                                    {{ $roleItem->users_count }}
-                                </div>
-                                <div class="text-truncate fw-semibold mt-1" style="font-size:0.78rem;color:#475569;" title="{{ $roleItem->name }}">
-                                    {{ $roleItem->name }}
-                                </div>
                             </div>
-                        </div>
-                    @empty
-                        <div class="col-12 text-center py-4 text-muted small">
-                            Tiada maklumat peranan ditemui.
-                        </div>
-                    @endforelse
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Carta Agihan Peranan --}}
-    <div class="col-lg-4">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between" style="border-bottom: 1px solid #e2e8f0;">
-                <div class="fw-bold d-flex align-items-center gap-2" style="font-size:0.875rem; color:#0f172a;">
-                    <i class="fa-solid fa-chart-pie" style="color:#0284c7;"></i>
-                    <span>Komposisi Pengguna</span>
-                </div>
-                <span class="badge bg-light text-secondary border font-monospace" style="font-size:0.68rem;">Carta Donut</span>
-            </div>
-            <div class="card-body p-3 d-flex flex-column justify-content-center align-items-center" style="min-height: 240px;">
-                <div style="width: 100%; max-width: 250px; height: 190px;">
-                    <canvas id="chartRolesAdmin"></canvas>
-                </div>
-                <div class="text-center text-muted small mt-2">
-                    <span class="fw-bold text-dark font-monospace">{{ $totalUsers ?? 0 }}</span> Jumlah Keseluruhan Akaun
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- ── 4. Ringkasan Pantas Keselamatan & Kawalan Sistem ── --}}
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <div class="card border-0 shadow-sm rounded-3 p-3 h-100" style="background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
-            <div class="d-flex align-items-center gap-3">
-                <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
-                     style="width:42px;height:42px;background-color:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;">
-                    <i class="fa-solid fa-server" style="font-size:1.1rem;"></i>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="text-muted small fw-semibold">Pangkalan Data & Sistem</div>
-                    <div class="fw-bold text-dark" style="font-size:0.88rem;">Dalam Talian & Stabil</div>
-                </div>
-                <i class="fa-solid fa-circle-check text-success fs-5"></i>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-4">
-        <div class="card border-0 shadow-sm rounded-3 p-3 h-100" style="background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
-            <div class="d-flex align-items-center gap-3">
-                <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
-                     style="width:42px;height:42px;background-color:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;">
-                    <i class="fa-solid fa-shield-halved" style="font-size:1.1rem;"></i>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="text-muted small fw-semibold">Audit Trail & Keselamatan</div>
-                    <div class="fw-bold text-dark" style="font-size:0.88rem;">{{ $totalAuditLogs ?? 0 }} Rekod Aktif</div>
-                </div>
-                <a href="{{ route('admin.audit-logs.index') }}" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size:0.75rem;" title="Lihat Audit Log">
-                    <i class="fa-solid fa-arrow-right"></i>
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-4">
-        <div class="card border-0 shadow-sm rounded-3 p-3 h-100" style="background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
-            <div class="d-flex align-items-center gap-3">
-                <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
-                     style="width:42px;height:42px;background-color:#fffbeb;color:#d97706;border:1px solid #fde68a;">
-                    <i class="fa-solid fa-key" style="font-size:1.1rem;"></i>
-                </div>
-                <div class="flex-grow-1">
-                    <div class="text-muted small fw-semibold">Pengesahan 2-Faktor (2FA)</div>
-                    <div class="fw-bold text-dark" style="font-size:0.88rem;">
-                        {{ auth()->user()->google2fa_enabled ? 'Akaun Anda Dilindungi' : 'Disarankan Diaktifkan' }}
-                    </div>
-                </div>
-                <a href="{{ route('2fa.setup') }}" class="btn btn-sm btn-outline-warning text-dark py-1 px-2" style="font-size:0.75rem;" title="Tetapan 2FA">
-                    <i class="fa-solid fa-gear"></i>
-                </a>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- ── Bahagian yang dikomen asal dikekalkan seperti permintaan ── --}}
-
-{{-- ── 4. Main 2-Col: Permohonan + Log ── --}}
-<!-- <div class="row g-3 mb-4"> -->
-    {{-- Permohonan Terkini --}}
-    <!-- <div class="col-lg-7">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between" style="border-bottom:2px solid #eff6ff;">
-                <div class="fw-bold" style="font-size:0.875rem; color:#0f172a;">
-                    <i class="fa-solid fa-list-check me-2" style="color:#1e40af;"></i>Permohonan Surau Terkini
-                </div>
-                <a href="{{ route('admin.permohonan.index') }}"
-                   class="btn btn-sm fw-semibold hover-lift"
-                   style="background-color:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; font-size:0.78rem; border-radius:6px;">
-                    Lihat Semua <i class="fa-solid fa-arrow-right ms-1"></i>
-                </a>
-            </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0 small">
-                        <thead>
-                            <tr>
-                                <th class="ps-3">No. Rujukan</th>
-                                <th>Nama Surau</th>
-                                <th>Kariah</th>
-                                <th class="text-center">Status</th>
-                                <th class="text-center pe-3">Tindakan</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($recentApplications ?? [] as $app)
-                                @php
-                                    $initial = strtoupper(substr($app->nama_surau ?? 'S', 0, 1));
-                                @endphp
-                                <tr>
-                                    <td class="ps-3 font-monospace fw-bold" style="color:#1e40af;">
-                                        {{ $app->reference_no }}
-                                    </td>
-                                    <td>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <div class="avatar-initial" style="width:28px;height:28px;font-size:0.72rem;">{{ $initial }}</div>
-                                            <span class="fw-semibold text-dark">{{ $app->nama_surau }}</span>
-                                        </div>
-                                    </td>
-                                    <td style="color:#64748b;">
-                                        {{ $app->masjid?->nama_masjid ?? $app->kariah_masjid ?? '-' }}
-                                    </td>
-                                    <td class="text-center">
-                                        @if($app->status === 'APPROVED')
-                                            <span class="badge-status" style="background-color:#f0fdf4; color:#16a34a; border:1px solid #bbf7d0;">
-                                                <i class="fa-solid fa-check me-1"></i>Lulus
-                                            </span>
-                                        @elseif($app->status === 'REJECTED')
-                                            <span class="badge-status" style="background-color:#fef2f2; color:#dc2626; border:1px solid #fecaca;">
-                                                <i class="fa-solid fa-xmark me-1"></i>Ditolak
-                                            </span>
-                                        @else
-                                            <span class="badge-status" style="background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;">
-                                                <i class="fa-solid fa-clock me-1"></i>Dalam Proses
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td class="text-center pe-3">
-                                        <a href="{{ route('admin.permohonan.show', $app->id) }}"
-                                           class="btn btn-sm fw-semibold hover-lift"
-                                           style="background-color:#1e40af; color:#fff; border:none; border-radius:6px; font-size:0.78rem; padding:3px 10px;">
-                                            <i class="fa-solid fa-eye me-1"></i> Detail
-                                        </a>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="5" class="text-center py-5" style="color:#94a3b8;">
-                                        <i class="fa-solid fa-folder-open fa-2x mb-2 d-block"></i>
-                                        Tiada rekod permohonan terkini.
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div> -->
-    {{-- Audit Log Terkini --}}
-    <!-- <div class="col-lg-5">
-        <div class="card border-0 shadow-sm rounded-3 h-100">
-            <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between" style="border-bottom:2px solid #eff6ff;">
-                <div class="fw-bold" style="font-size:0.875rem; color:#0f172a;">
-                    <i class="fa-solid fa-shield-halved me-2" style="color:#d97706;"></i>Jejak Audit Terkini
-                </div>
-                <a href="{{ route('admin.audit-logs.index') }}"
-                   class="btn btn-sm fw-semibold hover-lift"
-                   style="background-color:#fffbeb; color:#d97706; border:1px solid #fde68a; font-size:0.78rem; border-radius:6px;">
-                    Log Penuh <i class="fa-solid fa-arrow-right ms-1"></i>
-                </a>
-            </div>
-            <div class="card-body p-3" style="overflow-y:auto;max-height:340px;">
-                @forelse($recentAuditLogs ?? [] as $log)
-                    <div class="d-flex align-items-start gap-3 mb-3 pb-3" style="border-bottom:1px solid #f1f5f9;">
-                        <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
-                             style="width:34px;height:34px;background-color:#fffbeb;border:1px solid #fef3c7;">
-                            <i class="fa-solid fa-shield-halved" style="color:#d97706;font-size:0.8rem;"></i>
-                        </div>
-                        <div class="flex-grow-1 overflow-hidden">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <span class="fw-semibold text-truncate" style="font-size:0.82rem;color:#0f172a;max-width:140px;">
-                                    {{ $log->causer?->name ?? 'Sistem' }}
-                                </span>
-                                <span class="font-monospace flex-shrink-0" style="font-size:0.70rem;color:#94a3b8;">
-                                    {{ $log->created_at ? $log->created_at->diffForHumans() : '' }}
-                                </span>
+                        @empty
+                            <div class="text-center py-4 text-muted small">
+                                Tiada rekod pendaftaran pengguna terkini.
                             </div>
-                            <p class="mb-0 mt-1 text-truncate" style="font-size:0.78rem;color:#64748b;">
-                                {{ $log->description }}
-                            </p>
-                        </div>
+                        @endforelse
                     </div>
-                @empty
-                    <div class="text-center py-4" style="color:#94a3b8;">
-                        <i class="fa-solid fa-circle-check fa-2x mb-2 d-block" style="color:#22c55e;"></i>
-                        <div style="font-size:0.82rem;">Tiada log aktiviti terkini.</div>
-                    </div>
-                @endforelse
-            </div>
-        </div>
-    </div> -->
-<!-- </div> -->
-
-{{-- ── 5. Capaian Pantas ── --}}
-<!-- <div class="card border-0 shadow-sm rounded-3" style="border-left:4px solid #1e40af !important;">
-    <div class="card-body p-4">
-        <div class="section-title mb-3">
-            <i class="fa-solid fa-bolt me-1"></i> Capaian Pantas Pentadbir Sistem
-        </div>
-        <div class="row g-2">
-            <div class="col-md-3">
-                <a href="{{ route('admin.users.index') }}"
-                   class="d-flex align-items-center justify-content-between gap-2 px-3 py-3 rounded-3 text-decoration-none h-100 hover-lift"
-                   style="background-color:#f8fafc; border:1px solid #e2e8f0;">
-                    <div>
-                        <i class="fa-solid fa-users mb-1" style="color:#1e40af; font-size:1.1rem;"></i>
-                        <div class="fw-semibold text-dark" style="font-size:0.83rem;">Pengurusan Pengguna</div>
-                        <div style="font-size:0.72rem;color:#94a3b8;">Tambah &amp; urus akaun</div>
-                    </div>
-                    <i class="fa-solid fa-chevron-right" style="color:#cbd5e1;font-size:0.75rem;"></i>
-                </a>
-            </div>
-            <div class="col-md-3">
-                <a href="{{ route('admin.permohonan.index') }}"
-                   class="d-flex align-items-center justify-content-between gap-2 px-3 py-3 rounded-3 text-decoration-none h-100 hover-lift"
-                   style="background-color:#f8fafc; border:1px solid #e2e8f0;">
-                    <div>
-                        <i class="fa-solid fa-folder-open mb-1" style="color:#0284c7; font-size:1.1rem;"></i>
-                        <div class="fw-semibold text-dark" style="font-size:0.83rem;">Senarai Permohonan</div>
-                        <div style="font-size:0.72rem;color:#94a3b8;">Semak &amp; luluskan</div>
-                    </div>
-                    <i class="fa-solid fa-chevron-right" style="color:#cbd5e1;font-size:0.75rem;"></i>
-                </a>
-            </div>
-            <div class="col-md-3">
-                <a href="{{ route('admin.audit-logs.index') }}"
-                   class="d-flex align-items-center justify-content-between gap-2 px-3 py-3 rounded-3 text-decoration-none h-100 hover-lift"
-                   style="background-color:#f8fafc; border:1px solid #e2e8f0;">
-                    <div>
-                        <i class="fa-solid fa-shield-cat mb-1" style="color:#d97706; font-size:1.1rem;"></i>
-                        <div class="fw-semibold text-dark" style="font-size:0.83rem;">Audit Log</div>
-                        <div style="font-size:0.72rem;color:#94a3b8;">Rekod keselamatan</div>
-                    </div>
-                    <i class="fa-solid fa-chevron-right" style="color:#cbd5e1;font-size:0.75rem;"></i>
-                </a>
-            </div>
-            <div class="col-md-3">
-                <a href="{{ route('2fa.setup') }}"
-                   class="d-flex align-items-center justify-content-between gap-2 px-3 py-3 rounded-3 text-decoration-none h-100 hover-lift"
-                   style="background-color:#f8fafc; border:1px solid #e2e8f0;">
-                    <div>
-                        <i class="fa-solid fa-key mb-1" style="color:#64748b; font-size:1.1rem;"></i>
-                        <div class="fw-semibold text-dark" style="font-size:0.83rem;">Tetapan 2FA</div>
-                        <div style="font-size:0.72rem;color:#94a3b8;">Keselamatan akaun</div>
-                    </div>
-                    <i class="fa-solid fa-chevron-right" style="color:#cbd5e1;font-size:0.75rem;"></i>
-                </a>
+                </div>
             </div>
         </div>
     </div>
-</div> -->
+
+</div>
 @endsection
 
 @push('scripts')

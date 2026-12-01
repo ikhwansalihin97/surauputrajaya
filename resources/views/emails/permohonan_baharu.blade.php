@@ -67,7 +67,7 @@
                             <!-- CTA BUTTON -->
                             <div style="text-align:center; margin:30px 0;">
                                 <a href="{{ route('login') }}" style="background-color:#1e40af; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
-                                    Log Masuk Untuk Semakan &rarr;
+                                    Log Masuk Sistem &rarr;
                                 </a>
                             </div>
 

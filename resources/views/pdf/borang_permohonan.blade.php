@@ -402,7 +402,7 @@
         <div class="form-row" style="margin-top: 8px;">
             10. Tempoh setiap mesyuarat agong pemilihan Ahli jawatankuasa baru diadakan 
             @php
-                $minitTerkini = $application->meetingMinutes?->first();
+                $minitTerkini = $application->documents?->where('jenis_dokumen', 'MINIT_MESYUARAT')->first() ?? $application->meetingMinutes?->first();
                 $tempohAgm = $application->tempoh_mesyuarat_agung ?? ($minitTerkini?->tahun_minit ? 'Setiap 2 Tahun' : 'Setiap 2 Tahun');
             @endphp
             <span class="dotted-fill">{{ $tempohAgm }}</span>
@@ -476,7 +476,8 @@
         <div class="form-row" style="margin-top: 8px;">
             14. Sertakan <strong>DOKUMEN-DOKUMEN WAJIB</strong> seperti berikut :-
             @php
-                $hasMinit = $application->meetingMinutes && $application->meetingMinutes->count() > 0;
+                $hasMinit = ($application->documents && $application->documents->where('jenis_dokumen', 'MINIT_MESYUARAT')->count() > 0)
+                    || ($application->meetingMinutes && $application->meetingMinutes->count() > 0);
                 $hasAjk = $application->committees && $application->committees->count() > 0;
                 $hasDocs = $application->documents && $application->documents->count() > 0;
             @endphp

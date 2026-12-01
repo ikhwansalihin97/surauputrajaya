@@ -122,12 +122,23 @@ class User extends Authenticatable
         return $this->hasMany(Surau::class)->orderBy('nama_surau');
     }
 
+    public function surauAnggota(): BelongsToMany
+    {
+        return $this->belongsToMany(Surau::class, 'surau_user')
+            ->withPivot('jawatan', 'is_active')
+            ->withTimestamps();
+    }
+
     /**
      * Surau yang sedang dipilih (sesi 'active_surau_id'), atau surau pertama jika tiada pilihan.
      */
     public function activeSurau(): ?Surau
     {
         $suraus = $this->suraus()->with('masjid')->get();
+
+        if ($suraus->isEmpty()) {
+            $suraus = $this->surauAnggota()->with('masjid')->get();
+        }
 
         return $suraus->firstWhere('id', (int) session('active_surau_id'))
             ?? $suraus->first();

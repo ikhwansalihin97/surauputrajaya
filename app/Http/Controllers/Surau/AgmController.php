@@ -16,8 +16,9 @@ use Illuminate\Validation\Rule;
 /**
  * Mesyuarat Agung Tahunan (AGM) surau.
  *
- * Setiap sesi meliputi dua tahun (cth. 2026/2027) dengan mesyuarat Bil. 1 (2026) dan
- * Bil. 2 (2027). Sesi diwujudkan secara automatik apabila mesyuarat pertamanya direkodkan.
+ * Setiap sesi meliputi dua tahun pelantikan (cth. 2026/2028) dengan mesyuarat Bil. 1 (2026 - pelantikan AJK)
+ * dan Bil. 2 (2027 - laporan kewangan). Sesi diwujudkan secara automatik apabila mesyuarat pertamanya direkodkan.
+ * Tahun berikutnya (2028) akan menjadi Bil. 1 bagi sesi baharu (2028/2030) yang memerlukan pelantikan semula AJK.
  * Senarai AJK hanya boleh diisi selepas surau mempunyai sekurang-kurangnya satu sesi.
  */
 class AgmController extends Controller
@@ -46,9 +47,13 @@ class AgmController extends Controller
         if (!$tahunMula || $this->sesiBertindih($sesiSedia, $tahunMula)) {
             // Utamakan sesi sedia ada yang belum lengkap (cth. Bil. 2 belum direkodkan)
             $belumLengkap = collect($sesiSedia)->filter(fn ($bil) => count($bil) < 2)->keys()->sortDesc()->first();
-            $tahunMula = $belumLengkap ?? collect(range(now()->year + 1, now()->year - 10))
-                ->first(fn ($t) => !$this->sesiBertindih($sesiSedia, $t) && count($sesiSedia[$t] ?? []) < 2)
-                ?? now()->year;
+            $tahunSemasa  = now()->year;
+            $tahunMula    = $belumLengkap
+                ?? (!$this->sesiBertindih($sesiSedia, $tahunSemasa) && count($sesiSedia[$tahunSemasa] ?? []) < 2
+                    ? $tahunSemasa
+                    : collect(range($tahunSemasa + 2, $tahunSemasa - 10))
+                        ->first(fn ($t) => !$this->sesiBertindih($sesiSedia, $t) && count($sesiSedia[$t] ?? []) < 2)
+                        ?? $tahunSemasa);
         }
 
         return view('surau.agm.form', compact('surau', 'mesyuarat', 'tahunMula', 'sesiSedia'));
@@ -83,7 +88,7 @@ class AgmController extends Controller
 
             $sesi = SurauAgmSesi::firstOrCreate(
                 ['surau_id' => $surau->id, 'tahun_mula' => $data['tahun_mula']],
-                ['tahun_tamat' => $data['tahun_mula'] + 1, 'created_by' => Auth::id()]
+                ['tahun_tamat' => $data['tahun_mula'] + 2, 'created_by' => Auth::id()]
             );
 
             // Sesi pertama: AJK sedia ada (sebelum AGM direkodkan) menjadi AJK sesi ini
@@ -151,27 +156,161 @@ class AgmController extends Controller
     {
         $surau = $this->activeSurau();
         $this->authorizeMesyuarat($surau, $mesyuarat);
-        if ($mesyuarat->dikunciPengesahan()) {
-            return redirect()->route('surau.agm.index')
-                ->with('error', 'Mesyuarat ini telah dihantar untuk pengesahan JAWI dan tidak boleh dipadam.');
-        }
 
         $sesi  = $mesyuarat->sesi;
         $label = "Bil. {$mesyuarat->bilangan} ({$mesyuarat->tahun}) sesi {$sesi->label}";
 
+        // Tentukan tahun-tahun kewangan yang terlibat dalam sesi ini (cth: 2020, 2021)
+        $tahunMula = (int) $sesi->tahun_mula;
+        $tahunTamat = (int) ($sesi->tahun_tamat ?: $tahunMula + 2);
+        $senaraiTahunSesi = range($tahunMula, $tahunTamat - 1);
+
+        // 1. Semak sama ada terdapat transaksi kewangan aktif bagi tahun-tahun berkenaan
+        $bilanganTransaksi = \App\Models\SurauKewanganV2Transaksi::where('surau_id', $surau->id)
+            ->whereIn(DB::raw('YEAR(tarikh)'), $senaraiTahunSesi)
+            ->count();
+
+        $bilanganTutupAktif = \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+            ->where(function ($q) use ($senaraiTahunSesi) {
+                foreach ($senaraiTahunSesi as $thn) {
+                    $q->orWhere('bulan_tahun', 'like', "{$thn}-%");
+                }
+            })
+            ->whereIn('status', ['DISAHKAN', 'MENUNGGU'])
+            ->count();
+
+        if ($bilanganTransaksi > 0 || $bilanganTutupAktif > 0) {
+            $tahunTeks = implode(', ', $senaraiTahunSesi);
+            return redirect()->route('surau.agm.index')
+                ->with('error', "Mesyuarat {$label} tidak boleh dipadam kerana terdapat {$bilanganTransaksi} rekod transaksi kewangan / penutupan akaun bagi tahun ({$tahunTeks}). Sila padam transaksi kewangan terlebih dahulu jika ingin membatalkan sesi ini.");
+        }
+
+        // 2. Padam dokumen mesyuarat jika wujud
         if ($mesyuarat->minit_path) {
             Storage::disk('public')->delete($mesyuarat->minit_path);
         }
-        $mesyuarat->delete();
-
-        // Sesi tanpa mesyuarat dan tanpa AJK tidak perlu disimpan
-        if (!$sesi->mesyuarat()->exists() && !$sesi->committees()->exists()) {
-            $sesi->delete();
+        if ($mesyuarat->laporan_kewangan_path) {
+            Storage::disk('public')->delete($mesyuarat->laporan_kewangan_path);
         }
 
-        $this->log($surau, "Mesyuarat Agung Tahunan {$label} dipadam.");
+        // 3. Padam rekod mesyuarat
+        $mesyuarat->delete();
 
-        return redirect()->route('surau.agm.index')->with('success', "Mesyuarat {$label} telah dipadam.");
+        // 4. Jika sesi tiada lagi mesyuarat lain: bersihkan sesi dan rekod kewangan draf kosong yang berkaitan
+        $sesiDipadam = false;
+        if (!$sesi->mesyuarat()->exists()) {
+            // Bersihkan akaun pengguna AJK yang dijana khusus untuk sesi ini
+            $this->bersihkanAkaunPenggunaAjk($sesi);
+
+            $sesi->committees()->delete();
+            $sesi->delete();
+            $sesiDipadam = true;
+
+            // Bersihkan draf penyata tahunan, tetapan baki awal, dan tutup bulan draf bagi tahun sesi ini
+            \App\Models\SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
+                ->whereIn('tahun', $senaraiTahunSesi)
+                ->where('status_keseluruhan', 'DRAF')
+                ->delete();
+
+            \App\Models\SurauKewanganV2Tetapan::where('surau_id', $surau->id)
+                ->whereIn('tahun', $senaraiTahunSesi)
+                ->delete();
+
+            \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+                ->where(function ($q) use ($senaraiTahunSesi) {
+                    foreach ($senaraiTahunSesi as $thn) {
+                        $q->orWhere('bulan_tahun', 'like', "{$thn}-%");
+                    }
+                })
+                ->where('status', 'DRAF')
+                ->delete();
+        }
+
+        $this->log($surau, "Mesyuarat Agung Tahunan {$label} dipadam berserta pembersihan rekod kewangan draf kosong.");
+
+        $mesej = "Mesyuarat {$label} telah berjaya dipadam.";
+        if ($sesiDipadam) {
+            $tahunTeks = implode(', ', $senaraiTahunSesi);
+            $mesej .= " Sesi {$sesi->label} dan draf kewangan kosong bagi tahun ({$tahunTeks}) telah dibersihkan sepenuhnya daripada sistem.";
+        }
+
+        return redirect()->route('surau.agm.index')->with('success', $mesej);
+    }
+
+    /**
+     * Padam Keseluruhan Sesi AGM beserta rekod mesyuarat, AJK dan bersihkan rekod kewangan kosong
+     */
+    public function destroySesi(SurauAgmSesi $sesi)
+    {
+        $surau = $this->activeSurau();
+        abort_unless((int) $sesi->surau_id === (int) $surau->id, 403, 'Sesi ini bukan milik surau anda.');
+
+        // Tentukan tahun-tahun kewangan yang terlibat dalam sesi ini (cth: 2020, 2021)
+        $tahunMula = (int) $sesi->tahun_mula;
+        $tahunTamat = (int) ($sesi->tahun_tamat ?: $tahunMula + 2);
+        $senaraiTahunSesi = range($tahunMula, $tahunTamat - 1);
+
+        // 1. Semak sama ada terdapat transaksi kewangan sebenar bagi tahun-tahun berkenaan
+        $bilanganTransaksi = \App\Models\SurauKewanganV2Transaksi::where('surau_id', $surau->id)
+            ->whereIn(DB::raw('YEAR(tarikh)'), $senaraiTahunSesi)
+            ->count();
+
+        $bilanganTutupAktif = \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+            ->where(function ($q) use ($senaraiTahunSesi) {
+                foreach ($senaraiTahunSesi as $thn) {
+                    $q->orWhere('bulan_tahun', 'like', "{$thn}-%");
+                }
+            })
+            ->whereIn('status', ['DISAHKAN', 'MENUNGGU'])
+            ->count();
+
+        if ($bilanganTransaksi > 0 || $bilanganTutupAktif > 0) {
+            $tahunTeks = implode(', ', $senaraiTahunSesi);
+            return redirect()->route('surau.agm.index')
+                ->with('error', "Sesi {$sesi->label} tidak boleh dipadam kerana terdapat {$bilanganTransaksi} rekod transaksi kewangan / penutupan akaun bagi tahun ({$tahunTeks}). Sila padam transaksi kewangan terlebih dahulu jika ingin membatalkan sesi ini.");
+        }
+
+        // 2. Padam dokumen bagi semua mesyuarat di bawah sesi ini
+        foreach ($sesi->mesyuarat as $m) {
+            if ($m->minit_path) Storage::disk('public')->delete($m->minit_path);
+            if ($m->laporan_kewangan_path) Storage::disk('public')->delete($m->laporan_kewangan_path);
+            $m->delete();
+        }
+
+        // 3. Bersihkan akaun pengguna AJK yang dijana khusus untuk sesi ini
+        $this->bersihkanAkaunPenggunaAjk($sesi);
+
+        // 4. Bersihkan AJK yang diwujudkan khusus untuk sesi ini
+        $sesi->committees()->delete();
+
+        // 5. Padam rekod sesi
+        $label = $sesi->label;
+        $sesi->delete();
+
+        // 6. Bersihkan draf penyata tahunan, tetapan baki awal, dan tutup bulan draf bagi tahun sesi ini
+        \App\Models\SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
+            ->whereIn('tahun', $senaraiTahunSesi)
+            ->where('status_keseluruhan', 'DRAF')
+            ->delete();
+
+        \App\Models\SurauKewanganV2Tetapan::where('surau_id', $surau->id)
+            ->whereIn('tahun', $senaraiTahunSesi)
+            ->delete();
+
+        \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+            ->where(function ($q) use ($senaraiTahunSesi) {
+                foreach ($senaraiTahunSesi as $thn) {
+                    $q->orWhere('bulan_tahun', 'like', "{$thn}-%");
+                }
+            })
+            ->where('status', 'DRAF')
+            ->delete();
+
+        $this->log($surau, "Sesi AGM {$label} dipadam berserta pembersihan rekod kewangan draf kosong.");
+
+        $tahunTeks = implode(', ', $senaraiTahunSesi);
+        return redirect()->route('surau.agm.index')
+            ->with('success', "Sesi {$label} berserta draf kewangan kosong bagi tahun ({$tahunTeks}) telah berjaya dibersihkan sepenuhnya daripada sistem.");
     }
 
     private function validateMesyuarat(Request $request, Surau $surau, ?SurauAgmMesyuarat $mesyuarat = null): array
@@ -188,13 +327,13 @@ class AgmController extends Controller
             'required'          => ':attribute wajib diisi.',
             'integer'           => ':attribute tidak sah.',
             'tahun_mula.min'    => 'Sesi tidak sah.',
-            'tahun_mula.max'    => "Sesi tidak boleh melebihi {$maksTahun}/" . ($maksTahun + 1) . '.',
+            'tahun_mula.max'    => "Sesi tidak boleh melebihi {$maksTahun}/" . ($maksTahun + 2) . '.',
             'in'                => ':attribute tidak sah.',
             'date'              => ':attribute tidak sah.',
             'date_format'       => ':attribute tidak sah (format JJ:MM).',
             'lokasi.max'        => 'Lokasi terlalu panjang.',
         ], [
-            'tahun_mula' => 'Sesi',
+            'tahun_mula' => 'Tahun Pelantikan',
             'bilangan'   => 'Bilangan mesyuarat',
             'tarikh'     => 'Tarikh mesyuarat',
             'masa'       => 'Masa mesyuarat',
@@ -204,16 +343,16 @@ class AgmController extends Controller
         $data['bilangan'] = (int) $data['bilangan'];
         $mula  = (int) $data['tahun_mula'];
         $tahun = $mula + $data['bilangan'] - 1;
-        $label = $mula . '/' . ($mula + 1);
+        $label = $mula . '/' . ($mula + 2);
         $errors = [];
 
-        // Tarikh mesti dalam tahun mesyuarat (Bil. 1 = tahun mula, Bil. 2 = tahun tamat)
+        // Tarikh mesti dalam tahun mesyuarat (Bil. 1 = tahun pertama, Bil. 2 = tahun kedua)
         if ((int) date('Y', strtotime($data['tarikh'])) !== $tahun) {
             $errors['tarikh'] = "Tarikh Mesyuarat Bil. {$data['bilangan']} sesi {$label} mestilah dalam tahun {$tahun}.";
         }
 
         if (!$mesyuarat) {
-            // Sesi tidak boleh bertindih dengan sesi lain (cth. 2026/2027 dan 2027/2028)
+            // Sesi tidak boleh bertindih dengan sesi lain (cth. 2026/2028 dan 2027/2029)
             $bertindih = $surau->agmSesi()
                 ->where('tahun_mula', '!=', $mula)
                 ->whereBetween('tahun_mula', [$mula - 1, $mula + 1])
@@ -243,6 +382,38 @@ class AgmController extends Controller
     private function log(Surau $surau, string $message): void
     {
         activity()->useLog('surau')->causedBy(Auth::user())->performedOn($surau)->log("{$message} Surau: '{$surau->nama_surau}'.");
+    }
+
+    /**
+     * Bersihkan akaun pengguna khusus AJK sesi yang tidak memegang peranan pentadbir utama
+     */
+    private function bersihkanAkaunPenggunaAjk(SurauAgmSesi $sesi): void
+    {
+        $emails = $sesi->committees()
+            ->whereNotNull('email')
+            ->pluck('email')
+            ->map(fn ($e) => strtolower(trim((string) $e)))
+            ->unique()
+            ->filter();
+
+        foreach ($emails as $email) {
+            $user = \App\Models\User::where('email', $email)->first();
+            if (!$user) continue;
+
+            // Jangan padam jika pengguna mempunyai peranan pentadbiran sistem/jawi/masjid/pentadbir surau
+            if ($user->hasRole(['admin', 'jawi', 'masjid', 'surau'])) {
+                continue;
+            }
+
+            // Jangan padam jika pengguna mentadbir mana-mana surau
+            if (method_exists($user, 'surau') && $user->surau()->count() > 0) {
+                continue;
+            }
+
+            // Bersihkan peranan dan padam pengguna khusus ini
+            $user->roles()->detach();
+            $user->delete();
+        }
     }
 
     private function activeSurau(): Surau

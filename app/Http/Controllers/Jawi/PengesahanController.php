@@ -106,12 +106,14 @@ class PengesahanController extends Controller
             'appointments',
             'appointments.ditetapkanOleh',
             'user',
+            'surau',
         ])->findOrFail($id);
 
+        $cadanganNoRujukanJawi = \App\Models\Surau::cadanganNoRujukanJawi();
 
         return view(
             'admin.jawi.pengesahan.show',
-            compact('application')
+            compact('application', 'cadanganNoRujukanJawi')
         );
     }
 
@@ -463,28 +465,7 @@ class PengesahanController extends Controller
         ])->findOrFail($id);
 
 
-        /*
-        |--------------------------------------------------------------------------
-        | SEMAK MINIT MESYUARAT SEBELUM LULUS
-        |--------------------------------------------------------------------------
-        */
 
-        if ($status === 'APPROVED') {
-            $hasDisahkanMinit = $application->meetingMinutes
-                ->where('status_pengesahan', 'DISAHKAN')
-                ->isNotEmpty();
-
-            $hasPendingMinit = $application->meetingMinutes
-                ->whereIn('status_pengesahan', ['DALAM_SEMAKAN', 'PENDING'])
-                ->isNotEmpty();
-
-            if ($application->meetingMinutes->isNotEmpty() && (!$hasDisahkanMinit || $hasPendingMinit)) {
-                return back()->with(
-                    'error',
-                    'Gagal meluluskan permohonan! Sila pastikan sekurang-kurangnya satu fail Minit Mesyuarat di bahagian (A. Sahkan Minit Mesyuarat) telah disahkan terlebih dahulu.'
-                );
-            }
-        }
 
 
         /*
@@ -560,15 +541,19 @@ class PengesahanController extends Controller
 
             $path = $request
                 ->file('fail_minit')
-                ->store('minit_mesyuarat', 'public');
+                ->store('dokumen_surau', 'public');
 
 
-            ApplicationMeetingMinutes::create([
-                'application_id'      => $request->application_id,
-                'tahun_minit'         => date('Y'),
-                'fail_path'           => $path,
-                'status_pengesahan'   => 'DALAM_SEMAKAN',
-            ]);
+            \App\Models\ApplicationDocument::updateOrCreate(
+                [
+                    'application_id' => $request->application_id,
+                    'jenis_dokumen'  => 'MINIT_MESYUARAT',
+                ],
+                [
+                    'fail_path'      => $path,
+                    'fail_nama_asal' => $request->file('fail_minit')->getClientOriginalName(),
+                ]
+            );
         }
 
 
@@ -595,15 +580,27 @@ class PengesahanController extends Controller
      */
     public function keputusanAkhir(Request $request, $id)
     {
-        $request->validate([
+        $application = Application::with(['appointments', 'meetingMinutes', 'zonConfirmation', 'surau'])->findOrFail($id);
+
+        $perluNoRujukan = !$application->isRevision() && empty($application->surau?->no_rujukan_jawi);
+
+        $rules = [
             'status'             => 'required|in:APPROVED,REJECTED',
             'catatan_zon'        => 'nullable|string',
             'pengesahan_lawatan' => 'required_if:status,APPROVED|accepted_if:status,APPROVED',
-        ], [
-            'pengesahan_lawatan.*' => 'Sila sahkan bahawa lawatan tapak telah selesai dijalankan.',
-        ]);
+        ];
 
-        $application = Application::with(['appointments', 'meetingMinutes', 'zonConfirmation'])->findOrFail($id);
+        if ($request->input('status') === 'APPROVED' && $perluNoRujukan) {
+            $rules['no_rujukan_jawi'] = ['required', 'string', 'max:100', 'unique:suraus,no_rujukan_jawi'];
+        } else {
+            $rules['no_rujukan_jawi'] = ['nullable', 'string', 'max:100'];
+        }
+
+        $request->validate($rules, [
+            'pengesahan_lawatan.*'     => 'Sila sahkan bahawa lawatan tapak telah selesai dijalankan.',
+            'no_rujukan_jawi.required' => 'No. pendaftaran / rujukan JAWI wajib diisi bagi kelulusan pendaftaran surau baharu.',
+            'no_rujukan_jawi.unique'   => 'No. pendaftaran / rujukan JAWI ini telah digunakan oleh surau lain.',
+        ]);
 
         if (in_array($application->zonConfirmation?->status, ['APPROVED', 'REJECTED'])) {
             return back()->with('error', 'Keputusan akhir bagi permohonan ini telah disimpan.');
@@ -615,15 +612,7 @@ class PengesahanController extends Controller
 
         $catatan = trim($request->catatan_zon ?? '');
 
-        if ($request->status === 'APPROVED') {
-            $application->meetingMinutes()
-                ->whereIn('status_pengesahan', ['DALAM_SEMAKAN', 'PENDING'])
-                ->update([
-                    'status_pengesahan' => 'DISAHKAN',
-                    'catatan_semakan'   => 'Disahkan bersama keputusan akhir Pentadbir JAWI selepas lawatan tapak.',
-                    'tarikh_disahkan'   => now(),
-                ]);
-        }
+
 
         ApplicationConfirmation::updateOrCreate(
             ['application_id' => $application->id, 'peringkat' => 'JAWI'],

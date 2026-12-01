@@ -118,11 +118,6 @@
                     </thead>
                     <tbody>
                         @forelse($applications as $index => $app)
-                            @php
-                                // Semak minit mesyuarat paling terkini
-                                $minitTerkini = $app->meetingMinutes ? $app->meetingMinutes->sortByDesc('created_at')->first() : null;
-                                $isMinitDitolak = $minitTerkini && $minitTerkini->status_pengesahan === 'DITOLAK';
-                            @endphp
                             <tr>
                                 <!-- Pengiraan Bilangan (Index) Merentas Pagination -->
                                 <td class="ps-3 text-center text-muted small fw-bold">
@@ -142,8 +137,8 @@
                                 <td>
                                     @if($app->status === 'APPROVED')
                                         <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">DISAHKAN</span>
-                                    @elseif($app->status === 'REJECTED' || $isMinitDitolak)
-                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">MINIT DITOLAK / PEMBETULAN</span>
+                                    @elseif($app->status === 'REJECTED')
+                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">DITOLAK</span>
                                     @else
                                         <span class="badge bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25 px-2 py-1">DALAM SEMAKAN</span>
                                     @endif

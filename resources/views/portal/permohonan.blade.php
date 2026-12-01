@@ -6,7 +6,7 @@
     // Borang yang sama digunakan untuk kemaskini maklumat surau (draf KEMASKINI)
     $isRevision = isset($revision) && $revision;
     $revisionDocs = $isRevision ? $revision->documents->keyBy('jenis_dokumen') : collect();
-    $revisionMinit = $isRevision ? $revision->meetingMinutes->sortByDesc('id')->first() : null;
+    $revisionMinit = $isRevision ? ($revisionDocs->get('MINIT_MESYUARAT') ?? $revision->meetingMinutes?->sortByDesc('id')->first()) : null;
 @endphp
 
 <div class="container py-5">
@@ -464,7 +464,7 @@
                                                 <input type="file" name="minit_mesyuarat" class="form-control" accept=".pdf" @unless($isRevision) required @endunless>
                                                 @if($isRevision)
                                                     @if($revisionMinit)
-                                                        <div class="form-text">Minit untuk kemaskini ini: <a href="{{ asset('storage/' . $revisionMinit->fail_path) }}" target="_blank">{{ basename($revisionMinit->fail_path) }}</a>. Muat naik semula untuk menggantikannya.</div>
+                                                        <div class="form-text">Minit untuk kemaskini ini: <a href="{{ asset('storage/' . $revisionMinit->fail_path) }}" target="_blank">{{ $revisionMinit->fail_nama_asal ?: basename($revisionMinit->fail_path) }}</a>. Muat naik semula untuk menggantikannya.</div>
                                                     @else
                                                         <div class="form-text text-danger">Belum dimuat naik. Wajib sebelum kemaskini dihantar.</div>
                                                     @endif

@@ -30,7 +30,7 @@ use Illuminate\Validation\ValidationException;
 class PertukaranPentadbirService
 {
     /** Cipta permintaan serah tugas kepada ahli AJK yang dipilih */
-    public function minta(Surau $surau, SurauCommittee $ajk, User $peminta, ?SurauAgmMesyuarat $mesyuarat = null): SurauPertukaranPentadbir
+    public function minta(Surau $surau, SurauCommittee $ajk, User $peminta, ?SurauAgmMesyuarat $mesyuarat = null, bool $hantarEmel = true): SurauPertukaranPentadbir
     {
         $email = strtolower(trim((string) $ajk->email));
 
@@ -77,7 +77,9 @@ class PertukaranPentadbirService
             return $pertukaran;
         });
 
-        $this->emel($pertukaran, 'PERMINTAAN');
+        if ($hantarEmel) {
+            $this->emel($pertukaran, 'PERMINTAAN');
+        }
 
         return $pertukaran;
     }

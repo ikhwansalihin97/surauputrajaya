@@ -7,6 +7,11 @@
     $sel = fn ($field, $option) => (string) $val($field) === (string) $option ? 'selected' : '';
     $sumberList = old('sumber_kewangan', $surau->sumber_kewangan ?: ['']);
     $sumberList = count($sumberList) ? $sumberList : [''];
+
+    // Utamakan penama yang telah didaftarkan oleh JAWI (penama_akaun JSON), fallback ke AJK semasa
+    $penamaJson = $surau->penama_akaun ? json_decode($surau->penama_akaun, true) : null;
+    $penamaAkaun = $surau->penamaAkaunSemasa(); // dari committees (Eloquent collection)
+    $gunaJson    = !empty($penamaJson) && is_array($penamaJson);
 @endphp
 
 <div class="container py-4">
@@ -25,9 +30,24 @@
                 <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
                     <i class="fa-solid fa-mosque me-1"></i> MAKLUMAT SURAU
                 </div>
+                <div class="mb-1">
+                    @if($surau->status_maklumat === 'DIKEMASKINI_SEPENUHNYA')
+                        <span class="badge bg-success text-white">
+                            <i class="fa-solid fa-circle-check me-1"></i> MAKLUMAT DIKEMASKINI SEPENUHNYA
+                        </span>
+                    @else
+                        <span class="badge bg-warning text-dark">
+                            <i class="fa-solid fa-clock me-1"></i> MAKLUMAT BELUM DIKEMASKINI SEPENUHNYA
+                        </span>
+                    @endif
+                </div>
                 <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
                 <small class="text-white-50">
-                    Perubahan disimpan terus sebagai rekod rasmi surau dan direkodkan dalam log aktiviti.
+                    @if($surau->maklumat_dikemaskini_at)
+                        Dikemaskini pada {{ $surau->maklumat_dikemaskini_at->format('d/m/Y H:i') }}.
+                    @else
+                        Perubahan disimpan terus sebagai rekod rasmi surau dan direkodkan dalam log aktiviti.
+                    @endif
                 </small>
             </div>
         </div>
@@ -190,9 +210,72 @@
                         <label class="form-label fw-semibold small">Alamat Cawangan Bank</label>
                         <textarea name="alamat_bank" class="form-control" rows="2" required>{{ $val('alamat_bank') }}</textarea>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold small">Penama Akaun Bank</label>
-                        <textarea name="penama_akaun" class="form-control" rows="2" required>{{ $val('penama_akaun') }}</textarea>
+                    <div class="col-12">
+                        <div class="border rounded-3 p-3 bg-light-subtle">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div class="fw-semibold small">
+                                    <i class="fa-solid fa-users me-1 text-primary"></i>Penama Akaun Bank
+                                </div>
+                                @if($gunaJson)
+                                    <span class="badge bg-success">
+                                        <i class="fa-solid fa-circle-check me-1"></i>DIDAFTARKAN JAWI
+                                    </span>
+                                @elseif($penamaAkaun->count() === 3)
+                                    <span class="badge bg-primary">
+                                        <i class="fa-solid fa-users me-1"></i>DARI MAKLUMAT AJK
+                                    </span>
+                                @else
+                                    <span class="badge bg-warning text-dark">
+                                        <i class="fa-solid fa-clock me-1"></i>MENUNGGU PENGESAHAN JAWI
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="small text-muted mb-2">
+                                @if($gunaJson)
+                                    Penama didaftarkan secara automatik apabila JAWI mengesahkan keputusan Mesyuarat Agung Tahunan.
+                                @else
+                                    Penama akan didaftarkan secara automatik apabila JAWI mengesahkan keputusan Mesyuarat Agung Tahunan. Paparan sementara berdasarkan Maklumat Jawatankuasa.
+                                @endif
+                            </p>
+                            @if($gunaJson)
+                                <div class="row g-2">
+                                    @foreach($penamaJson as $item)
+                                        <div class="col-md-4">
+                                            <div class="bg-white border border-success-subtle rounded-2 p-2 h-100">
+                                                <div class="text-muted small text-uppercase fw-semibold mb-1">{{ $item['jawatan'] }}</div>
+                                                <div class="fw-semibold">{{ $item['nama'] }}</div>
+                                                @if(!empty($item['ic_no']))
+                                                    <div class="text-muted small">
+                                                        <i class="fa-solid fa-id-card me-1"></i>{{ $item['ic_no'] }}
+                                                    </div>
+                                                @endif
+                                                @if(!empty($item['no_tel']))
+                                                    <div class="text-muted small">
+                                                        <i class="fa-solid fa-phone me-1"></i>{{ $item['no_tel'] }}
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @elseif($penamaAkaun->isNotEmpty())
+                                <div class="row g-2">
+                                    @foreach($penamaAkaun as $penama)
+                                        <div class="col-md-4">
+                                            <div class="bg-white border rounded-2 p-2 h-100">
+                                                <div class="text-muted small text-uppercase fw-semibold mb-1">{{ $penama->jawatan }}</div>
+                                                <div class="fw-semibold">{{ $penama->nama }}</div>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                <div class="text-muted small">
+                                    <i class="fa-solid fa-circle-info me-1"></i>
+                                    Sila lengkapkan maklumat Pengerusi, Setiausaha dan Bendahari di menu Maklumat Jawatankuasa.
+                                </div>
+                            @endif
+                        </div>
                     </div>
 
                     <div class="col-12">

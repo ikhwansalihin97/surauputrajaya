@@ -74,7 +74,7 @@
                                 </a>
                                 @endif
                                 <a href="{{ route('login') }}" style="background-color:#1e40af; color:#ffffff; padding:13px 24px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:14px; display:inline-block; margin:5px; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
-                                    Log Masuk Ke Portal e-Surau &rarr;
+                                    Log Masuk Sistem &rarr;
                                 </a>
                             </div>
 

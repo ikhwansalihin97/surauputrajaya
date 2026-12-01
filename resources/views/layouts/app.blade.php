@@ -233,6 +233,9 @@
     {{-- Footer --}}
     @include('layouts.partials.footer')
 
+    {{-- Modal Pop-up Onboarding Spesimen Tandatangan (Jika Belum Ada) --}}
+    @include('layouts.partials.modal-tandatangan-onboarding')
+
     @stack('scripts')
 
 </body>

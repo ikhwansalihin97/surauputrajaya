@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\EnsureSurauMaklumatLengkap;
 use App\Http\Middleware\TwoFactorMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => CheckRole::class,
             '2fa'  => TwoFactorMiddleware::class,
+            'surau.maklumat.lengkap' => EnsureSurauMaklumatLengkap::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

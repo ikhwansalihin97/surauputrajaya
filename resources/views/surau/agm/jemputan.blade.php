@@ -75,10 +75,47 @@
                 </div>
             </div>
 
-            {{-- Tambah jemputan --}}
+            {{-- Pintasan Pantas: Masukkan AJK & Pegawai JAWI --}}
+            <div class="card border-0 shadow-sm rounded-3 mb-4 bg-light">
+                <div class="card-body p-3">
+                    <span class="fw-bold text-dark small d-block mb-2">
+                        <i class="fa-solid fa-bolt text-warning me-1"></i> Pilihan Pantas Tambah Jemputan
+                    </span>
+
+                    <div class="d-grid gap-2">
+                        @if((int)$mesyuarat->bilangan === 2)
+                            <form action="{{ route('surau.agm.jemputan.importAjk', $mesyuarat) }}" method="POST" id="formImportAjk">
+                                @csrf
+                                <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-semibold text-start d-flex justify-content-between align-items-center shadow-none py-2" id="btnImportAjk">
+                                    <span>
+                                        <i class="fa-solid fa-users-gear me-2"></i> Tambah Senarai AJK Sesi
+                                    </span>
+                                    <span class="badge bg-primary-subtle text-primary small">Sesi {{ $sesi->label }}</span>
+                                </button>
+                            </form>
+                        @endif
+
+                        <form action="{{ route('surau.agm.jemputan.importJawi', $mesyuarat) }}" method="POST" id="formImportJawi">
+                            @csrf
+                            <button type="button" class="btn btn-outline-success btn-sm w-100 fw-semibold text-start d-flex justify-content-between align-items-center shadow-none py-2" id="btnImportJawi">
+                                <span>
+                                    <i class="fa-solid fa-building-user me-2"></i> Tambah Pentadbir JAWI
+                                </span>
+                                <span class="badge bg-success-subtle text-success small">JAWI</span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="text-muted mt-2" style="font-size: 11px;">
+                        <i class="fa-solid fa-info-circle me-1"></i> Nama dan e-mel akan ditambah secara automatik ke senarai tanpa perlu ditaip secara manual.
+                    </div>
+                </div>
+            </div>
+
+            {{-- Tambah jemputan manual --}}
             <div class="card border-0 shadow-sm rounded-3 mb-4">
                 <div class="card-header bg-white py-3 fw-bold" style="border-bottom:2px solid #eff6ff;">
-                    <i class="fa-solid fa-user-plus me-2 text-primary"></i>Tambah Jemputan
+                    <i class="fa-solid fa-user-plus me-2 text-primary"></i>Tambah Jemputan Manual
                 </div>
                 <div class="card-body">
                     <form action="{{ route('surau.agm.jemputan.store', $mesyuarat) }}" method="POST" id="formTambahJemputan" novalidate>
@@ -228,6 +265,7 @@
     </div>
 </template>
 
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     // ── Baris tambah jemputan ──
@@ -254,6 +292,93 @@ document.addEventListener('DOMContentLoaded', function () {
         susun();
     });
     susun();
+
+    // ── Butang Import AJK Sesi (SweetAlert2) ──
+    const btnImportAjk = document.getElementById('btnImportAjk');
+    if (btnImportAjk) {
+        btnImportAjk.addEventListener('click', function () {
+            Swal.fire({
+                title: 'Tambah Senarai AJK Sesi?',
+                html: 'Adakah anda ingin memasukkan semua senarai AJK bagi <strong>Sesi {{ $sesi->label }}</strong> ke dalam senarai jemputan secara automatik?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: '<i class="fa-solid fa-users-gear me-1"></i> Ya, Tambah AJK',
+                cancelButtonText: 'Batal',
+                reverseButtons: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({ title: 'Memproses...', text: 'Sila tunggu sebentar', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    document.getElementById('formImportAjk').submit();
+                }
+            });
+        });
+    }
+
+    // ── Butang Import Pegawai JAWI (SweetAlert2) ──
+    const btnImportJawi = document.getElementById('btnImportJawi');
+    if (btnImportJawi) {
+        btnImportJawi.addEventListener('click', function () {
+            Swal.fire({
+                title: 'Tambah Pegawai JAWI?',
+                html: 'Adakah anda ingin memasukkan akaun <strong>Pegawai JAWI</strong> ke dalam senarai jemputan mesyuarat ini?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#16a34a',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: '<i class="fa-solid fa-building-user me-1"></i> Ya, Tambah Pegawai JAWI',
+                cancelButtonText: 'Batal',
+                reverseButtons: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({ title: 'Memproses...', text: 'Sila tunggu sebentar', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    document.getElementById('formImportJawi').submit();
+                }
+            });
+        });
+    }
+
+    // ── Notifikasi Alert Toast / Dialog SweetAlert2 daripada Session ──
+    @if(session('success'))
+        Swal.fire({
+            icon: 'success',
+            title: 'Berjaya!',
+            text: "{{ session('success') }}",
+            timer: 3500,
+            showConfirmButton: false
+        });
+    @endif
+
+    @if(session('warning'))
+        Swal.fire({
+            icon: 'warning',
+            title: 'Perhatian',
+            text: "{{ session('warning') }}",
+            confirmButtonColor: '#f59e0b',
+            confirmButtonText: 'Faham'
+        });
+    @endif
+
+    @if(session('error'))
+        Swal.fire({
+            icon: 'error',
+            title: 'Ralat!',
+            text: "{{ session('error') }}",
+            confirmButtonColor: '#dc2626',
+            confirmButtonText: 'Tutup'
+        });
+    @endif
+
+    @if($errors->any())
+        Swal.fire({
+            icon: 'error',
+            title: 'Sila Betulkan Ralat',
+            html: '<ul class="text-start mb-0 ps-3">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>',
+            confirmButtonColor: '#dc2626',
+            confirmButtonText: 'Tutup'
+        });
+    @endif
 
     // ── Pilihan & penghantaran ──
     const formHantar = document.getElementById('formHantar');

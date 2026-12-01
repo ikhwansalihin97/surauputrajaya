@@ -1,4 +1,4 @@
-<footer class="pt-5 pb-4 mt-auto" style="background-color: #f0f7fc; border-top: 1px solid #dbeafe; color: #334155;">
+<footer id="hubungi" class="pt-5 pb-4 mt-auto" style="background-color: #f0f7fc; border-top: 1px solid #dbeafe; color: #334155; scroll-margin-top: 72px;">
     <div class="container">
         <div class="row g-4 justify-content-between">
             

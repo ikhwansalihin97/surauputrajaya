@@ -59,7 +59,7 @@
                                 <p>Surau ini telah ditambah ke akaun anda yang sedia ada. Sila log masuk menggunakan akaun anda dan pilih surau ini di papan pemuka.</p>
                                 <div style="text-align:center; margin:30px 0;">
                                     <a href="{{ route('login') }}" style="background-color:#1e40af; color:#ffffff; padding:14px 34px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block;">
-                                        Log Masuk
+                                        Log Masuk Sistem
                                     </a>
                                 </div>
                             @endif
@@ -67,7 +67,7 @@
                             <div style="background-color:#eff6ff; border-left:4px solid #2563eb; padding:16px 18px; margin:20px 0; border-radius:0 8px 8px 0; color:#1e40af;">
                                 <strong style="font-size:14px;">Tindakan Seterusnya:</strong>
                                 <ol style="margin:8px 0 0; padding-left:20px; font-size:13px; color:#1e3a8a; line-height:1.7;">
-                                    <li>Rekodkan <strong>Mesyuarat Agung Tahunan (AGM)</strong> surau mengikut sesi (cth. 2026/2027), termasuk tarikh, masa dan lokasi mesyuarat.</li>
+                                    <li>Rekodkan <strong>Mesyuarat Agung Tahunan (AGM)</strong> surau mengikut sesi (cth. 2026/2028), termasuk tarikh, masa dan lokasi mesyuarat.</li>
                                     <li>Lengkapkan <strong>Maklumat Surau</strong> (alamat, tapak, bank, aktiviti).</li>
                                     <li>Lengkapkan <strong>Maklumat Jawatankuasa (AJK)</strong> surau bagi sesi AGM tersebut.</li>
                                 </ol>

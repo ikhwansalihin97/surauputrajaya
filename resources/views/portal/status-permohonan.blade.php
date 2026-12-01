@@ -8,12 +8,6 @@
     | DATA & HELPER STATUS PERMOHONAN
     |--------------------------------------------------------------------------
     */
-    $minitTerkini = $application->meetingMinutes
-        ? $application->meetingMinutes->sortByDesc('created_at')->first()
-        : null;
-
-    $isMinitDitolak = $minitTerkini && strtoupper(trim($minitTerkini->status_pengesahan ?? '')) === 'DITOLAK';
-    $isMinitPending = $minitTerkini && in_array(strtoupper(trim($minitTerkini->status_pengesahan ?? '')), ['DALAM_SEMAKAN', 'PENDING']);
 
     $confirmations = $application->confirmations ?? collect();
 
@@ -385,14 +379,6 @@
                             <small class="text-muted" style="font-size: 0.70rem;">Pendaftaran Selesai</small>
                         </div>
                     </div>
-                @elseif($isMinitDitolak)
-                    <div class="d-inline-flex align-items-center gap-2 bg-danger text-white px-3.5 py-2.5 rounded-3 shadow-sm">
-                        <i class="fa-solid fa-file-circle-xmark fs-4"></i>
-                        <div class="text-start">
-                            <div class="fw-bold font-monospace" style="font-size: 0.90rem; line-height: 1.1;">PEMBETULAN MINIT</div>
-                            <small class="text-white-50" style="font-size: 0.70rem;">Perlu Muat Naik Semula</small>
-                        </div>
-                    </div>
                 @elseif($isOverallRejected)
                     <div class="d-inline-flex align-items-center gap-2 bg-white text-danger px-3.5 py-2.5 rounded-3 shadow-sm">
                         <i class="fa-solid fa-circle-xmark fs-4"></i>
@@ -456,12 +442,12 @@
                 <!-- STEP 3: Semakan JAWI (Semakan & Keputusan Akhir Pentadbir JAWI) -->
                 @php
                     $semakanJawiLulus   = $zonLulus;
-                    $semakanJawiDitolak = $isMinitDitolak || $jawiDitolak || $zonDitolak;
+                    $semakanJawiDitolak = $jawiDitolak || $zonDitolak;
                 @endphp
                 <div class="col-4">
                     <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $semakanJawiLulus ? 'border-success' : ($semakanJawiDitolak ? 'border-danger' : 'border-secondary') }}">
                         <div class="stepper-node {{ $semakanJawiLulus ? 'bg-success text-white' : ($semakanJawiDitolak ? 'bg-danger text-white' : 'bg-secondary text-white') }} shadow-sm">
-                            <i class="fa-solid {{ $semakanJawiLulus ? 'fa-award' : ($isMinitDitolak ? 'fa-file-circle-xmark' : ($semakanJawiDitolak ? 'fa-xmark' : 'fa-building-columns')) }}"></i>
+                            <i class="fa-solid {{ $semakanJawiLulus ? 'fa-award' : ($semakanJawiDitolak ? 'fa-xmark' : 'fa-building-columns') }}"></i>
                         </div>
                         <div class="fw-bold stepper-title text-dark">3. Semakan JAWI</div>
                         <small class="text-muted d-block d-print-none" style="font-size: 0.70rem;">Kelulusan Akhir</small>
@@ -589,55 +575,9 @@
                 </div>
             @endif
 
-            {{-- Catatan Penolakan Minit (Jika Ada) --}}
-            @if($isMinitDitolak && $minitTerkini?->catatan_semakan)
-                <div class="card border-0 rounded-2 p-2.5 mt-2 bg-danger bg-opacity-10 border border-danger border-opacity-25">
-                    <div class="small text-danger">
-                        <strong><i class="fa-solid fa-triangle-exclamation me-1"></i> Ulasan Semakan JAWI:</strong>
-                        <span class="text-dark">{{ $minitTerkini->catatan_semakan }}</span>
-                    </div>
-                </div>
-            @endif
-
         </div>
 
     </div>
-
-    <!-- ── 4. BORANG MUAT NAIK SEMULA MINIT (WEB SAHAJA JIKA DITOLAK) ── -->
-    @if($isMinitDitolak)
-        <div class="card border-danger border-opacity-50 shadow-sm rounded-3 mb-4 d-print-none">
-            <div class="card-header bg-danger text-white fw-bold py-2.5 px-3">
-                <i class="fa-solid fa-triangle-exclamation me-1.5"></i> Tindakan Pembetulan: Muat Naik Semula Minit Mesyuarat
-            </div>
-            <div class="card-body p-3">
-                <form action="{{ route('permohonan.uploadSemulaMinit', $application->id) }}" method="POST" enctype="multipart/form-data" id="formReupload" novalidate>
-                    @csrf
-                    <div class="mb-3">
-                        <label for="minit_mesyuarat" class="form-label fw-bold text-dark small">
-                            <i class="fa-solid fa-file-pdf text-danger me-1"></i> Pilih Fail Minit Mesyuarat Baharu (PDF Sahaja, Maks 5MB) <span class="text-danger">*</span>
-                        </label>
-                        <input type="file" name="minit_mesyuarat" id="minit_mesyuarat" class="form-control" accept=".pdf" required>
-                    </div>
-
-                    {{-- CAPTCHA --}}
-                    <div class="border rounded-2 bg-light p-2.5 mb-3">
-                        <div class="fw-bold text-dark small mb-1"><i class="fa-solid fa-shield-halved me-1 text-primary"></i> Pengesahan Keselamatan:</div>
-                        <div class="d-flex align-items-center gap-2">
-                            <canvas id="captchaCanvas" width="140" height="40" class="border rounded bg-white shadow-sm"></canvas>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnRefreshCaptcha" title="Tukar Kod">
-                                <i class="fa-solid fa-rotate"></i>
-                            </button>
-                            <input type="text" id="captchaInput" name="captcha" class="form-control form-control-sm font-monospace text-center fw-bold fs-6" style="max-width: 130px;" placeholder="4 Angka" maxlength="4" required>
-                        </div>
-                    </div>
-
-                    <button type="submit" class="btn btn-danger w-100 fw-bold py-2 shadow-sm">
-                        <i class="fa-solid fa-paper-plane me-1"></i> Hantar Minit Mesyuarat Pembetulan
-                    </button>
-                </form>
-            </div>
-        </div>
-    @endif
 
     <!-- ── FOOTER KHAS CETAKAN (MUNCUL SEMASA PRINT SAHAJA) ── -->
     <div class="print-only-footer">
@@ -664,100 +604,4 @@
     </div>
 
 </div>
-
-<!-- CAPTCHA JAVASCRIPT -->
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const formReupload = document.getElementById('formReupload');
-        if (!formReupload) return;
-
-        const canvas = document.getElementById('captchaCanvas');
-        const ctx = canvas ? canvas.getContext('2d') : null;
-        const btnRefresh = document.getElementById('btnRefreshCaptcha');
-        const captchaInput = document.getElementById('captchaInput');
-        let generatedCode = '';
-
-        function generateCaptcha() {
-            generatedCode = Math.floor(1000 + Math.random() * 9000).toString();
-            if (!canvas || !ctx) return;
-
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#f0f9ff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            for (let i = 0; i < 4; i++) {
-                ctx.strokeStyle = '#bae6fd';
-                ctx.beginPath();
-                ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
-                ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height);
-                ctx.stroke();
-            }
-
-            ctx.font = 'bold 22px monospace';
-            ctx.fillStyle = '#0284c7';
-            ctx.textBaseline = 'middle';
-
-            for (let i = 0; i < generatedCode.length; i++) {
-                const x = 16 + (i * 28);
-                const y = 20 + (Math.random() * 4 - 2);
-                ctx.fillText(generatedCode[i], x, y);
-            }
-
-            if (captchaInput) captchaInput.value = '';
-        }
-
-        generateCaptcha();
-
-        if (btnRefresh) {
-            btnRefresh.addEventListener('click', generateCaptcha);
-        }
-
-        formReupload.addEventListener('submit', function (e) {
-            e.preventDefault();
-
-            const fileInput = document.getElementById('minit_mesyuarat');
-            if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
-                if (typeof Swal !== 'undefined') {
-                    Swal.fire({ icon: 'warning', title: 'Pilih Fail Minit', text: 'Sila pilih fail PDF Minit Mesyuarat baharu.', confirmButtonColor: '#dc3545' });
-                } else {
-                    alert('Sila pilih fail PDF Minit Mesyuarat baharu.');
-                }
-                return;
-            }
-
-            const userCode = captchaInput ? captchaInput.value.trim() : '';
-            if (userCode !== generatedCode) {
-                if (typeof Swal !== 'undefined') {
-                    Swal.fire({ icon: 'error', title: 'CAPTCHA Tidak Tepat', text: 'Nombor pengesahan yang dimasukkan tidak tepat.', confirmButtonColor: '#dc3545' });
-                } else {
-                    alert('Nombor pengesahan CAPTCHA tidak tepat.');
-                }
-                generateCaptcha();
-                return;
-            }
-
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'question',
-                    title: 'Hantar Minit Mesyuarat?',
-                    text: 'Adakah anda pasti ingin menghantar fail minit mesyuarat baharu ini?',
-                    showCancelButton: true,
-                    confirmButtonText: 'Ya, Hantar',
-                    cancelButtonText: 'Batal',
-                    confirmButtonColor: '#0284c7',
-                    cancelButtonColor: '#6c757d'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        HTMLFormElement.prototype.submit.call(formReupload);
-                    }
-                });
-            } else {
-                if (confirm('Adakah anda pasti ingin menghantar fail minit mesyuarat baharu ini?')) {
-                    HTMLFormElement.prototype.submit.call(formReupload);
-                }
-            }
-        });
-    });
-</script>
-
 @endsection

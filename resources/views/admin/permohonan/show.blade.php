@@ -448,6 +448,7 @@
 
                                 // 2. Formatkan pemetaan tajuk untuk paparan mesra pengguna
                                 $labelMapping = [
+                                    'MINIT_MESYUARAT'   => 'Minit Mesyuarat Penubuhan',
                                     'IC_PENGERUSI'      => 'Salinan IC Pengerusi',
                                     'IC_SETIAUSAHA'     => 'Salinan IC Setiausaha',
                                     'IC_BENDAHARI'      => 'Salinan IC Bendahari',
@@ -496,76 +497,6 @@
                             <div class="col-12">
                                 <div class="p-3 border rounded bg-light text-center text-muted small">
                                     <i class="fa-solid fa-folder-xmark me-1"></i> Tiada fail dokumen sokongan dimuat naik.
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-
-                    <!-- Sub-Seksyen B: Minit Mesyuarat dengan Butang Sahkan -->
-                    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
-                        <i class="fa-solid fa-clipboard-list me-1 text-success"></i> Minit Mesyuarat Penubuhan
-                    </h6>
-
-                    <div class="row g-3">
-                        @if(isset($application->meetingMinutes) && $application->meetingMinutes->count() > 0)
-                            @foreach($application->meetingMinutes as $minut)
-                                @php
-                                    $minutPath = $minut->fail_path ?? $minut->file_path;
-                                @endphp
-                                <div class="col-12">
-                                    <div class="p-3 border rounded bg-light d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                                        <div class="overflow-hidden">
-                                            <div class="fw-bold small text-dark">
-                                                Minit Mesyuarat Penubuhan {{ $minut->tahun_minit ? "({$minut->tahun_minit})" : '' }}
-                                            </div>
-                                            <div class="text-muted small">
-                                                Status Pengesahan: 
-                                                @if($minut->status_pengesahan === 'DISAHKAN')
-                                                    <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i> DISAHKAN</span>
-                                                @elseif($minut->status_pengesahan === 'DITOLAK')
-                                                    <span class="badge bg-danger"><i class="fa-solid fa-xmark me-1"></i> DITOLAK</span>
-                                                @else
-                                                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-clock me-1"></i> DALAM SEMAKAN</span>
-                                                @endif
-                                            </div>
-                                        </div>
-
-                                        <!-- Tindakan Muat Turun & Borang Pengesahan Mini -->
-                                        <div class="d-flex align-items-center gap-2">
-                                            @if($minutPath)
-                                                <a href="{{ asset('storage/' . $minutPath) }}" target="_blank" class="btn btn-sm btn-outline-dark">
-                                                    <i class="fa-solid fa-download me-1"></i> Lihat Fail
-                                                </a>
-                                            @endif
-
-                                            <!-- Borang Pengesahan Minit Mesyuarat -->
-                                            <form action="{{ route('admin.permohonan.sahkanMinit', $minut->id) }}" method="POST" id="formMinit-{{ $minut->id }}" class="d-flex gap-1">
-                                                @csrf
-                                                @method('PUT')
-                                                
-                                                <!-- Hidden input untuk simpan status yang dipilih -->
-                                                <input type="hidden" name="status_pengesahan" id="statusMinitInput-{{ $minut->id }}" value="">
-
-                                                @if($minut->status_pengesahan !== 'DISAHKAN')
-                                                    <button type="button" class="btn btn-sm btn-success fw-bold" onclick="sahkanMinitWithSwal({{ $minut->id }}, 'DISAHKAN')">
-                                                        <i class="fa-solid fa-check me-1"></i> Sahkan Minit
-                                                    </button>
-                                                @endif
-
-                                                @if($minut->status_pengesahan !== 'DITOLAK')
-                                                    <button type="button" class="btn btn-sm btn-outline-danger fw-bold" onclick="sahkanMinitWithSwal({{ $minut->id }}, 'DITOLAK')">
-                                                        <i class="fa-solid fa-xmark me-1"></i> Tolak Minit
-                                                    </button>
-                                                @endif
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        @else
-                            <div class="col-12">
-                                <div class="p-3 border rounded bg-light text-center text-muted small">
-                                    <i class="fa-solid fa-folder-xmark me-1"></i> Tiada fail minit mesyuarat dimuat naik.
                                 </div>
                             </div>
                         @endif
@@ -903,40 +834,5 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
-
-function sahkanMinitWithSwal(minitId, status) {
-    const isSah = status === 'DISAHKAN';
-    const titleText = isSah ? 'Sahkan Minit Mesyuarat?' : 'Tolak Minit Mesyuarat?';
-    const htmlText = isSah 
-        ? 'Adakah anda pasti mahu <strong>MENGESAHKAN</strong> fail minit mesyuarat ini?' 
-        : 'Adakah anda pasti mahu <strong>MENOLAK</strong> fail minit mesyuarat ini?';
-    const confirmColor = isSah ? '#198754' : '#dc3545';
-    const confirmBtnText = isSah ? 'Ya, Sahkan' : 'Ya, Tolak';
-
-    if (typeof Swal !== 'undefined') {
-        Swal.fire({
-            title: titleText,
-            html: htmlText,
-            icon: isSah ? 'question' : 'warning',
-            showCancelButton: true,
-            confirmButtonColor: confirmColor,
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: confirmBtnText,
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                // Setkan nilai status ke hidden input dan submit form
-                document.getElementById('statusMinitInput-' + minitId).value = status;
-                document.getElementById('formMinit-' + minitId).submit();
-            }
-        });
-    } else {
-        // Fallback jika CDN SweetAlert2 gagal dimuatkan
-        if (confirm(`${titleText}\n${isSah ? 'Sahkan fail ini?' : 'Tolak fail ini?'}`)) {
-            document.getElementById('statusMinitInput-' + minitId).value = status;
-            document.getElementById('formMinit-' + minitId).submit();
-        }
-    }
-}
 </script>
 @endsection

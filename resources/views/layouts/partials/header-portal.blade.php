@@ -1,14 +1,5 @@
-<nav class="navbar navbar-expand-lg navbar-light shadow-sm py-2.5" style="background-color: #f0f7fc; border-bottom: 1px solid #dbeafe; position: relative; z-index: 1050;">
+<nav class="navbar navbar-expand-lg navbar-light shadow-sm py-2.5 sticky-top" style="background-color: #f0f7fc; border-bottom: 1px solid #dbeafe; z-index: 1050;">
     <div class="container">
-        <!-- Brand / Logo Korporat -->
-        <!-- <a class="navbar-brand d-flex align-items-center me-4 text-decoration-none" href="{{ route('portal') }}">
-            <div class="rounded-circle p-2 me-2 text-white d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; background-color: #1e40af;">
-                <i class="fa-solid fa-kaaba fs-6 text-white"></i>
-            </div>
-            <span class="fw-bold text-uppercase" style="letter-spacing: 0.5px; font-size: 0.95rem; color: #1e3a8a;">
-                Portal Surau JAWI
-            </span>
-        </a> -->
         <a class="navbar-brand d-flex align-items-center me-4 text-decoration-none" href="{{ route('portal') }}">
             <img src="{{ asset('images/logo-jawi.webp') }}" alt="Logo JAWI" class="me-2" style="height: 32px; width: auto;">
             <span class="fw-bold text-uppercase" style="letter-spacing: 0.5px; font-size: 0.95rem; color: #1e3a8a;">
@@ -25,37 +16,94 @@
             <!-- Navigasi Utama -->
             <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
                 <li class="nav-item">
-                    <a class="nav-link text-dark small fw-medium px-3" href="{{ route('portal') }}">
+                    <a class="nav-link small px-3 {{ request()->routeIs('portal') ? 'fw-bold text-primary' : 'text-dark fw-medium' }}" href="{{ route('portal') }}">
                         Utama
                     </a>
                 </li>
 
-                {{-- Pautan awam: disembunyikan selepas log masuk --}}
-                @guest
-                    <li class="nav-item">
-                        <a class="nav-link text-dark small fw-medium px-3" href="{{ route('permohonan.form') }}">
-                            Permohonan Surau
-                        </a>
-                    </li>
+                {{-- Dropdown Mengenai Sistem (semua 3 seksyen utama portal) --}}
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle text-dark small fw-medium px-3"
+                       href="#"
+                       id="dropdownMengenai"
+                       role="button"
+                       data-bs-toggle="dropdown"
+                       aria-expanded="false">
+                        Mengenai Sistem
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm mt-1 py-1.5" aria-labelledby="dropdownMengenai" style="min-width: 230px;">
+                        <li>
+                            <a class="dropdown-item small py-2 d-flex align-items-center gap-2" href="{{ route('portal') }}#modul">
+                                <i class="fa-solid fa-layer-group text-primary" style="width: 16px;"></i>
+                                <span>Modul &amp; Fungsi Terkini</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item small py-2 d-flex align-items-center gap-2" href="{{ route('portal') }}#aliran">
+                                <i class="fa-solid fa-diagram-project text-info" style="width: 16px;"></i>
+                                <span>Aliran Tadbir Urus Digital</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item small py-2 d-flex align-items-center gap-2" href="{{ route('portal') }}#peranan">
+                                <i class="fa-solid fa-users-gear text-success" style="width: 16px;"></i>
+                                <span>Peranan Pengguna Sistem</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
 
-                    <li class="nav-item">
-                        <button type="button" class="nav-link btn btn-link text-dark text-decoration-none small fw-medium px-3 border-0" data-bs-toggle="modal" data-bs-target="#modalSemakanHeader">
-                            Semak Status Permohonan
-                        </button>
+                {{-- Dropdown Perkhidmatan Awam: disembunyikan selepas log masuk --}}
+                @guest
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle small px-3 {{ request()->routeIs('permohonan.*') ? 'fw-bold text-primary' : 'text-dark fw-medium' }}"
+                           href="#"
+                           id="dropdownPerkhidmatan"
+                           role="button"
+                           data-bs-toggle="dropdown"
+                           aria-expanded="false">
+                            Perkhidmatan
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm mt-1 py-1.5" aria-labelledby="dropdownPerkhidmatan" style="min-width: 230px;">
+                            <li>
+                                <a class="dropdown-item small py-2 d-flex align-items-center gap-2 {{ request()->routeIs('permohonan.form') ? 'active fw-semibold' : '' }}" href="{{ route('permohonan.form') }}">
+                                    <i class="fa-solid fa-file-signature text-primary" style="width: 16px;"></i>
+                                    <span>Pendaftaran Surau Baharu</span>
+                                </a>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item small py-2 d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#modalSemakanHeader">
+                                    <i class="fa-solid fa-magnifying-glass text-info" style="width: 16px;"></i>
+                                    <span>Semak Status Permohonan</span>
+                                </button>
+                            </li>
+                        </ul>
                     </li>
                 @endguest
+
+                <li class="nav-item">
+                    <a class="nav-link small px-3 {{ request()->routeIs('portal.direktori') ? 'fw-bold text-primary' : 'text-dark fw-medium' }}" href="{{ route('portal.direktori') }}">
+                        Direktori Surau
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a class="nav-link small px-3 {{ request()->routeIs('portal.hubungi') ? 'fw-bold text-primary' : 'text-dark fw-medium' }}" href="{{ route('portal.hubungi') }}">
+                        Hubungi Kami
+                    </a>
+                </li>
 
                 <!-- Logik Sesi Pengguna -->
                 @auth
                     <li class="nav-item ms-lg-2 my-1 my-lg-0">
                         <a class="btn btn-sm px-3 py-1.5 small fw-medium rounded-2 border-0 shadow-sm text-white" href="{{ route('dashboard') }}" style="background-color: #1e40af;">
-                            Dashboard Saya
+                            <i class="fa-solid fa-gauge-high me-1"></i> Dashboard Saya
                         </a>
                     </li>
                 @else
                     <li class="nav-item ms-lg-2 my-1 my-lg-0">
                         <a class="btn btn-outline-primary btn-sm px-3 py-1.5 small fw-medium rounded-2" href="{{ route('login') }}">
-                            Log Masuk Staf
+                            <i class="fa-solid fa-right-to-bracket me-1"></i> Log Masuk
                         </a>
                     </li>
                 @endauth

@@ -29,6 +29,12 @@ use App\Http\Controllers\Surau\PengesahanAgmController as SurauPengesahanAgmCont
 use App\Http\Controllers\Jawi\PengesahanAgmController as JawiPengesahanAgmController;
 use App\Http\Controllers\Jawi\TetapanSuratController as JawiTetapanSuratController;
 use App\Http\Controllers\PertukaranPentadbirController;
+use App\Http\Controllers\Surau\KewanganBendahariController;
+use App\Http\Controllers\Surau\KewanganPintarController;
+use App\Http\Controllers\Pengerusi\PengesahanPengerusiController;
+use App\Http\Controllers\Pengerusi\PengesahanPengerusiV2Controller;
+use App\Http\Controllers\Pemeriksa\AuditKewanganController;
+use App\Http\Controllers\Pemeriksa\AuditKewanganV2Controller;
 
 
 /*
@@ -39,6 +45,12 @@ use App\Http\Controllers\PertukaranPentadbirController;
 
 Route::get('/', [PortalController::class, 'index'])
     ->name('portal');
+
+Route::get('/direktori-surau', [PortalController::class, 'direktori'])
+    ->name('portal.direktori');
+
+Route::get('/hubungi-kami', [PortalController::class, 'hubungi'])
+    ->name('portal.hubungi');
 
 
 /*
@@ -120,7 +132,7 @@ Route::middleware('auth')->group(function () {
     Route::get(
         '/dashboard',
         [DashboardController::class, 'index']
-    )->name('dashboard');
+    )->middleware('surau.maklumat.lengkap')->name('dashboard');
 
     // Serah tugas Pentadbir Surau: calon log masuk untuk menerima / menolak (tanpa sekatan peranan)
     Route::get('/serah-tugas', [PertukaranPentadbirController::class, 'index'])->name('pertukaran-pentadbir.index');
@@ -178,7 +190,7 @@ Route::middleware('auth')->group(function () {
     | Kemaskini terus rekod rasmi surau (jadual suraus) tanpa kelulusan.
     */
 
-    Route::middleware('role:surau')->group(function () {
+    Route::middleware(['role:surau', 'surau.maklumat.lengkap'])->group(function () {
 
         Route::get('/surau/maklumat', [SurauMaklumatController::class, 'edit'])
             ->name('surau.maklumat.edit');
@@ -199,10 +211,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/surau/agm/{mesyuarat}/kemaskini', [SurauAgmController::class, 'edit'])->name('surau.agm.edit');
         Route::put('/surau/agm/{mesyuarat}', [SurauAgmController::class, 'update'])->name('surau.agm.update');
         Route::delete('/surau/agm/{mesyuarat}', [SurauAgmController::class, 'destroy'])->name('surau.agm.destroy');
+        Route::delete('/surau/agm-sesi/{sesi}', [SurauAgmController::class, 'destroySesi'])->name('surau.agm.sesi.destroy');
 
         // Jemputan mesyuarat AGM (e-mel oleh sistem)
         Route::get('/surau/agm/{mesyuarat}/jemputan', [SurauJemputanAgmController::class, 'index'])->name('surau.agm.jemputan.index');
         Route::post('/surau/agm/{mesyuarat}/jemputan', [SurauJemputanAgmController::class, 'store'])->name('surau.agm.jemputan.store');
+        Route::post('/surau/agm/{mesyuarat}/jemputan/import-ajk', [SurauJemputanAgmController::class, 'importAjk'])->name('surau.agm.jemputan.importAjk');
+        Route::post('/surau/agm/{mesyuarat}/jemputan/import-jawi', [SurauJemputanAgmController::class, 'importJawi'])->name('surau.agm.jemputan.importJawi');
         Route::post('/surau/agm/{mesyuarat}/jemputan/hantar', [SurauJemputanAgmController::class, 'hantarPukal'])->name('surau.agm.jemputan.hantarPukal');
         Route::post('/surau/agm/{mesyuarat}/jemputan/{jemputan}/hantar', [SurauJemputanAgmController::class, 'hantar'])->name('surau.agm.jemputan.hantar');
         Route::delete('/surau/agm/{mesyuarat}/jemputan/{jemputan}', [SurauJemputanAgmController::class, 'destroy'])->name('surau.agm.jemputan.destroy');
@@ -217,6 +232,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/surau/agm/{mesyuarat}/keputusan', [SurauKeputusanAgmController::class, 'index'])->name('surau.agm.keputusan.index');
         Route::post('/surau/agm/{mesyuarat}/keputusan/dokumen', [SurauKeputusanAgmController::class, 'dokumen'])->name('surau.agm.keputusan.dokumen');
         Route::post('/surau/agm/{mesyuarat}/keputusan/pentadbir', [SurauKeputusanAgmController::class, 'pentadbir'])->name('surau.agm.keputusan.pentadbir');
+        Route::post('/surau/agm/{mesyuarat}/keputusan/jana-laporan-kewangan', [SurauKeputusanAgmController::class, 'janaLaporanKewangan'])->name('surau.agm.keputusan.jana_laporan_kewangan');
 
         // Langkah 5: Status Pengesahan JAWI (serah tugas pentadbir dimulakan selepas disahkan)
         Route::get('/surau/agm/{mesyuarat}/pengesahan', [SurauPengesahanAgmController::class, 'index'])->name('surau.agm.pengesahan.index');
@@ -232,6 +248,103 @@ Route::middleware('auth')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
+    | MODUL KEWANGAN & BUKU TUNAI (BENDAHARI & PENTADBIR SURAU)
+    |--------------------------------------------------------------------------
+    */
+    /*
+    |--------------------------------------------------------------------------
+    | MODUL KEWANGAN & BUKU TUNAI (BENDAHARI & PENTADBIR SURAU) - ASAL
+    |--------------------------------------------------------------------------
+    */
+    Route::middleware(['role:surau,bendahari', 'surau.maklumat.lengkap'])->group(function () {
+        Route::get('/surau/kewangan', [KewanganBendahariController::class, 'index'])->name('surau.kewangan.index');
+        Route::post('/surau/kewangan/transaksi', [KewanganBendahariController::class, 'storeTransaksi'])->name('surau.kewangan.transaksi.store');
+        Route::delete('/surau/kewangan/transaksi/{transaksi}', [KewanganBendahariController::class, 'destroyTransaksi'])->name('surau.kewangan.transaksi.destroy');
+        Route::post('/surau/kewangan/penyata-bank', [KewanganBendahariController::class, 'uploadPenyataBank'])->name('surau.kewangan.penyata_bank.upload');
+        Route::delete('/surau/kewangan/penyata-bank/{penyataBank}', [KewanganBendahariController::class, 'destroyPenyataBank'])->name('surau.kewangan.penyata_bank.destroy');
+        Route::post('/surau/kewangan/aliran/hantar', [KewanganBendahariController::class, 'hantarAliranTunai'])->name('surau.kewangan.aliran.hantar');
+        Route::get('/surau/kewangan/aliran/{bulan}/pdf', [KewanganBendahariController::class, 'cetakAliranBulananPdf'])->name('surau.kewangan.aliran.pdf');
+        Route::post('/surau/kewangan/penyata/{mesyuarat}/hantar', [KewanganBendahariController::class, 'hantarPenyataTahunan'])->name('surau.kewangan.penyata.hantar');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | MODUL PUSAT KEWANGAN PINTAR V2 (HARIAN, BULANAN, TAHUNAN) - BAHARU
+    |--------------------------------------------------------------------------
+    */
+    Route::middleware(['role:surau,bendahari', 'surau.maklumat.lengkap'])->prefix('surau/kewangan-v2')->name('surau.kewangan_v2.')->group(function () {
+        Route::get('/', [KewanganPintarController::class, 'index'])->name('index');
+        Route::get('/tahunan', [KewanganPintarController::class, 'senaraiTahunan'])->name('tahunan.index');
+        Route::get('/tahunan/{tahun}', [KewanganPintarController::class, 'showTahunan'])->name('tahunan.show');
+        Route::get('/tahunan/{tahun}/lejar', [KewanganPintarController::class, 'lejarTahunan'])->name('tahunan.lejar');
+        Route::post('/tetapan', [KewanganPintarController::class, 'simpanTetapan'])->name('tetapan.store');
+        Route::delete('/tetapan/{tahun}', [KewanganPintarController::class, 'padamTetapan'])->name('tetapan.destroy');
+        Route::post('/transaksi', [KewanganPintarController::class, 'storeTransaksi'])->name('transaksi.store');
+        Route::put('/transaksi/{transaksi}', [KewanganPintarController::class, 'updateTransaksi'])->name('transaksi.update');
+        Route::delete('/transaksi/{transaksi}', [KewanganPintarController::class, 'destroyTransaksi'])->name('transaksi.destroy');
+        Route::post('/penyata-bank', [KewanganPintarController::class, 'uploadPenyataBank'])->name('penyata_bank.upload');
+        Route::delete('/penyata-bank/{bulan}', [KewanganPintarController::class, 'deletePenyataBank'])->name('penyata_bank.destroy');
+        Route::post('/aliran/hantar', [KewanganPintarController::class, 'hantarSemakanBulanan'])->name('aliran.hantar');
+        Route::post('/penyata/hantar', [KewanganPintarController::class, 'hantarPenyataTahunan'])->name('penyata.hantar');
+    });
+
+    // Laluan Akses Dokumen PDF Kewangan V2 (Dibenarkan untuk Bendahari, Pengerusi & Pemeriksa)
+    Route::middleware(['role:surau,bendahari,pengerusi,pemeriksa', 'surau.maklumat.lengkap'])->prefix('surau/kewangan-v2')->name('surau.kewangan_v2.')->group(function () {
+        Route::get('/aliran/{bulan}/pdf', [KewanganPintarController::class, 'cetakAliranPdf'])->name('aliran.pdf');
+        Route::get('/penyata/pdf', [KewanganPintarController::class, 'cetakPenyataTahunanPdf'])->name('penyata.pdf');
+    });
+
+    Route::middleware(['role:surau,bendahari,pengerusi,pemeriksa', 'surau.maklumat.lengkap'])->group(function () {
+        Route::get('/surau/kewangan/penyata-bank/{penyataBank}/fail', [KewanganBendahariController::class, 'muatTurunPenyataBank'])->name('surau.kewangan.penyata_bank.download');
+        Route::get('/surau/kewangan/penyata/pdf', [KewanganBendahariController::class, 'cetakPenyataTahunan'])->name('surau.kewangan.penyata.pdf_tahunan');
+        Route::get('/surau/kewangan/penyata/{mesyuarat}/pdf', [KewanganBendahariController::class, 'cetakPenyataTahunan'])->name('surau.kewangan.penyata.pdf');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | MODUL PENGESAHAN PENGERUSI SURAU
+    |--------------------------------------------------------------------------
+    */
+    Route::middleware('role:pengerusi')->prefix('pengerusi')->name('pengerusi.')->group(function () {
+        Route::get('/dashboard', [PengesahanPengerusiController::class, 'index'])->name('dashboard');
+        Route::get('/pengesahan', [PengesahanPengerusiController::class, 'pengesahanIndex'])->name('pengesahan.index');
+        Route::get('/aliran/{bulan}', [PengesahanPengerusiController::class, 'showAliranTunai'])->name('aliran.show');
+        Route::post('/aliran/{bulan}/sahkan', [PengesahanPengerusiController::class, 'sahkanAliranTunai'])->name('aliran.sahkan');
+        Route::post('/aliran/{bulan}/kuiri', [PengesahanPengerusiController::class, 'kuiriAliranTunai'])->name('aliran.kuiri');
+        Route::get('/penyata/{mesyuarat}', [PengesahanPengerusiController::class, 'showPenyataTahunan'])->name('penyata.show');
+        Route::post('/penyata/{mesyuarat}/sahkan', [PengesahanPengerusiController::class, 'sahkanPenyataTahunan'])->name('penyata.sahkan');
+        Route::post('/penyata/{mesyuarat}/kuiri', [PengesahanPengerusiController::class, 'kuiriPenyataTahunan'])->name('penyata.kuiri');
+
+        // Pengesahan V2 Aliran Tunai & Penyata Tahunan Pengerusi
+        Route::get('/aliran-v2/{bulan}', [PengesahanPengerusiV2Controller::class, 'showAliran'])->name('aliran_v2.show');
+        Route::post('/aliran-v2/{bulan}/sahkan', [PengesahanPengerusiV2Controller::class, 'sahkanAliran'])->name('aliran_v2.sahkan');
+        Route::post('/aliran-v2/{bulan}/kuiri', [PengesahanPengerusiV2Controller::class, 'kuiriAliran'])->name('aliran_v2.kuiri');
+        Route::get('/penyata-v2/{tahun}', [PengesahanPengerusiV2Controller::class, 'showPenyata'])->name('penyata_v2.show');
+        Route::post('/penyata-v2/{tahun}/sahkan', [PengesahanPengerusiV2Controller::class, 'sahkanPenyata'])->name('penyata_v2.sahkan');
+        Route::post('/penyata-v2/{tahun}/kuiri', [PengesahanPengerusiV2Controller::class, 'kuiriPenyata'])->name('penyata_v2.kuiri');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | MODUL PENGAUDITAN DWI-PEMERIKSA KIRA-KIRA
+    |--------------------------------------------------------------------------
+    */
+    Route::middleware('role:pemeriksa')->prefix('pemeriksa')->name('pemeriksa.')->group(function () {
+        Route::get('/dashboard', [AuditKewanganV2Controller::class, 'dashboard'])->name('dashboard');
+        Route::get('/audit', [AuditKewanganController::class, 'auditIndex'])->name('audit.index');
+        Route::get('/audit/{mesyuarat}', [AuditKewanganController::class, 'auditShow'])->name('audit.show');
+        Route::post('/audit/{mesyuarat}/peraku', [AuditKewanganController::class, 'peraku'])->name('audit.peraku');
+        Route::post('/audit/{mesyuarat}/kuiri', [AuditKewanganController::class, 'kuiri'])->name('audit.kuiri');
+
+        // Audit V2 Pemeriksa Kira-Kira
+        Route::get('/audit-v2', [AuditKewanganV2Controller::class, 'index'])->name('audit_v2.index');
+        Route::get('/audit-v2/{tahun}', [AuditKewanganV2Controller::class, 'show'])->name('audit_v2.show');
+        Route::post('/audit-v2/{tahun}/peraku', [AuditKewanganV2Controller::class, 'perakukan'])->name('audit_v2.peraku');
+        Route::post('/audit-v2/{tahun}/kuiri', [AuditKewanganV2Controller::class, 'kuiri'])->name('audit_v2.kuiri');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
     | KEMASKINI MAKLUMAT SURAU (PENTADBIR SURAU)
     |--------------------------------------------------------------------------
     | Draf kemaskini tidak mengubah rekod yang telah diluluskan. Ia hanya
@@ -239,7 +352,7 @@ Route::middleware('auth')->group(function () {
     */
 
     Route::prefix('surau/kemaskini')
-        ->middleware('role:surau')
+        ->middleware(['role:surau', 'surau.maklumat.lengkap'])
         ->name('surau.kemaskini.')
         ->group(function () {
 
@@ -400,7 +513,7 @@ Route::middleware('auth')->group(function () {
             Route::post(
                 '/minit-mesyuarat/upload',
                 [AdminPermohonanController::class, 'uploadMinit']
-            )->middleware('role:surau')->name('minit.upload');
+            )->middleware(['role:surau', 'surau.maklumat.lengkap'])->name('minit.upload');
 
 
             /*
@@ -614,6 +727,7 @@ Route::middleware('auth')->group(function () {
                 Route::get('/surau', [JawiSurauController::class, 'index'])->name('surau.index');
                 Route::get('/surau/daftar', [JawiSurauController::class, 'create'])->name('surau.create');
                 Route::post('/surau', [JawiSurauController::class, 'store'])->name('surau.store');
+                Route::get('/surau/{surau}', [JawiSurauController::class, 'show'])->name('surau.show');
 
                 // Pengesahan Keputusan Mesyuarat AGM surau (minit, AJK, pentadbir / laporan kewangan)
                 Route::get('/agm', [JawiPengesahanAgmController::class, 'index'])->name('agm.index');

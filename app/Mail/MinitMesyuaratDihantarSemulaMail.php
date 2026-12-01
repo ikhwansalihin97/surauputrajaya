@@ -19,7 +19,7 @@ class MinitMesyuaratDihantarSemulaMail extends Mailable
 
     public function __construct(
         Application $application,
-        ApplicationMeetingMinutes $minit
+        $minit = null
     ) {
         $this->application = $application;
         $this->minit = $minit;

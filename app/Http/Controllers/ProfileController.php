@@ -120,6 +120,11 @@ class ProfileController extends Controller
         }
         $user->update($data);
 
+        // Jika dihantar dari modal pop-up onboarding, kembali ke halaman asal pengguna
+        if ($redirectUrl = $request->input('redirect_url')) {
+            return redirect($redirectUrl)->with('success', 'Spesimen tandatangan rasmi anda telah berjaya disimpan.');
+        }
+
         return redirect()->to(route('profile.edit') . '#tandatangan')
             ->with('tandatangan_success', 'Tandatangan anda telah disimpan.');
     }

@@ -158,14 +158,14 @@ class PermohonanController extends Controller
                 }
             }
 
-            // Simpan Minit Mesyuarat Permohonan Awal
+            // Simpan Minit Mesyuarat Permohonan Awal ke dalam application_documents
             if ($request->hasFile('minit_mesyuarat')) {
-                $minitPath = $request->file('minit_mesyuarat')->store('minit_mesyuarat', 'public');
-                ApplicationMeetingMinutes::create([
-                    'application_id'    => $app->id,
-                    'tahun_minit'       => date('Y'),
-                    'fail_path'         => $minitPath,
-                    'status_pengesahan' => 'DALAM_SEMAKAN'
+                $minitPath = $request->file('minit_mesyuarat')->store('dokumen_surau', 'public');
+                ApplicationDocument::create([
+                    'application_id' => $app->id,
+                    'jenis_dokumen'  => 'MINIT_MESYUARAT',
+                    'fail_path'      => $minitPath,
+                    'fail_nama_asal' => $request->file('minit_mesyuarat')->getClientOriginalName(),
                 ]);
             }
 
@@ -501,22 +501,21 @@ class PermohonanController extends Controller
         if ($request->hasFile('minit_mesyuarat')) {
 
             // ============================================================
-            // 1. SIMPAN FAIL
+            // 1. SIMPAN FAIL & REKOD DOKUMEN
             // ============================================================
             $minitPath = $request->file('minit_mesyuarat')
-                ->store('minit_mesyuarat', 'public');
+                ->store('dokumen_surau', 'public');
 
-
-            // ============================================================
-            // 2. REKOD MINIT MESYUARAT
-            // ============================================================
-            $minit = ApplicationMeetingMinutes::create([
-                'application_id'    => $application->id,
-                'tahun_minit'       => date('Y'),
-                'fail_path'         => $minitPath,
-                'status_pengesahan' => 'DALAM_SEMAKAN',
-                'catatan_semakan'   => null,
-            ]);
+            $minit = ApplicationDocument::updateOrCreate(
+                [
+                    'application_id' => $application->id,
+                    'jenis_dokumen'  => 'MINIT_MESYUARAT',
+                ],
+                [
+                    'fail_path'      => $minitPath,
+                    'fail_nama_asal' => $request->file('minit_mesyuarat')->getClientOriginalName(),
+                ]
+            );
 
 
             // ============================================================

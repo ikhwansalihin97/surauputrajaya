@@ -5,13 +5,22 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Sesi Mesyuarat Agung Tahunan (AGM) surau, meliputi dua tahun (cth. 2026/2027).
+ * Sesi Mesyuarat Agung Tahunan (AGM) surau, meliputi dua tahun pelantikan (cth. 2026/2028).
  */
 class SurauAgmSesi extends Model
 {
     protected $table = 'surau_agm_sesi';
 
     protected $fillable = ['surau_id', 'tahun_mula', 'tahun_tamat', 'created_by'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (SurauAgmSesi $sesi) {
+            if (!$sesi->tahun_tamat && $sesi->tahun_mula) {
+                $sesi->tahun_tamat = $sesi->tahun_mula + 2;
+            }
+        });
+    }
 
     public function surau()
     {
@@ -28,10 +37,11 @@ class SurauAgmSesi extends Model
         return $this->hasMany(SurauCommittee::class, 'agm_sesi_id')->orderBy('id');
     }
 
-    /** Cth. "2026/2027" */
+    /** Cth. "2026/2028" */
     public function getLabelAttribute(): string
     {
-        return $this->tahun_mula . '/' . $this->tahun_tamat;
+        $tamat = $this->tahun_tamat ?: ($this->tahun_mula + 2);
+        return $this->tahun_mula . '/' . $tamat;
     }
 
     /** Tahun bagi mesyuarat Bil. 1 atau Bil. 2 */

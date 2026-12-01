@@ -20,6 +20,7 @@ class MaklumatController extends Controller
     public function edit()
     {
         $surau   = $this->ownedSurau();
+        $surau->load('committees');
         $masjids = Masjid::where('is_active', true)->orderBy('nama_masjid')->get();
 
         return view('surau.maklumat', compact('surau', 'masjids'));
@@ -49,7 +50,6 @@ class MaklumatController extends Controller
             'nama_bank'               => ['required', 'string', 'max:255'],
             'no_akaun_bank'           => ['required', 'regex:/^[0-9]+$/', 'max:30'],
             'alamat_bank'             => ['required', 'string'],
-            'penama_akaun'            => ['required', 'string'],
             'sumber_kewangan'         => ['nullable', 'array'],
             'sumber_kewangan.*'       => ['nullable', 'string', 'max:255'],
             'penduduk_lelaki'         => ['required', 'integer', 'min:0'],
@@ -71,17 +71,20 @@ class MaklumatController extends Controller
             $data[$field] = (int) ($data[$field] ?? 0);
         }
 
+        $statusLama = $surau->status_maklumat;
         $surau->fill($data);
 
-        if (!$surau->isDirty()) {
+        if (!$surau->isDirty() && $statusLama === 'DIKEMASKINI_SEPENUHNYA') {
             return redirect()->route('surau.maklumat.edit')
                 ->with('success', 'Tiada perubahan untuk disimpan.');
         }
 
+        $surau->status_maklumat = 'DIKEMASKINI_SEPENUHNYA';
+        $surau->maklumat_dikemaskini_at = now();
         $surau->save();
 
         return redirect()->route('surau.maklumat.edit')
-            ->with('success', 'Maklumat surau telah berjaya dikemaskini.');
+            ->with('success', 'Maklumat surau telah berjaya dikemaskini sepenuhnya.');
     }
 
     private function ownedSurau(): Surau

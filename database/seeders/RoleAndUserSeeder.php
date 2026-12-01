@@ -32,25 +32,10 @@ class RoleAndUserSeeder extends Seeder
         |--------------------------------------------------------------------------
         */
 
-        $adminRole = Role::updateOrCreate(
-            ['slug' => 'admin'],
-            ['name' => 'Pentadbir Sistem']
-        );
-
-        $masjidRole = Role::updateOrCreate(
-            ['slug' => 'masjid'],
-            ['name' => 'Pentadbir Masjid']
-        );
-
-        $jawiRole = Role::updateOrCreate(
-            ['slug' => 'jawi'],
-            ['name' => 'Pentadbir JAWI']
-        );
-
-        $surauRole = Role::updateOrCreate(
-            ['slug' => 'surau'],
-            ['name' => 'Pentadbir Surau']
-        );
+        $adminRole = Role::where('slug', 'admin')->firstOrFail();
+        $jawiRole = Role::where('slug', 'jawi')->firstOrFail();
+        $masjidRole = Role::where('slug', 'masjid')->firstOrFail();
+        $surauRole = Role::where('slug', 'surau')->firstOrFail();
 
 
         /*
@@ -84,9 +69,9 @@ class RoleAndUserSeeder extends Seeder
 
         $multiUser->roles()->sync([
             $adminRole->id,
-            $masjidRole->id,
             $jawiRole->id,
-            $surauRole->id,
+            $masjidRole->id,
+            //$surauRole->id,
         ]);
 
 
@@ -156,5 +141,6 @@ class RoleAndUserSeeder extends Seeder
         $masjidUser->roles()->sync([
             $masjidRole->id,
         ]);
+
     }
 }

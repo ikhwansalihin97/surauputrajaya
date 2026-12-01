@@ -6,6 +6,7 @@ use App\Models\Application;
 use App\Models\ApplicationMeetingMinutes;
 use App\Models\ApplicationAppointment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class DashboardController extends Controller
 {
@@ -56,122 +57,86 @@ class DashboardController extends Controller
             case 'admin':
 
                 $totalUsers = \App\Models\User::count();
+                $activeUsers = \App\Models\User::where('is_active', true)->count();
+                $inactiveUsers = $totalUsers - $activeUsers;
 
-                $activeUsers = \App\Models\User::where(
-                    'is_active',
-                    true
-                )->count();
+                // Pengguna dengan 2FA aktif & tandatangan
+                $usersWith2fa = \App\Models\User::where('google2fa_enabled', true)->count();
+                $usersWithTandatangan = \App\Models\User::whereNotNull('tandatangan_path')->count();
 
+                $totalSurau = \App\Models\Surau::count();
+                $totalMasjids = \App\Models\Masjid::count();
                 $totalApplications = Application::count();
 
-                $totalMasjids = \App\Models\Masjid::count();
-
-                $totalAuditLogs = class_exists(
-                    \Spatie\Activitylog\Models\Activity::class
-                )
+                $totalAuditLogs = class_exists(\Spatie\Activitylog\Models\Activity::class)
                     ? \Spatie\Activitylog\Models\Activity::count()
                     : 0;
 
                 $rolesWithCount = \App\Models\Role::withCount('users')->get();
 
-
-                /*
-                |--------------------------------------------------------------------------
-                | Carta Status Permohonan
-                |--------------------------------------------------------------------------
-                |
-                | APPROVED + PENDING_ZON dikira sebagai Diluluskan
-                |
-                */
-
+                // Ringkasan Status Permohonan Penubuhan / Pengurusan
                 $applicationStatusCounts = [
-                    'pending' => Application::where(
-                        'status',
-                        'PENDING'
-                    )->count(),
-
-                    'approved' => Application::whereIn(
-                        'status',
-                        ['APPROVED', 'PENDING_ZON']
-                    )->count(),
-
-                    'rejected' => Application::where(
-                        'status',
-                        'REJECTED'
-                    )->count(),
+                    'pending' => Application::where('status', 'PENDING')->count(),
+                    'approved' => Application::whereIn('status', ['APPROVED', 'PENDING_ZON'])->count(),
+                    'rejected' => Application::where('status', 'REJECTED')->count(),
                 ];
 
+                // Statistik Modul Kewangan & AGM Pentadbiran
+                $tahunSemasa = (int) date('Y');
+                $totalPenyataTahunan = \App\Models\SurauKewanganV2PenyataTahunan::where('tahun', $tahunSemasa)->count();
+                $penyataLulusAudit = \App\Models\SurauKewanganV2PenyataTahunan::where('tahun', $tahunSemasa)
+                    ->where('status_keseluruhan', 'LULUS_AUDIT')
+                    ->count();
+                $penyataMenungguAudit = \App\Models\SurauKewanganV2PenyataTahunan::where('tahun', $tahunSemasa)
+                    ->whereIn('status_keseluruhan', ['MENUNGGU_AUDIT', 'MENUNGGU_PENGERUSI'])
+                    ->count();
 
-                /*
-                |--------------------------------------------------------------------------
-                | Carta Trend Permohonan Bulanan
-                |--------------------------------------------------------------------------
-                |
-                | Mengambil jumlah permohonan bagi setiap bulan
-                | berdasarkan created_at tahun semasa.
-                |
-                */
-
-                $monthlyApplications = Application::selectRaw(
-                    'MONTH(created_at) as month, COUNT(*) as total'
-                )
-                    ->whereYear(
-                        'created_at',
-                        now()->year
-                    )
-                    ->groupByRaw(
-                        'MONTH(created_at)'
-                    )
-                    ->orderByRaw(
-                        'MONTH(created_at)'
-                    )
-                    ->pluck(
-                        'total',
-                        'month'
-                    );
-
-
-                /*
-                |--------------------------------------------------------------------------
-                | 5 Permohonan Terkini
-                |--------------------------------------------------------------------------
-                */
+                $monthlyApplications = Application::selectRaw('MONTH(created_at) as month, COUNT(*) as total')
+                    ->whereYear('created_at', now()->year)
+                    ->groupByRaw('MONTH(created_at)')
+                    ->orderByRaw('MONTH(created_at)')
+                    ->pluck('total', 'month');
 
                 $recentApplications = Application::with('masjid')
                     ->latest()
                     ->take(5)
                     ->get();
 
-
-                /*
-                |--------------------------------------------------------------------------
-                | 6 Audit Log Terkini
-                |--------------------------------------------------------------------------
-                */
-
-                $recentAuditLogs = class_exists(
-                    \Spatie\Activitylog\Models\Activity::class
-                )
+                $recentAuditLogs = class_exists(\Spatie\Activitylog\Models\Activity::class)
                     ? \Spatie\Activitylog\Models\Activity::with('causer')
                         ->latest()
-                        ->take(6)
+                        ->take(7)
                         ->get()
                     : collect();
 
+                // 5 Pengguna yang Baru Didaftarkan
+                $recentUsers = \App\Models\User::with('roles')
+                    ->latest()
+                    ->take(5)
+                    ->get();
 
                 return view(
                     'dashboard.admin',
                     compact(
                         'totalUsers',
                         'activeUsers',
-                        'totalApplications',
+                        'inactiveUsers',
+                        'usersWith2fa',
+                        'usersWithTandatangan',
+                        'totalSurau',
                         'totalMasjids',
+                        'totalApplications',
                         'totalAuditLogs',
                         'rolesWithCount',
                         'recentApplications',
                         'recentAuditLogs',
+                        'recentUsers',
                         'applicationStatusCounts',
-                        'monthlyApplications'
+                        'monthlyApplications',
+                        'tahunSemasa',
+                        'totalPenyataTahunan',
+                        'penyataLulusAudit',
+                        'penyataMenungguAudit'
                     )
                 );
 
@@ -208,22 +173,29 @@ class DashboardController extends Controller
                 |--------------------------------------------------------------------------
                 */
 
-                $minitPending = ApplicationMeetingMinutes::where(
-                    'status_pengesahan',
-                    'DALAM_SEMAKAN'
-                )->count();
+                $minitPending = 0;
+                $minitDisahkan = 0;
+                $minitDitolak = 0;
+                $totalMinit = 0;
 
-                $minitDisahkan = ApplicationMeetingMinutes::where(
-                    'status_pengesahan',
-                    'DISAHKAN'
-                )->count();
+                if (\Illuminate\Support\Facades\Schema::hasTable('application_meeting_minutes')) {
+                    $minitPending = ApplicationMeetingMinutes::where(
+                        'status_pengesahan',
+                        'DALAM_SEMAKAN'
+                    )->count();
 
-                $minitDitolak = ApplicationMeetingMinutes::where(
-                    'status_pengesahan',
-                    'DITOLAK'
-                )->count();
+                    $minitDisahkan = ApplicationMeetingMinutes::where(
+                        'status_pengesahan',
+                        'DISAHKAN'
+                    )->count();
 
-                $totalMinit = ApplicationMeetingMinutes::count();
+                    $minitDitolak = ApplicationMeetingMinutes::where(
+                        'status_pengesahan',
+                        'DITOLAK'
+                    )->count();
+
+                    $totalMinit = ApplicationMeetingMinutes::count();
+                }
 
 
                 /*
@@ -342,6 +314,118 @@ class DashboardController extends Controller
                     ->take(8)
                     ->get();
 
+                /*
+                |--------------------------------------------------------------------------
+                | SENARAI TINDAKAN PENTING PENTADBIR JAWI
+                |--------------------------------------------------------------------------
+                */
+                $tindakanPentingJawi = collect();
+
+                // 1. Pengesahan Mesyuarat Agung Tahunan (AGM) Surau yang Menunggu Kelulusan JAWI
+                $agmMenungguList = \App\Models\SurauAgmMesyuarat::with(['sesi.surau'])
+                    ->where('status_pengesahan', 'MENUNGGU')
+                    ->orderBy('dihantar_pengesahan_at')
+                    ->get();
+
+                foreach ($agmMenungguList as $agm) {
+                    $namaSurau = $agm->sesi?->surau?->nama_surau ?? 'Surau';
+                    $labelMesyuarat = 'Mesyuarat Bil. ' . $agm->bilangan . ' (' . $agm->tahun . ')';
+                    $tarikhHantar = $agm->dihantar_pengesahan_at ? $agm->dihantar_pengesahan_at->format('d/m/Y h:i A') : '-';
+
+                    $tindakanPentingJawi->push([
+                        'kategori' => 'PENGESAHAN_AGM',
+                        'tahap' => 'warning',
+                        'ikon' => 'fa-stamp',
+                        'tajuk' => 'Pengesahan Keputusan AGM: ' . $namaSurau,
+                        'penerangan' => $namaSurau . ' telah menghantar keputusan ' . $labelMesyuarat . ' pada ' . $tarikhHantar . '. Semakan minit, senarai AJK / laporan kewangan diaudit diperlukan untuk kelulusan JAWI.',
+                        'badge' => 'Menunggu Pengesahan',
+                        'badge_class' => 'bg-warning text-dark',
+                        'pautan' => route('admin.jawi.agm.show', $agm),
+                        'label_butang' => 'Semak Keputusan AGM',
+                    ]);
+                }
+
+                // 2. Permohonan Pendaftaran Surau Menunggu Tindakan Semakan / Temujanji JAWI
+                $permohonanMenungguJawi = Application::with(['masjid', 'appointment'])
+                    ->whereHas('confirmations', function ($q) {
+                        $q->where('peringkat', 'MASJID')->where('status', 'APPROVED');
+                    })
+                    ->whereNotIn('status', ['REJECTED', 'APPROVED'])
+                    ->get();
+
+                foreach ($permohonanMenungguJawi as $appJawi) {
+                    $adaTemujanji = $appJawi->appointment !== null;
+                    if (!$adaTemujanji) {
+                        $tindakanPentingJawi->push([
+                            'kategori' => 'TEMUJANJI_LAWATAN',
+                            'tahap' => 'danger',
+                            'ikon' => 'fa-calendar-plus',
+                            'tajuk' => 'Tetapkan Temujanji Lawatan Tapak: ' . $appJawi->nama_surau,
+                            'penerangan' => 'Permohonan pendaftaran (No. Ruj: ' . $appJawi->reference_no . ') telah disahkan oleh pihak Kariah Masjid dan kini menunggu penetapan tarikh temujanji lawatan tapak oleh JAWI.',
+                            'badge' => 'Perlu Tetapkan Temujanji',
+                            'badge_class' => 'bg-danger text-white',
+                            'pautan' => route('admin.jawi.pengesahan.show', $appJawi->id),
+                            'label_butang' => 'Tetapkan Temujanji',
+                        ]);
+                    } else {
+                        $tindakanPentingJawi->push([
+                            'kategori' => 'KEPUTUSAN_PENDAFTARAN',
+                            'tahap' => 'primary',
+                            'ikon' => 'fa-file-circle-check',
+                            'tajuk' => 'Keputusan Akhir Pendaftaran: ' . $appJawi->nama_surau,
+                            'penerangan' => 'Temujanji lawatan tapak telah diadakan pada ' . ($appJawi->appointment->tarikh_temujanji ? \Carbon\Carbon::parse($appJawi->appointment->tarikh_temujanji)->format('d/m/Y') : '-') . '. Menunggu keputusan akhir kelulusan pendaftaran daripada pihak JAWI.',
+                            'badge' => 'Keputusan Akhir',
+                            'badge_class' => 'bg-primary text-white',
+                            'pautan' => route('admin.jawi.pengesahan.show', $appJawi->id),
+                            'label_butang' => 'Buat Keputusan Pendaftaran',
+                        ]);
+                    }
+                }
+
+                // 3. Minit Mesyuarat Pendaftaran (Lama/Statutori) Menunggu Semakan
+                if (\Illuminate\Support\Facades\Schema::hasTable('application_meeting_minutes')) {
+                    $minitMenungguList = ApplicationMeetingMinutes::with(['application'])
+                        ->where('status_pengesahan', 'DALAM_SEMAKAN')
+                        ->get();
+
+                    foreach ($minitMenungguList as $minitStatutori) {
+                        $tindakanPentingJawi->push([
+                            'kategori' => 'MINIT_PENDAFTARAN',
+                            'tahap' => 'info',
+                            'ikon' => 'fa-file-pdf',
+                            'tajuk' => 'Semakan Minit Mesyuarat: ' . ($minitStatutori->application?->nama_surau ?? 'Surau'),
+                            'penerangan' => 'Dokumen fail minit mesyuarat tahun ' . $minitStatutori->tahun_minit . ' telah dimuat naik dan menunggu verifikasi pengesahan JAWI.',
+                            'badge' => 'Semakan Minit',
+                            'badge_class' => 'bg-info text-white',
+                            'pautan' => route('admin.jawi.pengesahan.index'),
+                            'label_butang' => 'Semak Minit',
+                        ]);
+                    }
+                }
+
+                // 4. Temujanji Hari Ini
+                $temujanjiHariIni = ApplicationAppointment::with(['application'])
+                    ->whereDate('tarikh_temujanji', now()->toDateString())
+                    ->get();
+
+                foreach ($temujanjiHariIni as $tAppt) {
+                    $tindakanPentingJawi->push([
+                        'kategori' => 'LAWATAN_HARI_INI',
+                        'tahap' => 'success',
+                        'ikon' => 'fa-calendar-check',
+                        'tajuk' => 'Lawatan Tapak Hari Ini: ' . ($tAppt->application?->nama_surau ?? 'Surau'),
+                        'penerangan' => 'Temujanji lawatan tapak dijadualkan hari ini pada jam ' . ($tAppt->masa_temujanji ? \Carbon\Carbon::parse($tAppt->masa_temujanji)->format('h:i A') : 'N/A') . ' bertempat di ' . ($tAppt->tempat ?? 'Surau') . '.',
+                        'badge' => 'Jadual Hari Ini',
+                        'badge_class' => 'bg-success text-white',
+                        'pautan' => route('admin.jawi.pengesahan.show', $tAppt->application_id),
+                        'label_butang' => 'Lihat Butiran',
+                    ]);
+                }
+
+
+                $totalSurauBerdaftar = \App\Models\Surau::count();
+                $totalAgmMenunggu = \App\Models\SurauAgmMesyuarat::where('status_pengesahan', 'MENUNGGU')->count();
+                $totalAgmDisahkan = \App\Models\SurauAgmMesyuarat::where('status_pengesahan', 'DISAHKAN')->count();
 
                 return view(
                     'dashboard.jawi',
@@ -360,7 +444,11 @@ class DashboardController extends Controller
                         'kategoriSurauCounts',
                         'tarafTapakCounts',
                         'workflowStages',
-                        'senaraiPermohonanTerkini'
+                        'senaraiPermohonanTerkini',
+                        'tindakanPentingJawi',
+                        'totalSurauBerdaftar',
+                        'totalAgmMenunggu',
+                        'totalAgmDisahkan'
                     )
                 );
 
@@ -483,7 +571,198 @@ class DashboardController extends Controller
                             ->first()
                         : null;
 
-                    return view('dashboard.surau', compact('application', 'applications', 'minitList', 'revision', 'surau'));
+                    /*
+                    |--------------------------------------------------------------------------
+                    | SENARAI TINDAKAN PENTING PENTADBIR SURAU & TINDAKAN OLEH JAWI
+                    |--------------------------------------------------------------------------
+                    */
+                    $tindakanPenting = collect();
+                    $tindakanJawi = collect();
+                    $statistikSurau = [
+                        'maklumat_lengkap' => false,
+                        'ajk_count' => 0,
+                        'sesi_label' => null,
+                        'agm_menunggu_count' => 0,
+                        'agm_perlu_tindakan_count' => 0,
+                        'agm_disahkan_count' => 0,
+                    ];
+
+                    if ($surau) {
+                        $wajib = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan', 'tahun_didirikan', 'nama_bank', 'no_akaun_bank'];
+                        $maklumatLengkap = collect($wajib)->every(fn ($f) => filled($surau->{$f}));
+                        $statistikSurau['maklumat_lengkap'] = $maklumatLengkap;
+
+                        // 1. Tindakan Surau: Lengkapkan Profil / Maklumat Surau
+                        if (!$maklumatLengkap) {
+                            $tindakanPenting->push([
+                                'kategori' => 'PROFIL',
+                                'tahap' => 'danger',
+                                'ikon' => 'fa-pen-to-square',
+                                'tajuk' => 'Lengkapkan Maklumat Profil Surau',
+                                'penerangan' => 'Maklumat profil asas seperti alamat, maklumat akaun bank atau tahun didirikan masih belum lengkap.',
+                                'pautan' => route('surau.maklumat.edit'),
+                                'label_butang' => 'Lengkapkan Maklumat',
+                            ]);
+                        }
+
+                        // 2. Tindakan Surau: Serah Tugas Pentadbir yang Belum Diterima / Diproses
+                        $serahTugasMenunggu = \App\Models\SurauPertukaranPentadbir::where('surau_id', $surau->id)
+                            ->aktif()
+                            ->first();
+                        if ($serahTugasMenunggu) {
+                            $isPenerima = (int) $serahTugasMenunggu->kepada_user_id === (int) $user->id;
+                            $tindakanPenting->push([
+                                'kategori' => 'TADBIR',
+                                'tahap' => 'warning',
+                                'ikon' => 'fa-user-shield',
+                                'tajuk' => $isPenerima ? 'Serah Tugas Pentadbir Menunggu Penerimaan Anda' : 'Proses Serah Tugas Pentadbir Sedang Berjalan',
+                                'penerangan' => $isPenerima 
+                                    ? 'Anda telah dinamakan sebagai Pentadbir Surau baharu. Sila buat pengesahan penerimaan tugas.'
+                                    : 'Permohonan serah tugas kepada pentadbir baharu (' . ($serahTugasMenunggu->kepadaUser?->name ?? 'Calon') . ') sedang menunggu tindakan.',
+                                'pautan' => route('pertukaran-pentadbir.index'),
+                                'label_butang' => 'Semak Serah Tugas',
+                            ]);
+                        }
+
+                        // 3. Modul AGM (Sesi & Mesyuarat)
+                        $sesiSemasa = $surau->sesiSemasa();
+                        $statistikSurau['sesi_label'] = $sesiSemasa?->label;
+
+                        if (!$sesiSemasa) {
+                            $tindakanPenting->push([
+                                'kategori' => 'AGM',
+                                'tahap' => 'warning',
+                                'ikon' => 'fa-calendar-plus',
+                                'tajuk' => 'Rekod Sesi & Mesyuarat Agung Tahunan (AGM)',
+                                'penerangan' => 'Sesi AGM terkini belum didaftarkan. Sila daftarkan sesi baharu (cth: 2026/2028) dan tarikh mesyuarat.',
+                                'pautan' => route('surau.agm.create'),
+                                'label_butang' => 'Rekod Sesi AGM',
+                            ]);
+                        } else {
+                            $sesiSemasa->load(['mesyuarat.pengesahanTerkini']);
+                            $ajkCount = \App\Models\SurauCommittee::where('agm_sesi_id', $sesiSemasa->id)->count();
+                            $statistikSurau['ajk_count'] = $ajkCount;
+
+                            // Semak AJK Sesi
+                            if ($ajkCount === 0) {
+                                $tindakanPenting->push([
+                                    'kategori' => 'AJK',
+                                    'tahap' => 'danger',
+                                    'ikon' => 'fa-users',
+                                    'tajuk' => 'Pelantikan AJK Melalui AGM Bil. 1',
+                                    'penerangan' => 'Sesi AGM ' . $sesiSemasa->label . ' telah didaftarkan. Sila rekodkan barisan AJK yang dilantik melalui Mesyuarat AGM Bil. 1 (Langkah Keputusan Mesyuarat).',
+                                    'pautan' => route('surau.agm.index'),
+                                    'label_butang' => 'Ke Mesyuarat AGM',
+                                ]);
+                            }
+
+                            $pengesahanAgmService = app(\App\Services\PengesahanAgmService::class);
+
+                            foreach ($sesiSemasa->mesyuarat as $mesyuarat) {
+                                $labelMesyuarat = 'Mesyuarat AGM Bil. ' . $mesyuarat->bilangan . ' (' . $mesyuarat->tahun . ')';
+
+                                // A. Perlu Pembetulan oleh Surau (JAWI telah kembalikan kuiri)
+                                if ($mesyuarat->status_pengesahan === 'PERLU_PEMBETULAN') {
+                                    $statistikSurau['agm_perlu_tindakan_count']++;
+                                    $itemDitolak = $mesyuarat->itemBelumDibetulkan();
+                                    $itemLabels = array_map(fn($it) => \App\Models\SurauAgmPengesahan::ITEM_LABEL[$it] ?? $it, $itemDitolak);
+                                    $teksItem = !empty($itemLabels) ? implode(', ', $itemLabels) : 'dokumen mesyuarat';
+
+                                    $tindakanPenting->push([
+                                        'kategori' => 'AGM_KUIRI',
+                                        'tahap' => 'danger',
+                                        'ikon' => 'fa-rotate-left',
+                                        'tajuk' => 'Pembetulan Diperlukan: ' . $labelMesyuarat,
+                                        'penerangan' => 'JAWI telah memulangkan keputusan mesyuarat untuk pembetulan (' . $teksItem . '). Sila kemaskini dan hantar semula untuk pengesahan.',
+                                        'pautan' => route('surau.agm.keputusan.index', $mesyuarat),
+                                        'label_butang' => 'Buat Pembetulan',
+                                    ]);
+                                }
+                                // B. Belum Dihantar untuk Pengesahan JAWI
+                                elseif ($mesyuarat->status_pengesahan === null) {
+                                    $kekurangan = $pengesahanAgmService->kekurangan($mesyuarat, $surau);
+                                    if (empty($kekurangan)) {
+                                        // Dokumen lengkap dan bersedia dihantar!
+                                        $statistikSurau['agm_perlu_tindakan_count']++;
+                                        $tindakanPenting->push([
+                                            'kategori' => 'AGM_HANTAR',
+                                            'tahap' => 'primary',
+                                            'ikon' => 'fa-paper-plane',
+                                            'tajuk' => 'Sedia Dihantar: ' . $labelMesyuarat,
+                                            'penerangan' => 'Semua dokumen dan maklumat bagi ' . $labelMesyuarat . ' telah lengkap. Sila hantar untuk semakan & pengesahan rasmi JAWI.',
+                                            'pautan' => route('surau.agm.pengesahan.index', $mesyuarat),
+                                            'label_butang' => 'Hantar Pengesahan JAWI',
+                                        ]);
+                                    } else {
+                                        // Masih ada kekurangan untuk dilengkapkan
+                                        $statistikSurau['agm_perlu_tindakan_count']++;
+                                        $ringkasanKurang = Str::limit(implode('; ', $kekurangan), 120);
+                                        $tindakanPenting->push([
+                                            'kategori' => 'AGM_LENGKAPKAN',
+                                            'tahap' => 'warning',
+                                            'ikon' => 'fa-clipboard-list',
+                                            'tajuk' => 'Lengkapkan Keputusan: ' . $labelMesyuarat,
+                                            'penerangan' => 'Terdapat ' . count($kekurangan) . ' item belum lengkap sebelum boleh dihantar ke JAWI: ' . $ringkasanKurang,
+                                            'pautan' => route('surau.agm.keputusan.index', $mesyuarat),
+                                            'label_butang' => 'Lengkapkan Dokumen',
+                                        ]);
+                                    }
+                                }
+                                // C. TINDAKAN OLEH JAWI: Sedang Menunggu Pengesahan JAWI
+                                elseif ($mesyuarat->status_pengesahan === 'MENUNGGU') {
+                                    $statistikSurau['agm_menunggu_count']++;
+                                    $tindakanJawi->push([
+                                        'kategori' => 'SEMAKAN_AGM',
+                                        'tahap' => 'warning',
+                                        'ikon' => 'fa-hourglass-half',
+                                        'tajuk' => 'Pengesahan Keputusan ' . $labelMesyuarat,
+                                        'penerangan' => 'Surau telah menghantar keputusan mesyuarat pada ' . ($mesyuarat->dihantar_pengesahan_at?->format('d/m/Y h:i A') ?? '-') . '. Tindakan oleh Pentadbir JAWI untuk menyemak minit, laporan & mengesahkan.',
+                                        'status_badge' => 'Menunggu Tindakan JAWI',
+                                        'badge_class' => 'bg-warning text-dark',
+                                        'pautan' => route('surau.agm.pengesahan.index', $mesyuarat),
+                                        'label_butang' => 'Lihat Status Semakan',
+                                    ]);
+                                }
+                                // D. Telah Disahkan JAWI (Cth. Surat Pentauliahan JAWI bagi Bil. 1)
+                                elseif ($mesyuarat->status_pengesahan === 'DISAHKAN') {
+                                    $statistikSurau['agm_disahkan_count']++;
+                                    if ($mesyuarat->bilangan === 1) {
+                                        $tindakanJawi->push([
+                                            'kategori' => 'PENTAULIAHAN',
+                                            'tahap' => 'success',
+                                            'ikon' => 'fa-stamp',
+                                            'tajuk' => 'Surat Pentauliahan AJK ' . $labelMesyuarat,
+                                            'penerangan' => 'JAWI telah meluluskan & mengesahkan pelantikan AJK. Surat pentauliahan rasmi telah dikeluarkan oleh JAWI' . ($mesyuarat->surat_no_rujukan ? ' (No: ' . $mesyuarat->surat_no_rujukan . ')' : '') . '.',
+                                            'status_badge' => 'Telah Disahkan JAWI',
+                                            'badge_class' => 'bg-success text-white',
+                                            'pautan' => route('surau.agm.pengesahan.surat', $mesyuarat),
+                                            'label_butang' => 'Cetak Surat Pentauliahan',
+                                        ]);
+                                    }
+                                }
+                            }
+                        }
+
+                        // Semak permohonan kemaskini pendaftaran / status JAWI
+                        if ($application && in_array($application->status, ['SUBMITTED', 'PENDING', 'DALAM PROSES'])) {
+                            $tindakanJawi->push([
+                                'kategori' => 'PENDAFTARAN',
+                                'tahap' => 'info',
+                                'ikon' => 'fa-file-shield',
+                                'tajuk' => 'Semakan Permohonan Pendaftaran Surau',
+                                'penerangan' => 'Permohonan pendaftaran surau (No. Ruj: ' . $application->reference_no . ') sedang dalam proses semakan dan pengesahan peringkat JAWI.',
+                                'status_badge' => 'Dalam Proses JAWI',
+                                'badge_class' => 'bg-info text-white',
+                                'pautan' => '#tracker',
+                                'label_butang' => 'Semak Status',
+                            ]);
+                        }
+                    }
+
+                    return view('dashboard.surau', compact(
+                        'application', 'applications', 'minitList', 'revision', 'surau',
+                        'tindakanPenting', 'tindakanJawi', 'statistikSurau'
+                    ));
                 };
 
 
@@ -492,6 +771,201 @@ class DashboardController extends Controller
             | ROLE TIDAK DIKENALI
             |--------------------------------------------------------------------------
             */
+
+            case 'bendahari':
+                $surau = $user->activeSurau();
+                abort_unless($surau, 404, 'Tiada rekod surau berdaftar di bawah akaun anda.');
+                $sesi = $surau->sesiSemasa();
+
+                // Data Modul Kewangan V2 (KPI & Alur Kerja AGM Bil. 2)
+                $tahunV2 = (int) date('Y');
+                $tetapanV2 = \App\Models\SurauKewanganV2Tetapan::where('surau_id', $surau->id)->where('tahun', $tahunV2)->first();
+                $bakiAwalV2 = (float) ($tetapanV2?->jumlah_baki_awal ?? 0.0);
+
+                $transaksiV2Tahun = \App\Models\SurauKewanganV2Transaksi::where('surau_id', $surau->id)->whereYear('tarikh', $tahunV2)->get();
+                $totalPendapatanV2 = (float) $transaksiV2Tahun->where('jenis', 'PENDAPATAN')->sum('jumlah');
+                $totalPerbelanjaanV2 = (float) $transaksiV2Tahun->where('jenis', 'PERBELANJAAN')->sum('jumlah');
+                $bakiBukuV2 = $bakiAwalV2 + ($totalPendapatanV2 - $totalPerbelanjaanV2);
+
+                $transaksiTerkiniV2 = \App\Models\SurauKewanganV2Transaksi::where('surau_id', $surau->id)
+                    ->latest('tarikh')
+                    ->latest('id')
+                    ->take(5)
+                    ->get();
+
+                $senaraiTutupV2 = \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+                    ->where('bulan_tahun', 'like', "{$tahunV2}-%")
+                    ->get()
+                    ->keyBy('bulan_tahun');
+
+                $namaBulanList = [
+                    1 => 'Januari', 2 => 'Februari', 3 => 'Mac', 4 => 'April',
+                    5 => 'Mei', 6 => 'Jun', 7 => 'Julai', 8 => 'Ogos',
+                    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Disember'
+                ];
+
+                $bulanMatriksV2 = [];
+                for ($b = 1; $b <= 12; $b++) {
+                    $keyBulan = sprintf('%04d-%02d', $tahunV2, $b);
+                    $tutup = $senaraiTutupV2->get($keyBulan);
+                    $bulanMatriksV2[] = [
+                        'kod' => $keyBulan,
+                        'nama' => $namaBulanList[$b],
+                        'status' => $tutup?->status ?? 'DRAF',
+                    ];
+                }
+
+                $bulanKoleksiV2 = collect($bulanMatriksV2);
+                $bulanDisahkanCountV2 = $bulanKoleksiV2->where('status', 'DISAHKAN')->count();
+                $bulanKuiriCountV2 = $bulanKoleksiV2->where('status', 'KUIRI')->count();
+                $bulanMenungguCountV2 = $bulanKoleksiV2->where('status', 'MENUNGGU')->count();
+                $peratusAgmV2 = (int) round(($bulanDisahkanCountV2 / 12) * 100);
+
+                $bulanPerluTindakanV2 = $bulanKoleksiV2->firstWhere('status', 'KUIRI')
+                    ?? $bulanKoleksiV2->firstWhere('status', 'DRAF')
+                    ?? $bulanKoleksiV2->firstWhere('status', 'MENUNGGU');
+
+                $penyataTahunanV2 = \App\Models\SurauKewanganV2PenyataTahunan::firstOrCreate(
+                    ['surau_id' => $surau->id, 'tahun' => $tahunV2],
+                    [
+                        'baki_awal_1jan' => $bakiAwalV2,
+                        'total_pendapatan' => $totalPendapatanV2,
+                        'total_perbelanjaan' => $totalPerbelanjaanV2,
+                        'lebihan_kurangan' => ($totalPendapatanV2 - $totalPerbelanjaanV2),
+                        'baki_akhir_31dis' => $bakiBukuV2,
+                        'status_keseluruhan' => 'DRAF',
+                    ]
+                );
+
+                // Bina senarai Tindakan Penting yang perlu diselesaikan oleh Bendahari
+                $tindakanPenting = collect();
+
+                // 1. Semak baki awal 1 Jan
+                if ($bakiAwalV2 <= 0 && $tetapanV2 === null) {
+                    $tindakanPenting->push([
+                        'kategori' => 'BAKI_AWAL',
+                        'tahap' => 'warning',
+                        'ikon' => 'fa-calculator',
+                        'tajuk' => 'Tetapkan Baki Pembukaan 1 Januari ' . $tahunV2,
+                        'penerangan' => 'Baki awal akaun bank surau pada 1 Januari belum disahkan atau masih sifar. Sila sahkan baki awal pembukaan lejar.',
+                        'pautan' => route('surau.kewangan_v2.index', ['view' => 'bulanan']),
+                        'label_butang' => 'Semak Baki Awal',
+                    ]);
+                }
+
+                // 2. Bulan yang menerima kuiri daripada Pengerusi (Kritikal!)
+                $bulanKuiriList = $bulanKoleksiV2->where('status', 'KUIRI');
+                foreach ($bulanKuiriList as $bKuiri) {
+                    $tutupObj = $senaraiTutupV2->get($bKuiri['kod']);
+                    $notaKuiri = $tutupObj?->catatan_pengerusi ? ': "' . Str::limit($tutupObj->catatan_pengerusi, 70) . '"' : '';
+                    $tindakanPenting->push([
+                        'kategori' => 'KUIRI_BULANAN',
+                        'tahap' => 'danger',
+                        'ikon' => 'fa-triangle-exclamation',
+                        'tajuk' => 'Kuiri Pengerusi: Aliran Bulanan ' . $bKuiri['nama'] . ' ' . $tahunV2,
+                        'penerangan' => 'Laporan aliran bulanan ' . $bKuiri['nama'] . ' telah dipulangkan oleh Pengerusi untuk pembetulan' . $notaKuiri . '. Sila kemaskini lejar dan hantar semula.',
+                        'pautan' => route('surau.kewangan_v2.index', ['view' => 'bulanan', 'bulan' => $bKuiri['kod']]),
+                        'label_butang' => 'Betulkan Bulan ' . $bKuiri['nama'],
+                    ]);
+                }
+
+                // 3. Kuiri Penyata Tahunan daripada Pengerusi atau Pemeriksa
+                if ($penyataTahunanV2->status_pengerusi === 'KUIRI') {
+                    $tindakanPenting->push([
+                        'kategori' => 'KUIRI_TAHUNAN',
+                        'tahap' => 'danger',
+                        'ikon' => 'fa-circle-exclamation',
+                        'tajuk' => 'Kuiri Pengerusi: Penyata Tahunan ' . $tahunV2,
+                        'penerangan' => 'Pengerusi telah memulangkan Penyata Tahunan dengan kuiri: ' . ($penyataTahunanV2->catatan_pengerusi ?? 'Sila semak semula angka penyata.') . '.',
+                        'pautan' => route('surau.kewangan_v2.index', ['view' => 'tahunan', 'tahun' => $tahunV2]),
+                        'label_butang' => 'Semak Kuiri Penyata',
+                    ]);
+                }
+                if ($penyataTahunanV2->status_pemeriksa_1 === 'KUIRI' || $penyataTahunanV2->status_pemeriksa_2 === 'KUIRI') {
+                    $tindakanPenting->push([
+                        'kategori' => 'KUIRI_AUDIT',
+                        'tahap' => 'danger',
+                        'ikon' => 'fa-clipboard-question',
+                        'tajuk' => 'Kuiri Pemeriksa Kira-Kira: Audit Penyata ' . $tahunV2,
+                        'penerangan' => 'Pemeriksa Kira-Kira telah merekodkan kuiri atau teguran audit pada Penyata Tahunan. Sila teliti catatan dan kemaskini dokumen kewangan berkaitan.',
+                        'pautan' => route('surau.kewangan_v2.index', ['view' => 'tahunan', 'tahun' => $tahunV2]),
+                        'label_butang' => 'Semak Kuiri Audit',
+                    ]);
+                }
+
+                // 4. Kesediaan Hantar Penyata Tahunan (Apabila 12 bulan telah disahkan & status masih DRAF)
+                if ($bulanDisahkanCountV2 === 12 && $penyataTahunanV2->status_keseluruhan === 'DRAF') {
+                    $tindakanPenting->push([
+                        'kategori' => 'HANTAR_TAHUNAN',
+                        'tahap' => 'success',
+                        'ikon' => 'fa-paper-plane',
+                        'tajuk' => 'Hantar Penyata Tahunan ' . $tahunV2 . ' untuk Audit AGM Bil. 2',
+                        'penerangan' => 'Semua 12 bulan transaksi lejar telah disahkan oleh Pengerusi. Sila hantar Penyata Tahunan sekarang untuk semakan Pengerusi dan pelaksanaan audit dwi-pemeriksa.',
+                        'pautan' => route('surau.kewangan_v2.index', ['view' => 'tahunan', 'tahun' => $tahunV2]),
+                        'label_butang' => 'Buka Tab Penyata Tahunan',
+                    ]);
+                }
+
+                // 5. Bulan yang belum ditutup / belum dimuat naik penyata bank (DRAF yang mempunyai transaksi atau bulan tertunggak)
+                $bulanDrafList = $bulanKoleksiV2->where('status', 'DRAF');
+                $bulanSemasaInt = (int) date('n');
+                $bulanPerluTutup = $bulanDrafList->filter(function ($item) use ($tahunV2, $bulanSemasaInt) {
+                    $bNum = (int) substr($item['kod'], 5, 2);
+                    // Jika tahun semasa, hanya ingatkan bulan lepas atau bulan semasa
+                    return $tahunV2 < (int) date('Y') || $bNum <= $bulanSemasaInt;
+                });
+
+                if ($bulanPerluTutup->isNotEmpty()) {
+                    $bulanPertama = $bulanPerluTutup->first();
+                    $tindakanPenting->push([
+                        'kategori' => 'TUTUP_BULAN',
+                        'tahap' => 'primary',
+                        'ikon' => 'fa-lock',
+                        'tajuk' => 'Lengkapkan & Tutup Lejar Bulan ' . $bulanPertama['nama'] . ' ' . $tahunV2,
+                        'penerangan' => 'Bulan ' . $bulanPertama['nama'] . ' masih berstatus DRAF. Sila pastikan semua transaksi direkod, muat naik penyata bank rasmi, dan lakukan penutupan bulan untuk pengesahan Pengerusi.',
+                        'pautan' => route('surau.kewangan_v2.index', ['view' => 'bulanan', 'bulan' => $bulanPertama['kod']]),
+                        'label_butang' => 'Tutup Lejar ' . $bulanPertama['nama'],
+                    ]);
+                }
+
+                // 6. Penyata Tahunan Menunggu Audit (Langkah Bendahari membantu Pemeriksa)
+                if ($penyataTahunanV2->status_keseluruhan === 'MENUNGGU_AUDIT') {
+                    $statusAuditCount = (($penyataTahunanV2->status_pemeriksa_1 === 'DIPERAKUKAN') ? 1 : 0) + (($penyataTahunanV2->status_pemeriksa_2 === 'DIPERAKUKAN') ? 1 : 0);
+                    $tindakanPenting->push([
+                        'kategori' => 'SEDIA_DOKUMEN_AUDIT',
+                        'tahap' => 'info',
+                        'ikon' => 'fa-file-invoice',
+                        'tajuk' => 'Sediakan Dokumen Sokongan Fizikal bagi Pemeriksa Kira-Kira',
+                        'penerangan' => 'Pengerusi telah mengesahkan penyata tahunan. Status perakuan audit semasa: ' . $statusAuditCount . '/2 Pemeriksa. Sila serahkan fail lejar, resit dan baucar kepada Pemeriksa 1 & 2 untuk semakan fizikal.',
+                        'pautan' => route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunV2]),
+                        'label_butang' => 'Cetak Fail Audit PDF',
+                    ]);
+                }
+
+                return view('dashboard.bendahari', compact(
+                    'surau',
+                    'sesi',
+                    'tahunV2',
+                    'bakiAwalV2',
+                    'totalPendapatanV2',
+                    'totalPerbelanjaanV2',
+                    'bakiBukuV2',
+                    'transaksiTerkiniV2',
+                    'bulanDisahkanCountV2',
+                    'bulanKuiriCountV2',
+                    'bulanMenungguCountV2',
+                    'peratusAgmV2',
+                    'bulanMatriksV2',
+                    'bulanPerluTindakanV2',
+                    'penyataTahunanV2',
+                    'tindakanPenting'
+                ));
+
+            case 'pengerusi':
+                return redirect()->route('pengerusi.dashboard');
+
+            case 'pemeriksa':
+                return redirect()->route('pemeriksa.dashboard');
 
             default:
 

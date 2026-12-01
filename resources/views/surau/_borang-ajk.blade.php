@@ -8,11 +8,21 @@
     $maksAjk = \App\Models\SurauCommittee::MAKS_AJK;
     $kosong  = ['nama' => '', 'ic_no' => '', 'alamat' => '', 'no_tel' => '', 'email' => ''];
     $medan   = array_keys($kosong);
+    $senaraiKehadiran = $senaraiKehadiran ?? collect();
+    $adaKehadiran = $senaraiKehadiran->isNotEmpty();
+    $alamatSurauDefault = collect(preg_split('/\r\n|\r|\n/', (string) ($surau->alamat_surau ?: $surau->alamat_surat)))
+        ->map(fn ($l) => trim($l, " \t,"))
+        ->filter()
+        ->implode(', ');
 
     if (old('utama')) {
         // Selepas ralat pengesahan: isi semula daripada input lama
         $utama = collect($wajib)->mapWithKeys(fn ($j, $i) => [$j => array_merge($kosong, old("utama.$i", []))])->all();
         $ajk   = array_values(old('ajk', []));
+        $pemeriksa = [
+            array_merge($kosong, old('pemeriksa.0', [])),
+            array_merge($kosong, old('pemeriksa.1', [])),
+        ];
     } else {
         // Rekod semasa: seorang bagi setiap jawatan utama, selebihnya sebagai AJK
         // Termasuk Pentadbir Surau jika belum tersenarai sebagai AJK
@@ -22,7 +32,15 @@
             $idx = $baki->search(fn ($c) => $c['jawatan'] === $jawatan);
             $utama[$jawatan] = $idx !== false ? $baki->pull($idx) : $kosong;
         }
-        $ajk = $baki->values()->take($maksAjk)->all();
+
+        // Pemeriksa Kira-Kira (2 Orang)
+        $pemeriksa = [];
+        foreach (['Pemeriksa Kira-Kira 1', 'Pemeriksa Kira-Kira 2'] as $pIdx => $pJawatan) {
+            $idx = $baki->search(fn ($c) => $c['jawatan'] === $pJawatan || ($c['jawatan'] === 'Pemeriksa Kira-Kira' && !in_array($c, $pemeriksa, true)));
+            $pemeriksa[$pIdx] = $idx !== false ? $baki->pull($idx) : $kosong;
+        }
+
+        $ajk = $baki->filter(fn ($c) => !in_array($c['jawatan'], ['Pemeriksa Kira-Kira 1', 'Pemeriksa Kira-Kira 2', 'Pemeriksa Kira-Kira'], true))->values()->take($maksAjk)->all();
     }
 
     $ikon = [
@@ -40,6 +58,19 @@
             <input type="hidden" name="kembali" value="{{ $kembali }}">
         @endif
 
+        @if($adaKehadiran)
+            <div class="alert alert-primary bg-primary bg-opacity-10 border border-primary-subtle rounded-3 p-3 mb-4 small d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                <div class="d-flex align-items-center">
+                    <i class="fa-solid fa-clipboard-user me-3 text-primary fs-4 flex-shrink-0"></i>
+                    <div>
+                        <strong class="text-primary">Pemilihan AJK Berdasarkan Kehadiran:</strong>
+                        Hanya individu yang hadir sahaja boleh dilantik sebagai AJK. Seorang individu hanya boleh memegang satu (1) jawatan sahaja.
+                    </div>
+                </div>
+                <span class="badge bg-primary px-3 py-2 flex-shrink-0"><i class="fa-solid fa-users me-1"></i>{{ $senaraiKehadiran->count() }} Orang Hadir</span>
+            </div>
+        @endif
+
         {{-- ── A. JAWATAN UTAMA (WAJIB) ── --}}
         <div class="card border-0 shadow-sm rounded-3 mb-4">
             <div class="card-header bg-white py-3" style="border-bottom:2px solid #eff6ff;">
@@ -53,7 +84,7 @@
                         <div class="mb-2">
                             <span class="badge bg-primary ajk-bil"><i class="fa-solid {{ $ikon[$jawatan] }} me-1"></i>{{ $jawatan }}</span>
                         </div>
-                        @include('surau._ajk-medan', ['prefix' => "utama[$i]", 'row' => $row])
+                        @include('surau._ajk-medan', ['prefix' => "utama[$i]", 'row' => $row, 'jawatan' => $jawatan, 'senaraiKehadiran' => $senaraiKehadiran, 'alamatSurauDefault' => $alamatSurauDefault])
                     </div>
                 @endforeach
             </div>
@@ -80,13 +111,32 @@
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                             </div>
-                            @include('surau._ajk-medan', ['prefix' => "ajk[$i]", 'row' => array_merge($kosong, $row)])
+                            @include('surau._ajk-medan', ['prefix' => "ajk[$i]", 'row' => array_merge($kosong, $row), 'jawatan' => 'AJK', 'senaraiKehadiran' => $senaraiKehadiran, 'alamatSurauDefault' => $alamatSurauDefault])
                         </div>
                     @endforeach
                 </div>
                 <div id="tiadaAjk" class="text-center text-muted small py-3 {{ count($ajk) ? 'd-none' : '' }}">
                     <i class="fa-solid fa-users-slash me-1"></i> Tiada AJK tambahan. Klik <strong>Tambah AJK</strong> untuk menambah.
                 </div>
+            </div>
+        </div>
+
+        {{-- ── C. PEMERIKSA KIRA-KIRA (2 ORANG) ── --}}
+        <div class="card border-0 shadow-sm rounded-3 mb-4">
+            <div class="card-header bg-white py-3" style="border-bottom:2px solid #eff6ff;">
+                <div class="fw-bold"><i class="fa-solid fa-calculator me-2 text-primary"></i>C. Pemeriksa Kira-Kira (2 Orang)</div>
+                <div class="small text-muted mt-1">Dua (2) orang Pemeriksa Kira-Kira yang dilantik dalam Mesyuarat Agung untuk memeriksa akaun dan penyata kewangan surau.</div>
+            </div>
+            <div class="card-body p-3 p-md-4">
+                @foreach(['Pemeriksa Kira-Kira 1', 'Pemeriksa Kira-Kira 2'] as $i => $jawatanPkr)
+                    @php $rowPkr = $pemeriksa[$i] ?? $kosong; @endphp
+                    <div class="border rounded-3 p-3 mb-3 ajk-row bg-light-subtle" style="border-left:4px solid #0284c7 !important;">
+                        <div class="mb-2">
+                            <span class="badge bg-info text-white ajk-bil"><i class="fa-solid fa-calculator me-1"></i>{{ $jawatanPkr }}</span>
+                        </div>
+                        @include('surau._ajk-medan', ['prefix' => "pemeriksa[$i]", 'row' => $rowPkr, 'required' => false, 'jawatan' => $jawatanPkr, 'senaraiKehadiran' => $senaraiKehadiran, 'alamatSurauDefault' => $alamatSurauDefault])
+                    </div>
+                @endforeach
             </div>
         </div>
 
@@ -97,7 +147,7 @@
                 </a>
             @endif
             <button type="submit" class="btn btn-primary fw-bold px-4">
-                <i class="fa-solid fa-floppy-disk me-1"></i> Simpan Senarai AJK
+                <i class="fa-solid fa-floppy-disk me-1"></i> Simpan Senarai Jawatankuasa & Pemeriksa Kira-Kira
             </button>
         </div>
     </form>
@@ -111,7 +161,7 @@
                 <i class="fa-solid fa-trash"></i>
             </button>
         </div>
-        @include('surau._ajk-medan', ['prefix' => 'ajk[__i__]', 'row' => $kosong])
+        @include('surau._ajk-medan', ['prefix' => 'ajk[__i__]', 'row' => $kosong, 'jawatan' => 'AJK', 'senaraiKehadiran' => $senaraiKehadiran, 'alamatSurauDefault' => $alamatSurauDefault])
     </div>
 </template>
 
@@ -125,6 +175,101 @@ document.addEventListener('DOMContentLoaded', function () {
     const tiada = document.getElementById('tiadaAjk');
     const templat = document.getElementById('templatAjk');
 
+    // Pengurusan pilihan unik nama dari kehadiran (1 individu = 1 jawatan sahaja)
+    const kemaskiniPilihanNama = () => {
+        const selects = Array.from(form.querySelectorAll('.ajk-nama-select'));
+        if (!selects.length) return;
+
+        // Kumpul semua nama yang telah dipilih pada masa ini
+        const namaDipilih = new Map();
+        selects.forEach(s => {
+            const val = (s.value || '').trim();
+            if (val) {
+                namaDipilih.set(val, (namaDipilih.get(val) || 0) + 1);
+            }
+        });
+
+        // Tapis pilihan dalam setiap dropdown
+        selects.forEach(s => {
+            const currentVal = (s.value || '').trim();
+            Array.from(s.options).forEach(opt => {
+                const optVal = (opt.value || '').trim();
+                if (!optVal) return; // Langkau placeholder
+
+                const isSelectedElsewhere = (optVal !== currentVal) && (namaDipilih.get(optVal) || 0) > 0;
+                opt.disabled = isSelectedElsewhere;
+                opt.hidden = isSelectedElsewhere;
+                opt.style.display = isSelectedElsewhere ? 'none' : '';
+            });
+        });
+    };
+
+    // Auto-isi e-mel apabila nama dipilih dari senarai kehadiran
+    form.addEventListener('change', (e) => {
+        if (e.target.matches('.ajk-nama-select')) {
+            const select = e.target;
+            const opt = select.options[select.selectedIndex];
+            const email = opt ? (opt.dataset.email || '') : '';
+            const row = select.closest('.ajk-row');
+            if (row && email) {
+                const emailInput = row.querySelector('input[type="email"]');
+                if (emailInput && (!emailInput.value || emailInput.dataset.autoFilled === 'true')) {
+                    emailInput.value = email;
+                    emailInput.dataset.autoFilled = 'true';
+                }
+            }
+            kemaskiniPilihanNama();
+        }
+
+        // Pengendalian alamat sama seperti alamat surau vs alamat berbeza
+        if (e.target.matches('.chk-alamat-surau')) {
+            const chk = e.target;
+            const col = chk.closest('.col-md-8');
+            if (!col) return;
+            const input = col.querySelector('.input-alamat');
+            const btn = col.querySelector('.btn-tukar-alamat');
+            const nota = col.querySelector('.nota-alamat');
+            const alamatSurau = input ? (input.dataset.alamatSurau || '') : '';
+
+            if (chk.checked) {
+                if (input) {
+                    input.value = alamatSurau;
+                    input.readOnly = true;
+                    input.style.backgroundColor = '#f8fafc';
+                }
+                if (btn) {
+                    btn.innerHTML = '<i class="fa-solid fa-pen-to-square"></i>';
+                    btn.title = 'Klik untuk kemaskini alamat berbeza';
+                }
+                if (nota) nota.classList.remove('d-none');
+            } else {
+                if (input) {
+                    input.readOnly = false;
+                    input.style.backgroundColor = '';
+                    input.focus();
+                }
+                if (btn) {
+                    btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i>';
+                    btn.title = 'Reset ke alamat surau';
+                }
+                if (nota) nota.classList.add('d-none');
+            }
+        }
+    });
+
+    // Butang ikon pensel / reset alamat
+    form.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-tukar-alamat');
+        if (!btn) return;
+        const col = btn.closest('.col-md-8');
+        if (!col) return;
+        const chk = col.querySelector('.chk-alamat-surau');
+        if (chk) {
+            chk.checked = !chk.checked;
+            chk.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    });
+
     // Nombor semula baris AJK dan nama medan (ajk[0][nama], ajk[1][nama], ...)
     const susunSemula = () => {
         const rows = senarai.querySelectorAll('.ajk-biasa');
@@ -133,11 +278,28 @@ document.addEventListener('DOMContentLoaded', function () {
             row.querySelectorAll('[name]').forEach(el => {
                 el.name = el.name.replace(/^ajk\[[^\]]*\]/, `ajk[${i}]`);
             });
+            row.querySelectorAll('input[type="checkbox"]').forEach(el => {
+                if (el.id && el.id.includes('_is_system_user')) {
+                    el.id = `chk_ajk_${i}_is_system_user`;
+                }
+                if (el.classList.contains('chk-alamat-surau')) {
+                    el.id = `chk_alamat_ajk_${i}`;
+                }
+            });
+            row.querySelectorAll('label.form-check-label').forEach(el => {
+                if (el.htmlFor && el.htmlFor.includes('_is_system_user')) {
+                    el.htmlFor = `chk_ajk_${i}_is_system_user`;
+                }
+                if (el.htmlFor && el.htmlFor.includes('chk_alamat_')) {
+                    el.htmlFor = `chk_alamat_ajk_${i}`;
+                }
+            });
         });
         kiraan.textContent = rows.length;
         tiada.classList.toggle('d-none', rows.length > 0);
         btnTambah.disabled = rows.length >= MAKS;
         btnTambah.title = rows.length >= MAKS ? `Maksimum ${MAKS} AJK` : '';
+        kemaskiniPilihanNama();
     };
 
     // Bersihkan nilai sedia ada (cth. No. K/P lama dengan tanda '-')
@@ -152,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const row = templat.content.firstElementChild.cloneNode(true);
         senarai.appendChild(row);
         susunSemula();
-        row.querySelector('input').focus();
+        row.querySelector('.ajk-nama-select, input')?.focus();
     });
 
     senarai.addEventListener('click', (e) => {
@@ -170,6 +332,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     susunSemula();
+    kemaskiniPilihanNama();
 });
 </script>
 

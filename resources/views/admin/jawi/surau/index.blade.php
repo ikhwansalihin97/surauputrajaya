@@ -62,6 +62,7 @@
                         <th>Pentadbir Surau</th>
                         <th class="text-center">AJK</th>
                         <th class="text-center">Sumber</th>
+                        <th class="text-end pe-3">Tindakan</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -96,10 +97,15 @@
                                     <span class="badge bg-success-subtle text-success-emphasis border">Permohonan</span>
                                 @endif
                             </td>
+                            <td class="text-end pe-3">
+                                <a href="{{ route('admin.jawi.surau.show', $surau) }}" class="btn btn-sm btn-outline-primary fw-semibold">
+                                    <i class="fa-solid fa-eye me-1"></i> Maklumat
+                                </a>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="text-center text-muted py-5">
+                            <td colspan="6" class="text-center text-muted py-5">
                                 <i class="fa-solid fa-kaaba fa-2x mb-2 opacity-50 d-block"></i>
                                 Tiada surau ditemui.
                             </td>

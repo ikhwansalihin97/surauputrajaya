@@ -20,7 +20,10 @@ class CheckRole
             return redirect()->route('login');
         }
 
-        $activeRole = session('active_role');
+        $activeRole = session('active_role') ?? auth()->user()->roles->first()?->slug;
+        if ($activeRole && !session()->has('active_role')) {
+            session(['active_role' => $activeRole]);
+        }
 
         // Peranan aktif mesti dibenarkan untuk laluan ini DAN masih dimiliki oleh pengguna
         // (cth. peranan yang telah ditarik balik selepas log masuk tidak lagi sah).

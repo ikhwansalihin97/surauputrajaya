@@ -456,6 +456,7 @@
                                     );
 
                                     $labelMapping = [
+                                        'MINIT_MESYUARAT'   => 'Minit Mesyuarat Penubuhan',
                                         'IC_PENGERUSI'      => 'Salinan IC Pengerusi',
                                         'IC_SETIAUSAHA'     => 'Salinan IC Setiausaha',
                                         'IC_BENDAHARI'      => 'Salinan IC Bendahari',
@@ -557,125 +558,6 @@
 
                     </div>
 
-
-                    <!-- =====================================================
-                        MINIT MESYUARAT — PAPARAN SAHAJA
-                    ====================================================== -->
-
-                    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
-
-                        <i class="fa-solid fa-clipboard-list me-1 text-success"></i>
-
-                        Minit Mesyuarat Penubuhan
-
-                    </h6>
-
-
-                    <div class="row g-3">
-
-                        @if(isset($application->meetingMinutes)
-                            && $application->meetingMinutes->count() > 0)
-
-                            @foreach($application->meetingMinutes as $minut)
-
-                                @php
-                                    $minutPath =
-                                        $minut->fail_path
-                                        ?? $minut->file_path;
-                                @endphp
-
-                                <div class="col-12">
-
-                                    <div class="p-3 border rounded bg-light
-                                                d-flex flex-column
-                                                flex-md-row
-                                                justify-content-between
-                                                align-items-md-center
-                                                gap-3">
-
-                                        <div>
-
-                                            <div class="fw-bold small text-dark">
-
-                                                Minit Mesyuarat Penubuhan
-
-                                                @if($minut->tahun_minit)
-                                                    ({{ $minut->tahun_minit }})
-                                                @endif
-
-                                            </div>
-
-
-                                            <div class="text-muted small mt-1">
-
-                                                Status Pengesahan:
-
-                                                @if($minut->status_pengesahan === 'DISAHKAN')
-
-                                                    <span class="badge bg-success">
-                                                        <i class="fa-solid fa-check me-1"></i>
-                                                        DISAHKAN
-                                                    </span>
-
-                                                @elseif($minut->status_pengesahan === 'DITOLAK')
-
-                                                    <span class="badge bg-danger">
-                                                        <i class="fa-solid fa-xmark me-1"></i>
-                                                        DITOLAK
-                                                    </span>
-
-                                                @else
-
-                                                    <span class="badge bg-warning text-dark">
-                                                        <i class="fa-solid fa-clock me-1"></i>
-                                                        DALAM SEMAKAN
-                                                    </span>
-
-                                                @endif
-
-                                            </div>
-
-                                        </div>
-
-
-                                        @if($minutPath)
-
-                                            <a
-                                                href="{{ asset('storage/' . $minutPath) }}"
-                                                target="_blank"
-                                                class="btn btn-sm btn-outline-dark">
-
-                                                <i class="fa-solid fa-eye me-1"></i>
-                                                Lihat Fail
-
-                                            </a>
-
-                                        @endif
-
-                                    </div>
-
-                                </div>
-
-                            @endforeach
-
-                        @else
-
-                            <div class="col-12">
-
-                                <div class="p-3 border rounded bg-light
-                                            text-center text-muted small">
-
-                                    <i class="fa-solid fa-folder-xmark me-1"></i>
-
-                                    Tiada fail minit mesyuarat dimuat naik.
-
-                                </div>
-
-                            </div>
-
-                        @endif
-
-                    </div>
 
                 </div>
 
@@ -1096,6 +978,13 @@
                                         @endif
                                     </div>
 
+                                    @if($keputusanAkhir->status === 'APPROVED' && $application->surau?->no_rujukan_jawi)
+                                        <div class="p-2 bg-primary bg-opacity-10 rounded border border-primary-subtle small mb-3">
+                                            <div class="text-muted" style="font-size: 0.72rem;">No. Pendaftaran / Rujukan JAWI</div>
+                                            <div class="fw-bold font-monospace text-primary">{{ $application->surau->no_rujukan_jawi }}</div>
+                                        </div>
+                                    @endif
+
                                     @if(!empty($keputusanAkhir->catatan))
                                         <div class="p-2 bg-light rounded border small mb-3">
                                             <strong>Catatan / Laporan Lawatan Tapak:</strong>
@@ -1134,20 +1023,56 @@
                                             <label class="form-label fw-semibold small">Status Kelulusan</label>
                                             <select name="status" id="selectStatusAkhir" class="form-select form-select-sm" {{ !$hasAppointment ? 'disabled' : 'required' }}>
                                                 <option value="">-- Pilih Keputusan --</option>
-                                                <option value="APPROVED" selected>LULUS / SAHKAN PERMOHONAN</option>
-                                                <option value="REJECTED">TOLAK PERMOHONAN</option>
+                                                <option value="APPROVED" {{ old('status', 'APPROVED') === 'APPROVED' ? 'selected' : '' }}>LULUS / SAHKAN PERMOHONAN</option>
+                                                <option value="REJECTED" {{ old('status') === 'REJECTED' ? 'selected' : '' }}>TOLAK PERMOHONAN</option>
                                             </select>
                                         </div>
 
+                                        @php
+                                            $perluNoRujukan = !$application->isRevision() && empty($application->surau?->no_rujukan_jawi);
+                                            $nilaiCadanganJawi = old('no_rujukan_jawi', $cadanganNoRujukanJawi ?? \App\Models\Surau::cadanganNoRujukanJawi());
+                                        @endphp
+
+                                        @if($perluNoRujukan)
+                                            <div class="mb-3" id="wrapNoRujukanJawi">
+                                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                                    <label class="form-label fw-semibold small mb-0" for="inputNoRujukanJawi">
+                                                        No. Pendaftaran / Rujukan JAWI <span class="text-danger">*</span>
+                                                    </label>
+                                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle" style="font-size: 0.68rem;">
+                                                        <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Auto-Jana (Boleh Diedit)
+                                                    </span>
+                                                </div>
+                                                <input type="text"
+                                                       name="no_rujukan_jawi"
+                                                       id="inputNoRujukanJawi"
+                                                       class="form-control form-control-sm font-monospace @error('no_rujukan_jawi') is-invalid @enderror"
+                                                       value="{{ $nilaiCadanganJawi }}"
+                                                       placeholder="Cth: JAWI/SRU/{{ date('Y') }}/0001"
+                                                       {{ !$hasAppointment ? 'disabled' : 'required' }}>
+                                                @error('no_rujukan_jawi')
+                                                    <div class="invalid-feedback small">{{ $message }}</div>
+                                                @enderror
+                                                <div class="form-text" style="font-size: 0.72rem;">
+                                                    Nombor pendaftaran rasmi dijana secara automatik mengikut jujukan dan boleh diubah suai sebelum diluluskan.
+                                                </div>
+                                            </div>
+                                        @elseif($application->surau?->no_rujukan_jawi)
+                                            <div class="mb-3 p-2 bg-light rounded border small">
+                                                <div class="text-muted" style="font-size: 0.72rem;">No. Pendaftaran / Rujukan JAWI Sedia Ada</div>
+                                                <div class="fw-bold font-monospace text-dark">{{ $application->surau->no_rujukan_jawi }}</div>
+                                            </div>
+                                        @endif
+
                                         <div class="mb-3">
                                             <label class="form-label fw-semibold small">Catatan / Laporan Hasil Lawatan Tapak</label>
-                                            <textarea name="catatan_zon" class="form-control form-control-sm" rows="3" placeholder="Masukkan ulasan lawatan tapak, syor kelulusan, atau catatan berkaitan..." {{ !$hasAppointment ? 'disabled' : '' }}>Lawatan tapak telah dilaksanakan dan premis surau didapati mematuhi syarat yang ditetapkan.</textarea>
+                                            <textarea name="catatan_zon" class="form-control form-control-sm" rows="3" placeholder="Masukkan ulasan lawatan tapak, syor kelulusan, atau catatan berkaitan..." {{ !$hasAppointment ? 'disabled' : '' }}>{{ old('catatan_zon', 'Lawatan tapak telah dilaksanakan dan premis surau didapati mematuhi syarat yang ditetapkan.') }}</textarea>
                                         </div>
 
                                         <div class="p-2 bg-light rounded border small mb-3 text-secondary">
                                             <div class="fw-bold text-dark mb-1"><i class="fa-solid fa-wand-magic-sparkles text-primary me-1"></i> Tindakan Automatik Selepas Lulus:</div>
                                             <ul class="ps-3 mb-0" style="font-size:0.78rem;">
-                                                <li>Minit mesyuarat yang masih dalam semakan akan disahkan.</li>
+                                                <li>Rekod surau didaftarkan secara rasmi ke direktori surau bersama <strong>No. Pendaftaran JAWI</strong>.</li>
                                                 <li>Pemohon didaftarkan sebagai pengguna sistem (Pentadbir Surau).</li>
                                                 <li><strong>E-mel 1:</strong> E-mel kelulusan permohonan dihantar kepada pemohon (CC kesemua pentadbir).</li>
                                                 <li><strong>E-mel 2:</strong> E-mel link pengaktifan akaun dihantar kepada pemohon (BCC Pentadbir Sistem).</li>
@@ -2079,8 +2004,7 @@
      * ============================================================
      */
     function sahkanMinitWithSwal(minitId, status) {
-
-        const isDitolak = status === 'DITOLAK';
+        return; // Tiada pengesahan minit mesyuarat berasingan di peringkat permohonan
 
 
         /*
@@ -2536,14 +2460,33 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     // =========================================================================
-    // PENGESAHAN KEPUTUSAN AKHIR (SweetAlert)
+    // PENGESAHAN KEPUTUSAN AKHIR (SweetAlert) & MEDAN NO. RUJUKAN JAWI
     // =========================================================================
     const formKeputusanAkhir = document.getElementById('formKeputusanAkhir');
+    const selectStatusAkhir = document.getElementById('selectStatusAkhir');
+    const wrapNoRujukanJawi = document.getElementById('wrapNoRujukanJawi');
+    const inputNoRujukanJawi = document.getElementById('inputNoRujukanJawi');
+
+    function selaraskanMedanNoRujukan() {
+        if (!selectStatusAkhir || !wrapNoRujukanJawi || !inputNoRujukanJawi) return;
+        const isApprove = selectStatusAkhir.value === 'APPROVED';
+        wrapNoRujukanJawi.classList.toggle('d-none', !isApprove);
+        if (!inputNoRujukanJawi.disabled) {
+            inputNoRujukanJawi.required = isApprove;
+        }
+    }
+
+    if (selectStatusAkhir) {
+        selectStatusAkhir.addEventListener('change', selaraskanMedanNoRujukan);
+        selaraskanMedanNoRujukan();
+    }
+
     if (formKeputusanAkhir) {
         formKeputusanAkhir.addEventListener('submit', function (e) {
             e.preventDefault();
-            const status = document.getElementById('selectStatusAkhir')?.value;
+            const status = selectStatusAkhir?.value;
             const lawatan = document.getElementById('pengesahanLawatan');
+            const noRujukan = inputNoRujukanJawi ? inputNoRujukanJawi.value.trim() : '';
 
             if (!status) {
                 Swal.fire({ icon: 'warning', title: 'Sila pilih keputusan', confirmButtonColor: '#15803d' });
@@ -2553,14 +2496,23 @@ document.addEventListener('DOMContentLoaded', function () {
                 Swal.fire({ icon: 'warning', title: 'Sila sahkan lawatan tapak telah selesai dijalankan', confirmButtonColor: '#15803d' });
                 return;
             }
+            if (status === 'APPROVED' && inputNoRujukanJawi && !noRujukan) {
+                Swal.fire({ icon: 'warning', title: 'Sila masukkan No. Pendaftaran / Rujukan JAWI', confirmButtonColor: '#15803d' });
+                inputNoRujukanJawi.focus();
+                return;
+            }
 
             const isApprove = status === 'APPROVED';
+            const infoNoRujukan = (isApprove && noRujukan)
+                ? `• No. Pendaftaran JAWI: <strong class="font-monospace text-primary">${noRujukan}</strong><br>`
+                : '';
+
             Swal.fire({
                 title: isApprove ? 'Luluskan Permohonan Surau?' : 'Tolak Permohonan Surau?',
                 html: isApprove
                     ? 'Adakah anda pasti mahu <strong>MELULUSKAN</strong> permohonan ini?<br><br>' +
                       '<div class="text-start p-2 bg-light rounded small text-secondary">' +
-                      '• Minit mesyuarat dalam semakan akan disahkan.<br>' +
+                      infoNoRujukan +
                       '• Pemohon akan didaftarkan sebagai pengguna (Pentadbir Surau).<br>' +
                       '• <strong>E-mel 1:</strong> Kelulusan dihantar kepada pemohon & CC kesemua pentadbir.<br>' +
                       '• <strong>E-mel 2:</strong> Pautan pengaktifan dihantar kepada pemohon & BCC Pentadbir Sistem.' +

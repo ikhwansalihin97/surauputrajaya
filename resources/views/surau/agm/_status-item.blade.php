@@ -16,6 +16,15 @@
 @if($lbl)
     <div class="small mb-1">
         <span class="badge {{ $cls }}"><i class="fa-solid {{ $ikon }} me-1"></i>{{ $lbl }}</span>
+        @if($item === 'pentadbir' && $mesyuarat->pentadbir_pilihan === 'BAHARU')
+            <span class="badge bg-primary-subtle text-primary ms-1">
+                <i class="fa-solid fa-arrows-rotate me-1"></i>Serah tugas kepada Setiausaha baharu
+            </span>
+        @elseif($item === 'pentadbir' && $mesyuarat->pentadbir_pilihan === 'KEKAL')
+            <span class="badge bg-success-subtle text-success ms-1">
+                <i class="fa-solid fa-user-check me-1"></i>Kekal Setiausaha semasa
+            </span>
+        @endif
         @if($catatan)
             <div class="mt-1 p-2 rounded-2 {{ $st === 'DITOLAK' && !$dibetulkan ? 'bg-danger-subtle text-danger-emphasis' : 'bg-light text-muted' }}">
                 <i class="fa-solid fa-comment-dots me-1"></i><strong>{{ $dibetulkan ? 'Catatan JAWI (telah diambil tindakan):' : 'Catatan JAWI:' }}</strong> {{ $catatan }}

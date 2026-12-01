@@ -93,15 +93,101 @@
                 <div class="card-body p-4">
                     @switch($item)
                         @case('minit')
-                        @case('laporan_kewangan')
-                            @php $path = $item === 'minit' ? $mesyuarat->minit_path : $mesyuarat->laporan_kewangan_path; @endphp
+                            @php $path = $mesyuarat->minit_path; @endphp
                             @if($path)
                                 <a href="{{ Storage::url($path) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold">
-                                    <i class="fa-solid fa-file-pdf me-1"></i> Buka {{ strtolower($labelItem[$item]) }} (PDF)
+                                    <i class="fa-solid fa-file-pdf me-1"></i> Buka minit mesyuarat (PDF)
                                 </a>
                             @else
                                 <span class="text-muted small">Tiada fail.</span>
                             @endif
+                            @break
+
+                        @case('laporan_kewangan')
+                            @php 
+                                $path = $mesyuarat->laporan_kewangan_path; 
+                                $tahunKewangan = $mesyuarat->tahunKewangan();
+
+                                // Ambil rekod pengesahan dari Modul Kewangan V2
+                                $penyataV2 = \App\Models\SurauKewanganV2PenyataTahunan::with(['pengerusi', 'pemeriksa1', 'pemeriksa2'])
+                                    ->where('surau_id', $surau->id)
+                                    ->where('tahun', $tahunKewangan)
+                                    ->first();
+
+                                // Penyata Bank: Ambil sepenuhnya daripada Modul Kewangan V2
+                                $pbV2List = \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+                                    ->where('bulan_tahun', 'like', "{$tahunKewangan}-%")
+                                    ->whereNotNull('fail_penyata_bank_path')
+                                    ->orderBy('bulan_tahun')
+                                    ->get(['bulan_tahun', 'nama_bank', 'no_akaun_bank', 'baki_penyata_bank', 'fail_penyata_bank_path']);
+                            @endphp
+
+                            <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+                                @if($path)
+                                    <a href="{{ Storage::url($path) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold">
+                                        <i class="fa-solid fa-file-pdf me-1"></i> Buka Penyata Kewangan Rasmi (PDF)
+                                    </a>
+                                @else
+                                    <span class="text-muted small">Tiada fail penyata kewangan.</span>
+                                @endif
+
+                                @if($pbV2List->isNotEmpty())
+                                    <div class="dropdown d-inline-block">
+                                        <button class="btn btn-sm btn-outline-primary dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown">
+                                            <i class="fa-solid fa-building-columns me-1"></i> Penyata Bank 12 Bulan ({{ $pbV2List->count() }} Fail)
+                                        </button>
+                                        <ul class="dropdown-menu shadow-sm" style="max-height: 250px; overflow-y: auto;">
+                                            @foreach($pbV2List as $pbV2)
+                                                <li>
+                                                    <a class="dropdown-item small" href="{{ Storage::url($pbV2->fail_penyata_bank_path) }}" target="_blank">
+                                                        <i class="fa-solid fa-file-invoice me-1 text-primary"></i> 
+                                                        {{ \Carbon\Carbon::createFromFormat('Y-m', $pbV2->bulan_tahun)->locale('ms')->translatedFormat('F Y') }} - {{ strtoupper($pbV2->nama_bank ?? 'Bank') }} (RM {{ number_format($pbV2->baki_penyata_bank, 2) }})
+                                                    </a>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div class="row g-2 p-2 bg-light rounded-3 small">
+                                <div class="col-md-4">
+                                    <span class="text-muted">Pengesahan Pengerusi:</span><br>
+                                    @if($penyataV2 && $penyataV2->status_pengerusi === 'DISAHKAN')
+                                        <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Disahkan</span>
+                                        <div class="text-muted mt-1" style="font-size: 11px;">
+                                            {{ $penyataV2->pengerusi?->name ?? 'Pengerusi' }}<br>
+                                            <i class="fa-regular fa-clock me-1"></i>{{ $penyataV2->pengerusi_disahkan_at?->format('d/m/Y h:i A') }}
+                                        </div>
+                                    @else
+                                        <span class="badge bg-warning text-dark">Belum Disahkan</span>
+                                    @endif
+                                </div>
+                                <div class="col-md-4">
+                                    <span class="text-muted">Pemeriksa Kira-Kira 1:</span><br>
+                                    @if($penyataV2 && in_array($penyataV2->status_pemeriksa_1, ['DIPERAKUKAN', 'DISAHKAN']))
+                                        <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Diperakukan</span>
+                                        <div class="text-muted mt-1" style="font-size: 11px;">
+                                            {{ $penyataV2->pemeriksa1?->name ?? 'Pemeriksa 1' }}<br>
+                                            <i class="fa-regular fa-clock me-1"></i>{{ $penyataV2->pemeriksa_1_diperaku_at?->format('d/m/Y h:i A') }}
+                                        </div>
+                                    @else
+                                        <span class="badge bg-warning text-dark">Belum Diperakukan</span>
+                                    @endif
+                                </div>
+                                <div class="col-md-4">
+                                    <span class="text-muted">Pemeriksa Kira-Kira 2:</span><br>
+                                    @if($penyataV2 && in_array($penyataV2->status_pemeriksa_2, ['DIPERAKUKAN', 'DISAHKAN']))
+                                        <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Diperakukan</span>
+                                        <div class="text-muted mt-1" style="font-size: 11px;">
+                                            {{ $penyataV2->pemeriksa2?->name ?? 'Pemeriksa 2' }}<br>
+                                            <i class="fa-regular fa-clock me-1"></i>{{ $penyataV2->pemeriksa_2_diperaku_at?->format('d/m/Y h:i A') }}
+                                        </div>
+                                    @else
+                                        <span class="badge bg-warning text-dark">Belum Diperakukan</span>
+                                    @endif
+                                </div>
+                            </div>
                             @break
                         @case('ajk')
                             <div class="border rounded-3">@include('surau.agm._jadual-ajk', ['ajk' => $ajk])</div>
