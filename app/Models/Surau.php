@@ -42,6 +42,22 @@ class Surau extends Model
         'maklumat_dikemaskini_at' => 'datetime',
     ];
 
+    /**
+     * Surau yang layak dipaparkan dalam Direktori Surau awam (telah dikemaskini sepenuhnya).
+     */
+    public function scopeUntukDirektori($query)
+    {
+        return $query->where('status_maklumat', 'DIKEMASKINI_SEPENUHNYA');
+    }
+
+    /**
+     * Semak sama ada terdapat sekurang-kurangnya satu surau untuk dipaparkan dalam Direktori.
+     */
+    public static function adaDataDirektori(): bool
+    {
+        return static::untukDirektori()->exists();
+    }
+
     public function application()
     {
         return $this->belongsTo(Application::class);

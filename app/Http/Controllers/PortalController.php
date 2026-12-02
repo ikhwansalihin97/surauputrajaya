@@ -22,7 +22,7 @@ class PortalController extends Controller
         $masjidId = $request->query('masjid_id');
         $kategori = trim((string) $request->query('kategori', ''));
 
-        $query = Surau::query()
+        $query = Surau::untukDirektori()
             ->select([
                 'id',
                 'nama_surau',
@@ -59,7 +59,8 @@ class PortalController extends Controller
 
         $senaraiSurau = $query->paginate(12)->withQueryString();
         $senaraiMasjid = Masjid::where('is_active', true)->orderBy('nama_masjid')->get(['id', 'nama_masjid']);
-        $senaraiKategori = Surau::whereNotNull('kategori_surau')
+        $senaraiKategori = Surau::untukDirektori()
+            ->whereNotNull('kategori_surau')
             ->where('kategori_surau', '!=', '')
             ->distinct()
             ->orderBy('kategori_surau')
@@ -83,7 +84,11 @@ class PortalController extends Controller
         $senaraiMasjid = Masjid::where('is_active', true)
             ->orderBy('nama_masjid')
             ->get(['id', 'nama_masjid', 'alamat', 'no_tel']);
+        $adaDirektoriSurau = Surau::adaDataDirektori();
+        $masjidDirektoriIds = $adaDirektoriSurau
+            ? Surau::untukDirektori()->whereNotNull('masjid_id')->distinct()->pluck('masjid_id')->all()
+            : [];
 
-        return view('portal.hubungi', compact('senaraiMasjid'));
+        return view('portal.hubungi', compact('senaraiMasjid', 'adaDirektoriSurau', 'masjidDirektoriIds'));
     }
 }

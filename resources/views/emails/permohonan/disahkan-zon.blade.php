@@ -42,7 +42,7 @@
                                 </tr>
                                 <tr>
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Status Kelulusan</td>
-                                    <td><span style="background-color:#dcfce7; color:#15803d; padding:4px 12px; border-radius:6px; font-weight:700; font-size:12px; border:1px solid #86efac;">✓ LULUS &amp; DISAHKAN ZON</span></td>
+                                    <td><span style="background-color:#dcfce7; color:#15803d; padding:4px 12px; border-radius:6px; font-weight:700; font-size:12px; border:1px solid #86efac;">✓ LULUS &amp; DISAHKAN</span></td>
                                 </tr>
                                 @if(!empty($catatan))
                                 <tr style="border-top:1px solid #e2e8f0;">

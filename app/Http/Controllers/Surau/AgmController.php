@@ -37,26 +37,67 @@ class AgmController extends Controller
     public function create(Request $request)
     {
         $surau = $this->activeSurau();
-        $mesyuarat = new SurauAgmMesyuarat([
-            'bilangan' => (int) $request->query('bilangan', 1),
-        ]);
         $sesiSedia = $this->sesiSedia($surau);
+        $keputusanTahun = $this->tentukanTahunMulaTerhad($sesiSedia);
+        $tahunMula = $keputusanTahun['tahun_mula'];
+        $sekatMasaHadapan = $keputusanTahun['sekat_hadapan'];
+        $direkodSesi = $sesiSedia[$tahunMula] ?? [];
 
-        // Lalai: sesi yang diminta, atau sesi pertama yang boleh dipilih
-        $tahunMula = (int) $request->query('sesi', 0);
-        if (!$tahunMula || $this->sesiBertindih($sesiSedia, $tahunMula)) {
-            // Utamakan sesi sedia ada yang belum lengkap (cth. Bil. 2 belum direkodkan)
-            $belumLengkap = collect($sesiSedia)->filter(fn ($bil) => count($bil) < 2)->keys()->sortDesc()->first();
-            $tahunSemasa  = now()->year;
-            $tahunMula    = $belumLengkap
-                ?? (!$this->sesiBertindih($sesiSedia, $tahunSemasa) && count($sesiSedia[$tahunSemasa] ?? []) < 2
-                    ? $tahunSemasa
-                    : collect(range($tahunSemasa + 2, $tahunSemasa - 10))
-                        ->first(fn ($t) => !$this->sesiBertindih($sesiSedia, $t) && count($sesiSedia[$t] ?? []) < 2)
-                        ?? $tahunSemasa);
+        $bilanganDiminta = (int) $request->query('bilangan', 1);
+        $bilangan = in_array($bilanganDiminta, [1, 2], true) && !in_array($bilanganDiminta, $direkodSesi, true)
+            ? $bilanganDiminta
+            : (in_array(1, $direkodSesi, true) ? 2 : 1);
+
+        $mesyuarat = new SurauAgmMesyuarat([
+            'bilangan' => $bilangan,
+        ]);
+
+        return view('surau.agm.form', compact('surau', 'mesyuarat', 'tahunMula', 'sesiSedia', 'sekatMasaHadapan'));
+    }
+
+    /**
+     * Tentukan tahun mula sesi AGM secara automatik dan selamat (Pilihan A):
+     * 1. Utamakan sesi sedia ada yang belum lengkap (Bil. 1 atau Bil. 2 masih belum direkodkan).
+     * 2. Jika belum ada sesi langsung, guna tahun semasa.
+     * 3. Jika semua sesi sedia ada telah penuh, guna sesi berikutnya (tahun_akhir + 2 atau tahun semasa),
+     *    dan sekat sekiranya tahun mula sesi baharu belum tiba (> tahun semasa).
+     *
+     * @return array{tahun_mula: int, sekat_hadapan: bool, sebab: string}
+     */
+    private function tentukanTahunMulaTerhad(array $sesiSedia): array
+    {
+        $tahunSemasa = now()->year;
+
+        $belumLengkap = collect($sesiSedia)
+            ->filter(fn ($bil) => count($bil) < 2)
+            ->keys()
+            ->sortDesc()
+            ->first();
+
+        if ($belumLengkap !== null) {
+            return [
+                'tahun_mula'    => (int) $belumLengkap,
+                'sekat_hadapan' => false,
+                'sebab'         => 'sesi_aktif',
+            ];
         }
 
-        return view('surau.agm.form', compact('surau', 'mesyuarat', 'tahunMula', 'sesiSedia'));
+        if (empty($sesiSedia)) {
+            return [
+                'tahun_mula'    => $tahunSemasa,
+                'sekat_hadapan' => false,
+                'sebab'         => 'tahun_semasa',
+            ];
+        }
+
+        $tahunAkhir = (int) collect(array_keys($sesiSedia))->max();
+        $tahunSeterusnya = max($tahunAkhir + 2, $tahunSemasa);
+
+        return [
+            'tahun_mula'    => $tahunSeterusnya,
+            'sekat_hadapan' => $tahunSeterusnya > $tahunSemasa,
+            'sebab'         => $tahunSeterusnya > $tahunSemasa ? 'belum_tiba' : 'sesi_seterusnya',
+        ];
     }
 
     /** [tahun_mula => [bilangan yang telah direkodkan]] bagi semua sesi surau */
@@ -67,20 +108,21 @@ class AgmController extends Controller
             ->all();
     }
 
-    /** Sesi bertindih: tahun mula berbeza tetapi dalam lingkungan setahun daripada sesi sedia ada */
-    private function sesiBertindih(array $sesiSedia, int $tahunMula): ?int
-    {
-        foreach (array_keys($sesiSedia) as $t) {
-            if ($t !== $tahunMula && abs($t - $tahunMula) <= 1) {
-                return $t;
-            }
-        }
-        return null;
-    }
-
     public function store(Request $request)
     {
         $surau = $this->activeSurau();
+        $keputusanTahun = $this->tentukanTahunMulaTerhad($this->sesiSedia($surau));
+
+        if ($keputusanTahun['sekat_hadapan']) {
+            $mulaHadapan = $keputusanTahun['tahun_mula'];
+            return back()
+                ->withInput()
+                ->with('error', "Rekod baharu bagi sesi {$mulaHadapan}/" . ($mulaHadapan + 2) . " hanya boleh dibuat bermula tahun {$mulaHadapan}.");
+        }
+
+        // Kunci tahun_mula di pelayan mengikut tahun semasa / sesi aktif
+        $request->merge(['tahun_mula' => $keputusanTahun['tahun_mula']]);
+
         $data  = $this->validateMesyuarat($request, $surau);
 
         $mesyuarat = DB::transaction(function () use ($surau, $data) {
@@ -315,7 +357,7 @@ class AgmController extends Controller
 
     private function validateMesyuarat(Request $request, Surau $surau, ?SurauAgmMesyuarat $mesyuarat = null): array
     {
-        $maksTahun = now()->year + 1;
+        $maksTahun = now()->year;
 
         $data = $request->validate([
             'tahun_mula' => ['required', 'integer', 'min:2000', "max:{$maksTahun}"],

@@ -15,9 +15,15 @@
                 <span class="badge bg-white text-primary px-2.5 py-1 fw-bold" style="font-size:0.72rem;">
                     <i class="fa-solid fa-calendar-day me-1"></i> {{ now()->translatedFormat('l, d F Y') }}
                 </span>
-                <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 px-2.5 py-1" style="font-size:0.72rem;">
-                    <i class="fa-solid fa-circle-check me-1"></i> Sesi Kariah Aktif
-                </span>
+                @if(isset($tindakanPentingMasjid) && $tindakanPentingMasjid->isNotEmpty())
+                    <span class="badge bg-danger text-white px-2.5 py-1 fw-bold" style="font-size:0.72rem;">
+                        <i class="fa-solid fa-bell me-1"></i> {{ $tindakanPentingMasjid->count() }} TINDAKAN SEGERA
+                    </span>
+                @else
+                    <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 px-2.5 py-1" style="font-size:0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> Tiada Tindakan Tertunggak
+                    </span>
+                @endif
             </div>
             <h4 class="fw-bold text-white mb-1">Selamat Datang, {{ Auth::user()->name }}!</h4>
             <p class="mb-0 text-white-50" style="font-size: 0.85rem; max-width: 620px;">
@@ -50,6 +56,12 @@
         </div>
     </div>
 @else
+
+<div class="row g-4 align-items-start">
+    {{-- ===================================================================== --}}
+    {{-- KOLUM KIRI / UTAMA: KARIAH, KPI & CARTA                               --}}
+    {{-- ===================================================================== --}}
+    <div class="col-xl-8 col-lg-7">
 
     {{-- ── 2. Kariah Masjid Di Bawah Jagaan ── --}}
     <div class="mb-4">
@@ -186,23 +198,23 @@
             </div>
         </div>
 
-        {{-- Ditolak --}}
+        {{-- Dipulangkan untuk Pembetulan --}}
         <div class="col-xl-3 col-md-6">
             <div class="card border-0 shadow-sm rounded-3 kpi-card hover-lift h-100" style="border-left:4px solid #dc2626 !important;">
                 <div class="card-body p-3 d-flex flex-column justify-content-between">
                     <div class="d-flex align-items-start justify-content-between">
                         <div>
-                            <div class="section-title mb-1">Permohonan Ditolak</div>
+                            <div class="section-title mb-1">Dipulangkan</div>
                             <div class="fw-bold font-monospace" style="font-size:1.85rem;color:#0f172a;line-height:1.1;">
                                 {{ $ditolak }}
                             </div>
                             <div style="font-size:0.75rem;color:#dc2626;font-weight:600;margin-top:4px;">
-                                <i class="fa-solid fa-circle-xmark me-1"></i>Ditolak peringkat kariah
+                                <i class="fa-solid fa-rotate-left me-1"></i>Menunggu pembetulan pemohon
                             </div>
                         </div>
                         <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
                              style="width:44px;height:44px;background-color:#fef2f2;border:1px solid #fecaca;">
-                            <i class="fa-solid fa-circle-xmark" style="color:#dc2626;font-size:1.1rem;"></i>
+                            <i class="fa-solid fa-rotate-left" style="color:#dc2626;font-size:1.1rem;"></i>
                         </div>
                     </div>
                     @php
@@ -351,9 +363,13 @@
                                             <span class="badge-status" style="background-color:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;">
                                                 <i class="fa-solid fa-check me-1"></i>Disahkan
                                             </span>
-                                        @elseif(in_array($statusStr, ['REJECTED', 'DITOLAK']))
-                                            <span class="badge-status" style="background-color:#fef2f2;color:#dc2626;border:1px solid #fecaca;">
-                                                <i class="fa-solid fa-xmark me-1"></i>Ditolak
+                                        @elseif(in_array($statusStr, ['REJECTED', 'DITOLAK']) && $application->status !== 'PENDING')
+                                            <span class="badge-status" style="background-color:#fef3c7;color:#92400e;border:1px solid #fcd34d;">
+                                                <i class="fa-solid fa-rotate-left me-1"></i>Dipulangkan
+                                            </span>
+                                        @elseif(in_array($statusStr, ['REJECTED', 'DITOLAK']) && $application->status === 'PENDING')
+                                            <span class="badge-status" style="background-color:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;">
+                                                <i class="fa-solid fa-paper-plane me-1"></i>Dihantar Semula
                                             </span>
                                         @else
                                             <span class="badge-status" style="background-color:#fffbeb;color:#92400e;border:1px solid #fde68a;">
@@ -430,6 +446,76 @@
         </div>
     </div> -->
 
+    </div>{{-- /Kolum Kiri --}}
+
+    {{-- ===================================================================== --}}
+    {{-- PANEL KANAN (STICKY): RINGKASAN & TINDAKAN YANG PERLU DIAMBIL         --}}
+    {{-- ===================================================================== --}}
+    <div class="col-xl-4 col-lg-5">
+        <div class="sticky-top" style="top: 1.25rem; z-index: 10;">
+            @php
+                $jumlahTindakan = isset($tindakanPentingMasjid) ? $tindakanPentingMasjid->count() : 0;
+            @endphp
+
+            <div class="card border-0 shadow-sm rounded-3 overflow-hidden" style="border-top: 4px solid {{ $jumlahTindakan > 0 ? '#dc2626' : '#16a34a' }} !important;">
+                <div class="card-header bg-white py-3 px-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid {{ $jumlahTindakan > 0 ? '#fee2e2' : '#dcfce7' }};">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="rounded-3 {{ $jumlahTindakan > 0 ? 'bg-danger bg-opacity-10 text-danger' : 'bg-success bg-opacity-10 text-success' }} d-inline-flex align-items-center justify-content-center"
+                              style="width: 32px; height: 32px;">
+                            <i class="fa-solid {{ $jumlahTindakan > 0 ? 'fa-bell-concierge' : 'fa-circle-check' }}"></i>
+                        </span>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-0" style="font-size: 0.92rem;">Tindakan yang Perlu Diambil</h6>
+                            <small class="text-muted" style="font-size: 0.72rem;">Berubah automatik selepas semakan</small>
+                        </div>
+                    </div>
+                    <span class="badge {{ $jumlahTindakan > 0 ? 'bg-danger' : 'bg-success' }} rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.72rem;">
+                        {{ $jumlahTindakan > 0 ? $jumlahTindakan . ' Menunggu' : 'Selesai' }}
+                    </span>
+                </div>
+
+                <div class="card-body p-3">
+                    {{-- Ringkasan Mengikut Kategori --}}
+                    <div class="text-uppercase fw-bold text-muted mb-2" style="font-size: 0.68rem; letter-spacing: 0.05em;">
+                        Ringkasan Mengikut Kategori
+                    </div>
+                    <div class="d-flex flex-column gap-1.5 mb-3">
+                        @foreach(($ringkasanTindakanMasjid ?? []) as $ringkas)
+                            <a href="{{ $ringkas['pautan'] }}"
+                               class="d-flex align-items-center justify-content-between px-2.5 py-2 rounded-2 text-decoration-none border hover-lift"
+                               style="background-color: {{ $ringkas['jumlah'] > 0 ? '#f8fafc' : '#ffffff' }}; opacity: {{ $ringkas['jumlah'] > 0 ? '1' : '0.65' }};">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="rounded-2 d-inline-flex align-items-center justify-content-center"
+                                          style="width: 26px; height: 26px; background-color: {{ $ringkas['warna'] }}15; color: {{ $ringkas['warna'] }}; font-size: 0.75rem;">
+                                        <i class="fa-solid {{ $ringkas['ikon'] }}"></i>
+                                    </span>
+                                    <span class="small fw-semibold text-dark">{{ $ringkas['label'] }}</span>
+                                </div>
+                                <span class="badge {{ $ringkas['jumlah'] > 0 ? $ringkas['badge'] : 'bg-light text-muted border' }} rounded-pill font-monospace">
+                                    {{ $ringkas['jumlah'] }}
+                                </span>
+                            </a>
+                        @endforeach
+                    </div>
+
+                    @if($jumlahTindakan === 0)
+                        <div class="alert alert-success border-0 bg-success bg-opacity-10 py-2.5 px-3 mb-3 small text-center">
+                            <i class="fa-solid fa-circle-check me-1"></i>
+                            <strong>Tiada Tindakan Tertunggak</strong> — Semua permohonan telah disemak.
+                        </div>
+                    @endif
+
+                    <a href="{{ route('admin.masjid.pengesahan.index', ['status' => $jumlahTindakan > 0 ? 'BELUM_DISAHKAN' : '']) }}"
+                       class="btn btn-sm {{ $jumlahTindakan > 0 ? 'btn-primary' : 'btn-outline-success' }} w-100 fw-semibold py-2">
+                        <i class="fa-solid fa-list-check me-1"></i>
+                        {{ $jumlahTindakan > 0 ? "Buka Semua Senarai Menunggu ({$jumlahTindakan})" : 'Lihat Sejarah Pengesahan Kariah' }}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>{{-- /Panel Kanan --}}
+</div>
+
 @endif
 
 @endsection
@@ -445,7 +531,7 @@ document.addEventListener('DOMContentLoaded', function () {
         new window.Chart(ctxMasjid, {
             type: 'doughnut',
             data: {
-                labels: ['Menunggu', 'Disahkan', 'Ditolak'],
+                labels: ['Menunggu', 'Disahkan', 'Dipulangkan'],
                 datasets: [{
                     data: [{{ $menungguPengesahan ?? 0 }}, {{ $telahDisahkan ?? 0 }}, {{ $ditolak ?? 0 }}],
                     backgroundColor: ['#f59e0b', '#10b981', '#ef4444'],

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -125,7 +126,7 @@ class KemaskiniController extends Controller
 
         // Isi borang dengan data draf melainkan ada input lama (ralat validasi)
         if (!$request->session()->hasOldInput()) {
-            $request->session()->now('_old_input', $this->formInputFrom($draft));
+            $request->session()->now('_old_input', $draft->toFormInputArray());
         }
 
         $draft->load(['documents', 'meetingMinutes', 'parent']);
@@ -145,12 +146,29 @@ class KemaskiniController extends Controller
         $draft    = $this->ownedDraft($id);
         $isSubmit = $request->input('action') === 'submit';
 
-        $request->validate($this->rules($request, $draft, $isSubmit), $this->messages());
+        $validator = Validator::make(
+            $request->all(),
+            $this->rules($request, $draft, $isSubmit),
+            $this->messages()
+        );
+
+        if ($isSubmit) {
+            $validator->after(function ($validator) use ($request) {
+                ApplicationCommittee::validateCommitteeComposition(
+                    $validator,
+                    (array) $request->input('ajk_jawatan', []),
+                    (array) $request->input('ajk_ic', [])
+                );
+            });
+        }
+
+        $validator->validate();
 
         $pemohonIdx = (int) $request->pemohon_index;
         $masjid     = Masjid::findOrFail($request->masjid_id);
+        $belumAdaBank = $request->boolean('belum_ada_akaun_bank');
 
-        DB::transaction(function () use ($request, $draft, $pemohonIdx, $masjid) {
+        DB::transaction(function () use ($request, $draft, $pemohonIdx, $masjid, $belumAdaBank) {
             $draft->fill([
                 'nama_surau'              => $request->nama_surau,
                 'kategori_surau'          => $request->kategori_surau,
@@ -169,10 +187,10 @@ class KemaskiniController extends Controller
                 'tingkat_bangunan'        => $request->tingkat_bangunan,
                 'tahun_didirikan'         => $request->tahun_didirikan,
                 'jumlah_perbelanjaan'     => $request->jumlah_perbelanjaan,
-                'nama_bank'               => $request->nama_bank,
-                'no_akaun_bank'           => $request->no_akaun_bank,
-                'alamat_bank'             => $request->alamat_bank,
-                'penama_akaun'            => $request->penama_akaun,
+                'nama_bank'               => $belumAdaBank ? null : $request->nama_bank,
+                'no_akaun_bank'           => $belumAdaBank ? null : $request->no_akaun_bank,
+                'alamat_bank'             => $belumAdaBank ? null : $request->alamat_bank,
+                'penama_akaun'            => $belumAdaBank ? null : $request->penama_akaun,
                 'penduduk_lelaki'         => $request->penduduk_lelaki,
                 'penduduk_perempuan'      => $request->penduduk_perempuan,
                 'kelas_pengajian_sebulan' => $request->kelas_pengajian_sebulan ?? 0,
@@ -318,6 +336,9 @@ class KemaskiniController extends Controller
         $hasMinutes = $draft->documents()->where('jenis_dokumen', 'MINIT_MESYUARAT')->exists()
             || $draft->meetingMinutes()->exists();
 
+        $belumAdaBank = $request->boolean('belum_ada_akaun_bank');
+        $bankRule     = ($belumAdaBank || !$isSubmit) ? 'nullable' : 'required';
+
         return [
             'nama_surau'              => ['required', 'string', 'max:255'],
             'kategori_surau'          => ['required', Rule::in(['Surau Jumaat', 'Surau Komuniti'])],
@@ -335,10 +356,10 @@ class KemaskiniController extends Controller
             'tingkat_bangunan'        => ['required', 'string', 'max:255'],
             'tahun_didirikan'         => ['required', 'integer', 'min:1800', 'max:' . date('Y')],
             'jumlah_perbelanjaan'     => ['required', 'numeric', 'min:0'],
-            'nama_bank'               => ['required', 'string', 'max:255'],
-            'no_akaun_bank'           => ['required', 'regex:/^[0-9]+$/', 'max:30'],
-            'alamat_bank'             => ['required', 'string'],
-            'penama_akaun'            => ['required', 'string'],
+            'nama_bank'               => [$bankRule, 'string', 'max:255'],
+            'no_akaun_bank'           => [$bankRule, 'regex:/^[0-9]+$/', 'max:30'],
+            'alamat_bank'             => [$bankRule, 'string'],
+            'penama_akaun'            => [$bankRule, 'string'],
             'sumber_kewangan'         => ['required', 'array', 'min:1'],
             'sumber_kewangan.*'       => ['nullable', 'string', 'max:255'],
             'penduduk_lelaki'         => ['required', 'integer', 'min:0'],
@@ -347,7 +368,7 @@ class KemaskiniController extends Controller
             'ceramah_sebulan'         => ['nullable', 'integer', 'min:0'],
             'kelas_kanak_sebulan'     => ['nullable', 'integer', 'min:0'],
 
-            'ajk_nama'                => ['required', 'array', 'min:1'],
+            'ajk_nama'                => ['required', 'array', 'min:' . ($isSubmit ? 3 : 1)],
             'ajk_nama.*'              => ['required', 'string', 'max:255'],
             'ajk_ic'                  => ['required', 'array', 'size:' . $ajkCount],
             'ajk_ic.*'                => ['required', 'regex:/^[0-9]+$/', 'max:12'],

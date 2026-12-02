@@ -46,6 +46,27 @@
             </div>
 
             <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button"
+                        class="btn btn-sm bg-white bg-opacity-15 border border-white border-opacity-25 rounded-3 px-3 py-2 text-white text-start"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalAkaunBank"
+                        title="Kemaskini Maklumat Akaun Bank Surau">
+                    <div style="font-size: 10.5px; opacity: 0.85;">
+                        <i class="fa-solid fa-building-columns me-1"></i> AKAUN BANK SURAU
+                        @if(blank($surau->nama_bank) || blank($surau->no_akaun_bank))
+                            <span class="badge bg-warning text-dark ms-1" style="font-size: 9px;">BELUM DIISI</span>
+                        @else
+                            <span class="badge bg-white bg-opacity-25 text-white ms-1" style="font-size: 9px;">KEMASKINI</span>
+                        @endif
+                    </div>
+                    <div class="fw-bold small lh-sm mt-1">
+                        @if(filled($surau->nama_bank) && filled($surau->no_akaun_bank))
+                            {{ $surau->nama_bank }} &bull; <span class="font-monospace">{{ $surau->no_akaun_bank }}</span>
+                        @else
+                            <span class="text-warning">Klik untuk lengkapkan akaun bank</span>
+                        @endif
+                    </div>
+                </button>
                 <div class="bg-opacity-15 border border-white border-opacity-25 rounded-3 px-3 py-2 text-white">
                     <div style="font-size: 10.5px; opacity: 0.85;">BAKI BUKU TUNAI SEMASA</div>
                     <div class="fw-bold fs-5 lh-1 mt-1">RM {{ number_format($bakiAkhirBuku, 2) }}</div>
@@ -65,6 +86,17 @@
         <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm mb-3" role="alert">
             <i class="fa-solid fa-circle-exclamation me-2"></i>{{ session('error') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+    @if(blank($surau->nama_bank) || blank($surau->no_akaun_bank))
+        <div class="alert alert-warning border-0 shadow-sm d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3" role="alert">
+            <div class="small">
+                <i class="fa-solid fa-building-columns me-2"></i>
+                <strong>Maklumat Akaun Bank Surau Belum Direkodkan:</strong> Sila lengkapkan nama bank, nombor akaun, dan alamat cawangan selepas akaun bank dibuka melalui AGM Bil. 1.
+            </div>
+            <button type="button" class="btn btn-sm btn-warning fw-bold text-dark text-nowrap" data-bs-toggle="modal" data-bs-target="#modalAkaunBank">
+                <i class="fa-solid fa-pen-to-square me-1"></i> Kemaskini Akaun Bank
+            </button>
         </div>
     @endif
 
@@ -1136,6 +1168,48 @@
     @endif
 </div>
 
+{{-- ── MODAL 0: KEMASKINI MAKLUMAT AKAUN BANK SURAU ── --}}
+<div class="modal fade" id="modalAkaunBank" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h6 class="modal-title fw-bold"><i class="fa-solid fa-building-columns me-2"></i>Maklumat Akaun Bank Surau</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ route('surau.kewangan_v2.bank.update') }}" method="POST">
+                @csrf
+                <input type="hidden" name="redirect_view" value="{{ $viewAktif }}">
+                <input type="hidden" name="redirect_bulan" value="{{ $bulanDipilih }}">
+                <input type="hidden" name="redirect_tahun" value="{{ $tahunSemasa }}">
+                <div class="modal-body p-3">
+                    <p class="text-muted small mb-3">
+                        Rekod rasmi akaun bank surau (biasanya dibuka oleh Bendahari selepas pelantikan AJK dalam AGM Bil. 1). Maklumat ini digunakan pada penyata bank bulanan dan profil surau.
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Nama Bank <span class="text-danger">*</span></label>
+                        <input type="text" name="nama_bank" class="form-control @error('nama_bank') is-invalid @enderror" value="{{ old('nama_bank', $surau->nama_bank) }}" placeholder="Cth: Bank Islam Malaysia Berhad" required>
+                        @error('nama_bank') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">No. Akaun Bank <span class="text-danger">*</span></label>
+                        <input type="text" name="no_akaun_bank" inputmode="numeric" pattern="[0-9]*" maxlength="30" class="form-control font-monospace @error('no_akaun_bank') is-invalid @enderror" value="{{ old('no_akaun_bank', $surau->no_akaun_bank) }}" placeholder="Cth: 14014010088990" oninput="this.value = this.value.replace(/\D+/g, '')" required>
+                        @error('no_akaun_bank') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Alamat Cawangan Bank</label>
+                        <textarea name="alamat_bank" rows="2" class="form-control @error('alamat_bank') is-invalid @enderror" placeholder="Cth: Cawangan Presint 2, Putrajaya">{{ old('alamat_bank', $surau->alamat_bank) }}</textarea>
+                        @error('alamat_bank') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i> Simpan Maklumat Bank</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 {{-- ── MODAL 1: TETAPAN BAKI AWAL TAHUNAN ── --}}
 <div class="modal fade" id="modalTetapanAwal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
@@ -1292,6 +1366,14 @@
                             <label class="form-label small fw-bold">Nombor Akaun Bank (Profil Surau)</label>
                             <input type="text" name="no_akaun_bank" class="form-control bg-light" value="{{ $surau->no_akaun_bank ?: 'Tiada Rekod' }}" readonly>
                         </div>
+                        @if(blank($surau->nama_bank) || blank($surau->no_akaun_bank))
+                            <div class="col-12">
+                                <small class="text-warning-emphasis">
+                                    Akaun bank belum direkodkan.
+                                    <a href="#" class="fw-bold text-primary" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#modalAkaunBank">Kemaskini Akaun Bank dahulu</a>.
+                                </small>
+                            </div>
+                        @endif
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
@@ -1696,6 +1778,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 </script>
+
+@if(request('modal') === 'akaun-bank' || $errors->has('nama_bank') || $errors->has('no_akaun_bank') || $errors->has('alamat_bank'))
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modalEl = document.getElementById('modalAkaunBank');
+    if (modalEl && window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+});
+</script>
+@endif
 
 {{-- SWEETALERT2 CDN --}}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>

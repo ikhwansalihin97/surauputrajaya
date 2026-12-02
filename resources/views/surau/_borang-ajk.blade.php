@@ -204,18 +204,72 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     };
 
-    // Auto-isi e-mel apabila nama dipilih dari senarai kehadiran
+    const selaraskanPaparanAlamat = (col, isSamaSurau, focusInput = false, alamatKhusus = null) => {
+        if (!col) return;
+        const input = col.querySelector('.input-alamat');
+        const btn = col.querySelector('.btn-tukar-alamat');
+        const nota = col.querySelector('.nota-alamat');
+        const alamatSurau = input ? (input.dataset.alamatSurau || '') : '';
+
+        if (isSamaSurau) {
+            if (input) {
+                input.value = alamatSurau;
+                input.readOnly = alamatSurau !== '';
+                input.style.backgroundColor = alamatSurau !== '' ? '#f8fafc' : '';
+            }
+            if (btn) {
+                btn.innerHTML = '<i class="fa-solid fa-pen-to-square"></i>';
+                btn.title = 'Klik untuk kemaskini alamat berbeza';
+            }
+            if (nota) nota.classList.remove('d-none');
+        } else {
+            if (input) {
+                if (alamatKhusus !== null) {
+                    input.value = alamatKhusus;
+                }
+                input.readOnly = false;
+                input.style.backgroundColor = '';
+                if (focusInput) input.focus();
+            }
+            if (btn) {
+                btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i>';
+                btn.title = 'Reset ke alamat surau';
+            }
+            if (nota) nota.classList.add('d-none');
+        }
+    };
+
+    // Kemaskini semua maklumat baris apabila nama dipilih/ditukar dari senarai kehadiran
     form.addEventListener('change', (e) => {
         if (e.target.matches('.ajk-nama-select')) {
             const select = e.target;
             const opt = select.options[select.selectedIndex];
-            const email = opt ? (opt.dataset.email || '') : '';
             const row = select.closest('.ajk-row');
-            if (row && email) {
+            if (row) {
+                const ic = ((opt ? opt.dataset.ic : '') || '').replace(/\D+/g, '');
+                const tel = ((opt ? opt.dataset.tel : '') || '').replace(/\D+/g, '');
+                const email = (opt ? opt.dataset.email : '') || '';
+                const alamat = ((opt ? opt.dataset.alamat : '') || '').trim();
+
+                const icInput = row.querySelector('input[name$="[ic_no]"]');
+                const telInput = row.querySelector('input[name$="[no_tel]"]');
                 const emailInput = row.querySelector('input[type="email"]');
-                if (emailInput && (!emailInput.value || emailInput.dataset.autoFilled === 'true')) {
-                    emailInput.value = email;
-                    emailInput.dataset.autoFilled = 'true';
+                const alamatInput = row.querySelector('.input-alamat');
+                const alamatCol = alamatInput ? alamatInput.closest('.col-md-8') : null;
+                const chkAlamat = alamatCol ? alamatCol.querySelector('.chk-alamat-surau') : null;
+
+                if (icInput) icInput.value = ic;
+                if (telInput) telInput.value = tel;
+                if (emailInput) emailInput.value = email;
+
+                if (alamatInput) {
+                    const alamatSurau = (alamatInput.dataset.alamatSurau || '').trim();
+                    const gunaAlamatSurau = alamatSurau !== '' && (alamat === '' || alamat === alamatSurau);
+
+                    if (chkAlamat) {
+                        chkAlamat.checked = gunaAlamatSurau;
+                    }
+                    selaraskanPaparanAlamat(alamatCol, gunaAlamatSurau, false, gunaAlamatSurau ? null : alamat);
                 }
             }
             kemaskiniPilihanNama();
@@ -225,35 +279,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (e.target.matches('.chk-alamat-surau')) {
             const chk = e.target;
             const col = chk.closest('.col-md-8');
-            if (!col) return;
-            const input = col.querySelector('.input-alamat');
-            const btn = col.querySelector('.btn-tukar-alamat');
-            const nota = col.querySelector('.nota-alamat');
-            const alamatSurau = input ? (input.dataset.alamatSurau || '') : '';
-
-            if (chk.checked) {
-                if (input) {
-                    input.value = alamatSurau;
-                    input.readOnly = true;
-                    input.style.backgroundColor = '#f8fafc';
-                }
-                if (btn) {
-                    btn.innerHTML = '<i class="fa-solid fa-pen-to-square"></i>';
-                    btn.title = 'Klik untuk kemaskini alamat berbeza';
-                }
-                if (nota) nota.classList.remove('d-none');
-            } else {
-                if (input) {
-                    input.readOnly = false;
-                    input.style.backgroundColor = '';
-                    input.focus();
-                }
-                if (btn) {
-                    btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i>';
-                    btn.title = 'Reset ke alamat surau';
-                }
-                if (nota) nota.classList.add('d-none');
-            }
+            selaraskanPaparanAlamat(col, chk.checked, !chk.checked, chk.checked ? null : '');
         }
     });
 

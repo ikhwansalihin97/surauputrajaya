@@ -149,7 +149,7 @@
                             value="DITOLAK"
                             {{ request('status') === 'DITOLAK' ? 'selected' : '' }}
                         >
-                            Ditolak
+                            Dipulangkan untuk Pembetulan
                         </option>
 
                     </select>
@@ -304,17 +304,17 @@
 
                                 $masjidConfirmation = $application->confirmations
                                     ->where('peringkat', 'MASJID')
-                                    ->sortByDesc('created_at')
+                                    ->sortByDesc('id')
                                     ->first();
 
                                 $zonConfirmation = $application->confirmations
                                     ->where('peringkat', 'ZON')
-                                    ->sortByDesc('created_at')
+                                    ->sortByDesc('id')
                                     ->first();
 
                                 $jawiConfirmation = $application->confirmations
                                     ->where('peringkat', 'JAWI')
-                                    ->sortByDesc('created_at')
+                                    ->sortByDesc('id')
                                     ->first();
 
 
@@ -339,8 +339,13 @@
 
                                     if ($masjidConfirmation->status === 'REJECTED') {
 
-                                        $statusSemasa = 'REJECTED';
-                                        $peringkatSemasa = 'PENTADBIR MASJID';
+                                        if ($application->status === 'PENDING') {
+                                            $statusSemasa = 'BELUM_DISAHKAN';
+                                            $peringkatSemasa = 'DIHANTAR SEMULA PEMOHON';
+                                        } else {
+                                            $statusSemasa = 'REJECTED';
+                                            $peringkatSemasa = 'DIPULANGKAN KE PEMOHON';
+                                        }
 
                                     } elseif ($masjidConfirmation->status === 'APPROVED') {
 
@@ -486,18 +491,18 @@
 
                                         <div class="small text-warning-emphasis mt-1">
 
-                                            Pentadbir Masjid
+                                            {{ $peringkatSemasa }}
 
                                         </div>
 
 
                                     @elseif($statusSemasa === 'REJECTED')
 
-                                        <span class="badge bg-danger">
+                                        <span class="badge {{ $peringkatSemasa === 'DIPULANGKAN KE PEMOHON' ? 'bg-warning text-dark' : 'bg-danger' }}">
 
-                                            <i class="fa-solid fa-circle-xmark me-1"></i>
+                                            <i class="fa-solid {{ $peringkatSemasa === 'DIPULANGKAN KE PEMOHON' ? 'fa-rotate-left' : 'fa-circle-xmark' }} me-1"></i>
 
-                                            DITOLAK
+                                            {{ $peringkatSemasa === 'DIPULANGKAN KE PEMOHON' ? 'DIPULANGKAN' : 'DITOLAK' }}
 
                                         </span>
 

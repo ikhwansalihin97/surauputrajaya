@@ -380,7 +380,7 @@
                 <table class="clean-table" style="width: 95%;">
                     <tr>
                         <td style="width: 30%;">Nama Bank</td>
-                        <td style="width: 70%;">: <span class="dotted-fill">{{ $application->nama_bank ?? '-' }}</span></td>
+                        <td style="width: 70%;">: <span class="dotted-fill">{{ $application->nama_bank ?: (blank($application->no_akaun_bank) ? 'Belum dibuka (Menunggu AGM Bil. 1)' : '-') }}</span></td>
                     </tr>
                     <tr>
                         <td>Nombor Akaun</td>
@@ -558,6 +558,15 @@
 
         {{-- 16. Pengesahan dan Sokongan Masjid --}}
         @php
+            $jawatanBlok = function ($pegawai, string $fallback) {
+                $blok = trim((string) ($pegawai?->blok_tandatangan ?? ''));
+                if ($blok !== '') {
+                    return $blok;
+                }
+
+                return filled($pegawai?->jawatan) ? trim((string) $pegawai->jawatan) : $fallback;
+            };
+
             $masjidConf = $application->masjidConfirmation;
             $masjidPegawai = $masjidConf?->confirmedBy;
         @endphp
@@ -584,8 +593,8 @@
                                 <td>: <span class="dotted-fill">{{ $application->masjid?->alamat ?? $application->kariah_masjid ?? '..................................................' }}</span></td>
                             </tr>
                             <tr>
-                                <td>Jawatan</td>
-                                <td>: <span class="dotted-fill">{{ $masjidPegawai?->jawatan ?? ($masjidConf ? 'Pentadbir Masjid Kariah' : '..................................................') }}</span></td>
+                                <td style="vertical-align: top;">Jawatan</td>
+                                <td style="vertical-align: top;">: <span class="dotted-fill">{!! nl2br(e($jawatanBlok($masjidPegawai, $masjidConf ? 'Pentadbir Masjid Kariah' : '..................................................'))) !!}</span></td>
                             </tr>
                             <tr>
                                 <td>Tarikh</td>
@@ -645,8 +654,8 @@
                                 <td style="width: 75%;">: <span class="dotted-fill">{{ $zonPegawai?->name ?? '..................................................' }}</span></td>
                             </tr>
                             <tr>
-                                <td>Jawatan</td>
-                                <td>: <span class="dotted-fill">{{ $zonPegawai?->jawatan ?? ($zonConf ? 'Pegawai Pusat Zon JAWI' : '..................................................') }}</span></td>
+                                <td style="vertical-align: top;">Jawatan</td>
+                                <td style="vertical-align: top;">: <span class="dotted-fill">{!! nl2br(e($jawatanBlok($zonPegawai, $zonConf ? 'Pegawai Pusat Zon JAWI' : '..................................................'))) !!}</span></td>
                             </tr>
                             <tr>
                                 <td>Tarikh</td>
@@ -657,7 +666,7 @@
                     <td style="width: 40%; text-align: center; vertical-align: middle;">
                         @if(($zonConf?->status ?? '') === 'APPROVED')
                             <div class="stamp-box">
-                                <strong>&#10003; DISAHKAN ZON</strong><br>
+                                <strong>&#10003; DISAHKAN</strong><br>
                                 Pejabat Pentadbiran Zon<br>
                                 <span style="font-size: 7.5pt;">{{ $zonConf->confirmed_at?->format('d/m/Y h:i A') }}</span>
                             </div>
@@ -704,7 +713,7 @@
                 <td style="padding: 12px 0;">2. Didaftarkan Di Bawah Sirial</td>
                 <td style="padding: 12px 0;">
                     : <span style="border-bottom: 1px solid #000; display: inline-block; width: 80%; padding-bottom: 2px; font-weight: bold;">
-                        {{ $application->reference_no ?? '' }}
+                        {{ $application->surau?->no_rujukan_jawi ?? '' }}
                     </span>
                 </td>
             </tr>
@@ -735,7 +744,7 @@
                             ( <span style="font-weight: bold; padding: 0 10px;">{{ $jawiPegawai?->name ?? '                                                            ' }}</span> )
                         </div>
                         <div style="font-size: 9pt; color: #444; margin-top: 3px;">
-                            Jawatan: {{ $jawiPegawai?->jawatan ?? 'Pegawai Bahagian Pengurusan Masjid JAWI' }}
+                            Jawatan: {!! nl2br(e($jawatanBlok($jawiPegawai, 'Pegawai Bahagian Pengurusan Masjid JAWI'))) !!}
                         </div>
                         @if($jawiConf?->catatan)
                             <div style="font-size: 8.5pt; color: #555; margin-top: 6px;">

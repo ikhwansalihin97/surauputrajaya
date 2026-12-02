@@ -14,8 +14,8 @@
                     <tr>
                         <td style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%); padding:28px 30px; text-align:center; color:#ffffff;">
                             <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN E-SURAU JAWI</div>
-                            <h2 style="margin:0; font-size:22px; font-weight:bold; color:#ffffff;">Status Permohonan: Tidak Diluluskan</h2>
-                            <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">Peringkat Pentadbir JAWI</div>
+                            <h2 style="margin:0; font-size:22px; font-weight:bold; color:#ffffff;">Permohonan Dipulangkan untuk Pembetulan</h2>
+                            <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">Peringkat Semakan Dokumen JAWI (Fasa 1)</div>
                         </td>
                     </tr>
 
@@ -24,7 +24,7 @@
                         <td style="padding:30px;">
                             <p style="margin-top:0;">Assalamu'alaikum WBT dan Salam Sejahtera,</p>
                             <p>Tuan/Puan <strong>{{ $application->pemohon_nama }}</strong>,</p>
-                            <p>Dimaklumkan bahawa permohonan pendaftaran surau anda telah <strong>DITOLAK / TIDAK DILULUSKAN</strong> di peringkat Pentadbir JAWI.</p>
+                            <p>Dimaklumkan bahawa permohonan pendaftaran surau anda telah <strong>DIPULANGKAN UNTUK PEMBETULAN</strong> oleh Pentadbir JAWI semasa semakan maklumat &amp; dokumen. Sila semak ulasan di bawah, betulkan maklumat atau dokumen berkaitan, dan hantar semula terus ke pihak Pentadbir JAWI.</p>
 
                             <!-- SUMMARY TABLE -->
                             <table width="100%" cellpadding="10" cellspacing="0" style="border-collapse:collapse; margin:20px 0; font-size:14px; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">
@@ -38,23 +38,31 @@
                                 </tr>
                                 <tr>
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Status Permohonan</td>
-                                    <td><span style="background-color:#fee2e2; color:#991b1b; padding:4px 12px; border-radius:6px; font-weight:700; font-size:12px; border:1px solid #fca5a5;">DITOLAK JAWI</span></td>
+                                    <td><span style="background-color:#fef3c7; color:#92400e; padding:4px 12px; border-radius:6px; font-weight:700; font-size:12px; border:1px solid #fcd34d;">DIPULANGKAN UNTUK PEMBETULAN</span></td>
                                 </tr>
                             </table>
 
-                            @if(!empty($application->catatan_jawi))
+                            @php
+                                $confirmation = $application->confirmations
+                                    ->where('peringkat', 'JAWI')
+                                    ->sortByDesc('id')
+                                    ->first();
+                                $catatanJawi = $confirmation?->catatan ?? $application->catatan_jawi ?? null;
+                            @endphp
+
+                            @if(!empty($catatanJawi))
                                 <div style="background-color:#fef2f2; border-left:4px solid #dc2626; border-top:1px solid #fecaca; border-right:1px solid #fecaca; border-bottom:1px solid #fecaca; padding:16px 18px; margin:20px 0; border-radius:0 8px 8px 0; color:#991b1b;">
-                                    <strong style="font-size:14px;">Ulasan Pentadbir JAWI:</strong>
-                                    <p style="margin:6px 0 0; font-size:14px; color:#7f1d1d;">{{ $application->catatan_jawi }}</p>
+                                    <strong style="font-size:14px;">Perkara Perlu Dibetulkan (Ulasan Pentadbir JAWI):</strong>
+                                    <p style="margin:6px 0 0; font-size:14px; color:#7f1d1d;">{{ $catatanJawi }}</p>
                                 </div>
                             @endif
 
-                            <p>Sekiranya pihak tuan/puan berhasrat untuk mengemukakan permohonan semula, sila pastikan sebarang isu atau ulasan di atas telah ditambah baik sebelum membuat permohonan baharu.</p>
+                            <p>Sila klik butang di bawah untuk membuka semula borang permohonan anda dan menghantar semula pembetulan terus kepada pihak JAWI. Anda juga boleh membuat pembetulan melalui halaman <strong>Semakan Status Permohonan</strong> menggunakan No. Rujukan (<strong>{{ $application->reference_no }}</strong>) dan No. K/P Pemohon Utama.</p>
 
                             <!-- CTA BUTTON -->
                             <div style="text-align:center; margin:30px 0;">
-                                <a href="{{ route('login') }}" style="background-color:#1e40af; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
-                                    Log Masuk Sistem &rarr;
+                                <a href="{{ $pembetulanUrl ?? route('permohonan.semak', ['reference_no' => $application->reference_no]) }}" style="background-color:#d97706; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(217,119,6,0.25);">
+                                    Betulkan &amp; Hantar Semula Permohonan &rarr;
                                 </a>
                             </div>
 

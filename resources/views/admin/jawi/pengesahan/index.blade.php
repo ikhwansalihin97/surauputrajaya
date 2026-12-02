@@ -45,6 +45,9 @@
 
             <form method="GET"
                   action="{{ route('admin.jawi.pengesahan.index') }}">
+                @if(!empty($peringkat))
+                    <input type="hidden" name="peringkat" value="{{ $peringkat }}">
+                @endif
 
                 <div class="row g-2">
 
@@ -135,6 +138,32 @@
 
     </div>
 
+
+    {{-- =========================================================
+        TAPISAN PANTAS PERINGKAT
+    ========================================================== --}}
+
+    @php
+        $peringkatSemasa = $peringkat ?? '';
+        $queryAsas = request()->except(['peringkat', 'page']);
+    @endphp
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="{{ route('admin.jawi.pengesahan.index', $queryAsas) }}"
+           class="btn btn-sm {{ $peringkatSemasa === '' ? 'btn-primary fw-bold shadow-sm' : 'btn-outline-secondary bg-white' }}">
+            Semua Permohonan
+            <span class="badge {{ $peringkatSemasa === '' ? 'bg-white text-primary' : 'bg-secondary text-white' }} ms-1">{{ $kiraanPeringkat['semua'] ?? $applications->total() }}</span>
+        </a>
+        <a href="{{ route('admin.jawi.pengesahan.index', array_merge($queryAsas, ['peringkat' => 'JAWI'])) }}"
+           class="btn btn-sm {{ $peringkatSemasa === 'JAWI' ? 'btn-success fw-bold shadow-sm' : 'btn-outline-success bg-white' }}">
+            <i class="fa-solid fa-clipboard-check me-1"></i> Perlu Tindakan JAWI
+            <span class="badge {{ $peringkatSemasa === 'JAWI' ? 'bg-white text-success' : 'bg-success text-white' }} ms-1">{{ $kiraanPeringkat['jawi'] ?? 0 }}</span>
+        </a>
+        <a href="{{ route('admin.jawi.pengesahan.index', array_merge($queryAsas, ['peringkat' => 'MASJID'])) }}"
+           class="btn btn-sm {{ $peringkatSemasa === 'MASJID' ? 'btn-warning text-dark fw-bold shadow-sm' : 'btn-outline-secondary bg-white' }}">
+            <i class="fa-solid fa-mosque me-1"></i> Menunggu Masjid (Lihat Sahaja)
+            <span class="badge {{ $peringkatSemasa === 'MASJID' ? 'bg-dark text-warning' : 'bg-warning text-dark' }} ms-1">{{ $kiraanPeringkat['masjid'] ?? 0 }}</span>
+        </a>
+    </div>
 
     {{-- =========================================================
         SENARAI
@@ -275,12 +304,17 @@
 
                                         @case('REJECTED')
 
-                                            <span class="badge bg-danger">
-
-                                                <i class="fa-solid fa-circle-xmark me-1"></i>
-                                                DITOLAK
-
-                                            </span>
+                                            @if($application->correctionReturnStage() !== null)
+                                                <span class="badge bg-warning text-dark">
+                                                    <i class="fa-solid fa-rotate-left me-1"></i>
+                                                    DIPULANGKAN
+                                                </span>
+                                            @else
+                                                <span class="badge bg-danger">
+                                                    <i class="fa-solid fa-circle-xmark me-1"></i>
+                                                    DITOLAK
+                                                </span>
+                                            @endif
 
                                             @break
 
@@ -328,12 +362,17 @@
 
                                     @elseif($masjidStatus === 'REJECTED' || $masjidStatus === 'DITOLAK')
 
-                                        <span class="badge bg-danger">
-
-                                            <i class="fa-solid fa-xmark me-1"></i>
-                                            DITOLAK
-
-                                        </span>
+                                        @if($application->status === 'PENDING')
+                                            <span class="badge bg-primary">
+                                                <i class="fa-solid fa-paper-plane me-1"></i>
+                                                DIHANTAR SEMULA
+                                            </span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">
+                                                <i class="fa-solid fa-rotate-left me-1"></i>
+                                                DIPULANGKAN
+                                            </span>
+                                        @endif
 
                                     @else
 
@@ -369,12 +408,17 @@
 
                                     @elseif($jawiStatus === 'REJECTED' || $jawiStatus === 'DITOLAK')
 
-                                        <span class="badge bg-danger">
-
-                                            <i class="fa-solid fa-xmark me-1"></i>
-                                            DITOLAK
-
-                                        </span>
+                                        @if($application->status === 'PENDING')
+                                            <span class="badge bg-primary">
+                                                <i class="fa-solid fa-paper-plane me-1"></i>
+                                                DIHANTAR SEMULA
+                                            </span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">
+                                                <i class="fa-solid fa-rotate-left me-1"></i>
+                                                DIPULANGKAN
+                                            </span>
+                                        @endif
 
                                     @else
 
@@ -409,12 +453,17 @@
 
                                     @elseif($zonStatus === 'REJECTED' || $zonStatus === 'DITOLAK')
 
-                                        <span class="badge bg-danger">
-
-                                            <i class="fa-solid fa-xmark me-1"></i>
-                                            DITOLAK
-
-                                        </span>
+                                        @if($application->status === 'PENDING')
+                                            <span class="badge bg-primary">
+                                                <i class="fa-solid fa-paper-plane me-1"></i>
+                                                DIHANTAR SEMULA
+                                            </span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">
+                                                <i class="fa-solid fa-rotate-left me-1"></i>
+                                                DIPULANGKAN
+                                            </span>
+                                        @endif
 
                                     @else
 
@@ -432,17 +481,32 @@
                                 {{-- TINDAKAN --}}
                                 <td class="text-center">
 
-                                    <a href="{{ route(
-                                        'admin.jawi.pengesahan.show',
-                                        $application->id
-                                    ) }}"
-                                    class="btn btn-sm btn-outline-success">
+                                    @if($masjidStatus === 'APPROVED' || $masjidStatus === 'DISAHKAN')
+                                        <a href="{{ route(
+                                            'admin.jawi.pengesahan.show',
+                                            $application->id
+                                        ) }}"
+                                        class="btn btn-sm btn-outline-success">
 
-                                        <i class="fa-solid fa-eye me-1"></i>
+                                            <i class="fa-solid fa-clipboard-check me-1"></i>
 
-                                        Semak
+                                            Semak
 
-                                    </a>
+                                        </a>
+                                    @else
+                                        <a href="{{ route(
+                                            'admin.jawi.pengesahan.show',
+                                            $application->id
+                                        ) }}"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        title="Menunggu tindakan Pentadbir Masjid Kariah">
+
+                                            <i class="fa-solid fa-eye me-1"></i>
+
+                                            Lihat
+
+                                        </a>
+                                    @endif
 
                                 </td>
 

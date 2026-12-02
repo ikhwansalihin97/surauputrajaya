@@ -72,6 +72,16 @@ Route::prefix('permohonan')
         Route::get('/semak', [PermohonanController::class, 'semakStatus'])
             ->name('semak');
 
+        Route::post('/{id}/sah-pembetulan', [PermohonanController::class, 'sahPembetulan'])
+            ->middleware('throttle:5,1')
+            ->name('pembetulan.verify');
+
+        Route::get('/{id}/pembetulan', [PermohonanController::class, 'editPembetulan'])
+            ->name('pembetulan.edit');
+
+        Route::post('/{id}/pembetulan', [PermohonanController::class, 'updatePembetulan'])
+            ->name('pembetulan.update');
+
         Route::post(
             '/{id}/upload-semula-minit',
             [PermohonanController::class, 'uploadSemulaMinit']
@@ -279,6 +289,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/tahunan/{tahun}/lejar', [KewanganPintarController::class, 'lejarTahunan'])->name('tahunan.lejar');
         Route::post('/tetapan', [KewanganPintarController::class, 'simpanTetapan'])->name('tetapan.store');
         Route::delete('/tetapan/{tahun}', [KewanganPintarController::class, 'padamTetapan'])->name('tetapan.destroy');
+        Route::post('/akaun-bank', [KewanganPintarController::class, 'updateAkaunBank'])->name('bank.update');
         Route::post('/transaksi', [KewanganPintarController::class, 'storeTransaksi'])->name('transaksi.store');
         Route::put('/transaksi/{transaksi}', [KewanganPintarController::class, 'updateTransaksi'])->name('transaksi.update');
         Route::delete('/transaksi/{transaksi}', [KewanganPintarController::class, 'destroyTransaksi'])->name('transaksi.destroy');
@@ -710,6 +721,11 @@ Route::middleware('auth')->group(function () {
                     '/pengesahan/{id}/status',
                     [JawiPengesahanController::class, 'updateStatus']
                 )->name('pengesahan.updateStatus');
+
+                Route::put(
+                    '/pengesahan/{id}/semak-dokumen',
+                    [JawiPengesahanController::class, 'semakDokumen']
+                )->name('pengesahan.semakDokumen');
 
 
                 /*

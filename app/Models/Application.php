@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\URL;
 use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
 use App\Models\ApplicationConfirmation;
@@ -174,30 +175,119 @@ class Application extends Model
     }
 
     /**
-     * Pengesahan peringkat MASJID.
+     * Pengesahan terkini peringkat MASJID.
      */
     public function masjidConfirmation()
     {
         return $this->hasOne(ApplicationConfirmation::class)
-            ->where('peringkat', 'MASJID');
+            ->ofMany(['id' => 'max'], fn ($q) => $q->where('peringkat', 'MASJID'));
     }
 
     /**
-     * Pengesahan peringkat ZON.
+     * Pengesahan terkini peringkat ZON.
      */
     public function zonConfirmation()
     {
         return $this->hasOne(ApplicationConfirmation::class)
-            ->where('peringkat', 'ZON');
+            ->ofMany(['id' => 'max'], fn ($q) => $q->where('peringkat', 'ZON'));
     }
 
     /**
-     * Pengesahan peringkat JAWI.
+     * Pengesahan terkini peringkat JAWI.
      */
     public function jawiConfirmation()
     {
         return $this->hasOne(ApplicationConfirmation::class)
-            ->where('peringkat', 'JAWI');
+            ->ofMany(['id' => 'max'], fn ($q) => $q->where('peringkat', 'JAWI'));
+    }
+
+    /**
+     * Jana pautan pembetulan bertandatangan yang sah selama 14 hari.
+     */
+    public static function correctionSignedUrl(int $applicationId): string
+    {
+        return URL::temporarySignedRoute('permohonan.pembetulan.edit', now()->addDays(14), ['id' => $applicationId]);
+    }
+
+    /**
+     * Tentukan peringkat yang memulangkan permohonan untuk pembetulan ('MASJID', 'JAWI', 'ZON') atau null.
+     */
+    public function correctionReturnStage(): ?string
+    {
+        if (strtoupper((string) $this->status) !== 'REJECTED') {
+            return null;
+        }
+
+        if (strtoupper((string) $this->zonConfirmation?->status) === 'REJECTED') {
+            return 'ZON';
+        }
+
+        if (strtoupper((string) $this->jawiConfirmation?->status) === 'REJECTED' && !$this->zonConfirmation) {
+            return 'JAWI';
+        }
+
+        if (strtoupper((string) $this->masjidConfirmation?->status) === 'REJECTED' && !$this->jawiConfirmation && !$this->zonConfirmation) {
+            return 'MASJID';
+        }
+
+        return null;
+    }
+
+    /**
+     * Semak sama ada permohonan dipulangkan untuk pembetulan pemohon (Masjid atau JAWI).
+     */
+    public function canBeCorrectedByApplicant(): bool
+    {
+        return $this->correctionReturnStage() !== null;
+    }
+
+    /**
+     * Catatan sebab pemulangan terkini untuk paparan pemohon.
+     */
+    public function correctionReturnNotes(): ?string
+    {
+        return match ($this->correctionReturnStage()) {
+            'ZON'    => $this->zonConfirmation?->catatan,
+            'JAWI'   => $this->jawiConfirmation?->catatan,
+            'MASJID' => $this->masjidConfirmation?->catatan,
+            default  => null,
+        };
+    }
+
+    /**
+     * Tukarkan rekod permohonan kepada format input borang permohonan/kemaskini.
+     */
+    public function toFormInputArray(): array
+    {
+        $committees = $this->committees()->orderBy('id')->get();
+
+        $sumber = $this->sumber_kewangan;
+        if (is_string($sumber)) {
+            $sumber = json_decode($sumber, true);
+        }
+        $sumber = array_values((array) ($sumber ?: ['']));
+
+        $fields = collect($this->getAttributes())->only([
+            'nama_surau', 'kategori_surau', 'masjid_id', 'no_tel_surau', 'alamat_surau', 'alamat_surat',
+            'kawasan_surau', 'kawasan_lain', 'jarak_surau_berdekatan', 'nama_surau_berdekatan', 'taraf_tapak',
+            'no_lot_geran', 'jenis_bangunan', 'tingkat_bangunan', 'tahun_didirikan', 'jumlah_perbelanjaan',
+            'nama_bank', 'no_akaun_bank', 'alamat_bank', 'penama_akaun', 'penduduk_lelaki', 'penduduk_perempuan',
+            'kelas_pengajian_sebulan', 'ceramah_sebulan', 'kelas_kanak_sebulan',
+        ])->all();
+
+        $applicantIndex = $committees->search(fn ($c) => $c->is_applicant);
+
+        return $fields + [
+            'belum_ada_akaun_bank' => (blank($this->nama_bank) && blank($this->no_akaun_bank)) ? '1' : null,
+            'sumber_kewangan'      => $sumber,
+            'ajk_nama'             => $committees->pluck('nama')->all() ?: [''],
+            'ajk_ic'               => $committees->pluck('ic_no')->all(),
+            'ajk_jawatan'          => $committees->pluck('jawatan')->all(),
+            'ajk_alamat'           => $committees->pluck('alamat')->all(),
+            'ajk_tel'              => $committees->pluck('no_tel')->all(),
+            'ajk_email'            => $committees->pluck('email')->all(),
+            'pemohon_index'        => $applicantIndex === false ? 0 : $applicantIndex,
+        ];
     }
 
     public function appointment()

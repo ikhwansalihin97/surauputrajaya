@@ -60,11 +60,18 @@
                         TELAH DISOKONG - MENUNGGU JAWI
                     </span>
 
-                @elseif($masjidStatus === 'REJECTED')
+                @elseif($masjidStatus === 'REJECTED' && $application->status !== 'PENDING')
 
-                    <span class="badge bg-danger">
-                        <i class="fa-solid fa-circle-xmark me-1"></i>
-                        DITOLAK
+                    <span class="badge bg-warning text-dark">
+                        <i class="fa-solid fa-rotate-left me-1"></i>
+                        DIPULANGKAN UNTUK PEMBETULAN
+                    </span>
+
+                @elseif($masjidStatus === 'REJECTED' && $application->status === 'PENDING')
+
+                    <span class="badge bg-info text-dark">
+                        <i class="fa-solid fa-paper-plane me-1"></i>
+                        DIHANTAR SEMULA - MENUNGGU SEMAKAN MASJID
                     </span>
 
                 @else
@@ -214,25 +221,34 @@
                     </h6>
                     
                     <div class="row g-3 mb-4">
-                        <div class="col-md-6">
-                            <strong>Nama Bank:</strong>
-                            <div class="text-secondary fw-semibold">{{ $application->nama_bank ?? '-' }}</div>
-                        </div>
-                        
-                        <div class="col-md-6">
-                            <strong>No. Akaun Bank:</strong>
-                            <div class="text-secondary font-monospace fw-bold">{{ $application->no_akaun_bank ?? '-' }}</div>
-                        </div>
+                        @if(blank($application->nama_bank) && blank($application->no_akaun_bank))
+                            <div class="col-12">
+                                <div class="alert alert-warning py-2 px-3 mb-0 small">
+                                    <i class="fa-solid fa-circle-info me-1"></i>
+                                    <strong>Belum Mempunyai Akaun Bank:</strong> Pembukaan akaun akan dibuat selepas pelantikan AJK dalam AGM Bil. 1 dan dilengkapkan oleh Bendahari Surau.
+                                </div>
+                            </div>
+                        @else
+                            <div class="col-md-6">
+                                <strong>Nama Bank:</strong>
+                                <div class="text-secondary fw-semibold">{{ $application->nama_bank ?? '-' }}</div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <strong>No. Akaun Bank:</strong>
+                                <div class="text-secondary font-monospace fw-bold">{{ $application->no_akaun_bank ?? '-' }}</div>
+                            </div>
 
-                        <div class="col-md-6">
-                            <strong>Alamat Cawangan Bank:</strong>
-                            <div class="text-secondary">{{ $application->alamat_bank ?? '-' }}</div>
-                        </div>
+                            <div class="col-md-6">
+                                <strong>Alamat Cawangan Bank:</strong>
+                                <div class="text-secondary">{{ $application->alamat_bank ?? '-' }}</div>
+                            </div>
 
-                        <div class="col-md-6">
-                            <strong>Penama Akaun Bank:</strong>
-                            <div class="text-secondary">{{ $application->penama_akaun ?? '-' }}</div>
-                        </div>
+                            <div class="col-md-6">
+                                <strong>Penama Akaun Bank:</strong>
+                                <div class="text-secondary">{{ $application->penama_akaun ?? '-' }}</div>
+                            </div>
+                        @endif
                     </div>
 
                     <!-- Sub-Seksyen B: Maklumat Sumber Kewangan Surau -->
@@ -597,11 +613,24 @@
                                 <strong>DISOKONG / DISAHKAN</strong>
                             </div>
 
-                        @elseif($masjidStatus === 'REJECTED')
+                        @elseif($masjidStatus === 'REJECTED' && $application->status !== 'PENDING')
 
-                            <div class="alert alert-danger mb-0 py-2">
-                                <i class="fa-solid fa-circle-xmark me-2"></i>
-                                <strong>DITOLAK</strong>
+                            <div class="alert alert-warning mb-0 py-2">
+                                <i class="fa-solid fa-rotate-left me-2"></i>
+                                <strong>DIPULANGKAN UNTUK PEMBETULAN</strong>
+                                <div class="small text-muted mt-1">Menunggu pemohon mengemaskini dan menghantar semula permohonan.</div>
+                            </div>
+
+                        @elseif($masjidStatus === 'REJECTED' && $application->status === 'PENDING')
+
+                            <div class="alert alert-info mb-0 py-2">
+                                <i class="fa-solid fa-paper-plane me-2"></i>
+                                <strong>DIHANTAR SEMULA OLEH PEMOHON</strong>
+                                @if($masjidConfirmation?->catatan)
+                                    <div class="small text-muted mt-1">
+                                        Catatan pembetulan terdahulu: <em>"{{ $masjidConfirmation->catatan }}"</em>
+                                    </div>
+                                @endif
                             </div>
 
                         @else
@@ -619,7 +648,7 @@
                     {{-- =====================================================
                         BORANG TINDAKAN
                     ====================================================== --}}
-                    @if(!$masjidStatus || !in_array($masjidStatus, ['APPROVED', 'REJECTED']))
+                    @if($masjidStatus !== 'APPROVED' && $application->status === 'PENDING')
 
                         {{-- =================================================
                             CATATAN / ULASAN
@@ -640,12 +669,12 @@
                                 rows="5"
                                 maxlength="1000"
                                 placeholder="Masukkan catatan atau ulasan pentadbir..."
-                            >{{ old('catatan_masjid', $masjidConfirmation?->catatan ?? '') }}</textarea>
+                            >{{ old('catatan_masjid', ($masjidStatus === 'REJECTED' && $application->status === 'PENDING') ? '' : ($masjidConfirmation?->catatan ?? '')) }}</textarea>
 
                             <div class="form-text">
                                 <i class="fa-solid fa-circle-info me-1"></i>
                                 Catatan adalah pilihan semasa sokongan.
-                                Catatan wajib diisi sekiranya permohonan ditolak.
+                                Catatan wajib diisi sekiranya permohonan dipulangkan untuk pembetulan.
                                 Maksimum 1,000 aksara.
                             </div>
 
@@ -704,10 +733,10 @@
                             <button
                                 type="button"
                                 id="btnTolak"
-                                class="btn btn-outline-danger w-100 fw-bold py-2"
+                                class="btn btn-outline-warning text-dark w-100 fw-bold py-2"
                             >
-                                <i class="fa-solid fa-circle-xmark me-1"></i>
-                                Tolak Permohonan
+                                <i class="fa-solid fa-rotate-left me-1"></i>
+                                Pulangkan untuk Pembetulan
                             </button>
 
                         </form>
@@ -991,10 +1020,7 @@
                                                 Catatan Pentadbir
                                             </div>
 
-                                            <div class="text-secondary"
-                                                style="white-space: pre-wrap;">
-                                                ${escapeHtml(catatan)}
-                                            </div>
+                                            <div class="text-secondary text-start" style="white-space: pre-wrap;">${escapeHtml(catatan)}</div>
 
                                         </div>
                                     `
@@ -1164,13 +1190,12 @@
 
                                     <p class="mb-2">
                                         Sila nyatakan
-                                        <strong>sebab atau ulasan penolakan</strong>
+                                        <strong>perkara yang perlu dibetulkan oleh pemohon</strong>
                                         sebelum meneruskan.
                                     </p>
 
                                     <div class="text-muted small">
-                                        Catatan ini akan direkodkan sebagai
-                                        alasan penolakan permohonan.
+                                        Catatan ini akan dihantar melalui e-mel dan dipaparkan pada semakan status supaya pemohon dapat membuat pembetulan.
                                     </div>
 
                                 </div>
@@ -1196,7 +1221,7 @@
                     } else {
 
                         alert(
-                            'Sila nyatakan sebab atau ulasan penolakan.'
+                            'Sila nyatakan perkara yang perlu dibetulkan oleh pemohon.'
                         );
 
                         if (catatanInput) {
@@ -1237,30 +1262,27 @@
 
                         icon: 'warning',
 
-                        title: 'Tolak Permohonan?',
+                        title: 'Pulangkan untuk Pembetulan?',
 
                         html: `
                             <div class="text-start">
 
                                 <p class="mb-3">
                                     Adakah anda pasti mahu
-                                    <strong class="text-danger">
-                                        MENOLAK
+                                    <strong class="text-warning-emphasis">
+                                        MEMULANGKAN
                                     </strong>
-                                    permohonan ini?
+                                    permohonan ini kepada pemohon untuk pembetulan?
                                 </p>
 
-                                <div class="alert alert-danger bg-danger bg-opacity-10 border border-danger border-opacity-25 small mb-0">
+                                <div class="alert alert-warning bg-warning bg-opacity-10 border border-warning border-opacity-50 small mb-0">
 
-                                    <div class="fw-bold text-danger mb-1">
+                                    <div class="fw-bold text-warning-emphasis mb-1">
                                         <i class="fa-solid fa-comment-dots me-1"></i>
-                                        Catatan Penolakan
+                                        Catatan Pembetulan
                                     </div>
 
-                                    <div class="text-secondary"
-                                        style="white-space: pre-wrap;">
-                                        ${escapeHtml(catatan)}
-                                    </div>
+                                    <div class="text-secondary text-start" style="white-space: pre-wrap;">${escapeHtml(catatan)}</div>
 
                                 </div>
 
@@ -1269,12 +1291,12 @@
 
                         showCancelButton: true,
 
-                        confirmButtonColor: '#dc3545',
+                        confirmButtonColor: '#d97706',
 
                         cancelButtonColor: '#6c757d',
 
                         confirmButtonText:
-                            '<i class="fa-solid fa-xmark me-1"></i> Ya, Tolak',
+                            '<i class="fa-solid fa-rotate-left me-1"></i> Ya, Pulangkan',
 
                         cancelButtonText:
                             '<i class="fa-solid fa-arrow-left me-1"></i> Batal',
@@ -1353,7 +1375,7 @@
                 else {
 
                     const confirmed = confirm(
-                        'Adakah anda pasti mahu menolak permohonan ini?'
+                        'Adakah anda pasti mahu memulangkan permohonan ini kepada pemohon untuk pembetulan?'
                     );
 
 

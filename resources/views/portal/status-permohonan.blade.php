@@ -36,17 +36,23 @@
     $statusJawi   = strtoupper(trim($jawiConf?->status ?? 'MENUNGGU'));
     $statusZon    = strtoupper(trim($zonConf?->status ?? 'MENUNGGU'));
 
+    $appStatus = strtoupper(trim($application->status ?? ''));
+
     $masjidLulus   = in_array($statusMasjid, ['DISAHKAN', 'APPROVED']);
-    $masjidDitolak = in_array($statusMasjid, ['DITOLAK', 'REJECTED']);
+    $masjidDitolak = in_array($statusMasjid, ['DITOLAK', 'REJECTED']) && $appStatus !== 'PENDING';
 
     $jawiLulus   = in_array($statusJawi, ['DISAHKAN', 'APPROVED']);
-    $jawiDitolak = in_array($statusJawi, ['DITOLAK', 'REJECTED']);
+    $jawiDitolak = in_array($statusJawi, ['DITOLAK', 'REJECTED']) && $appStatus !== 'PENDING';
 
     $zonLulus   = in_array($statusZon, ['DISAHKAN', 'APPROVED']);
-    $zonDitolak = in_array($statusZon, ['DITOLAK', 'REJECTED']);
+    $zonDitolak = in_array($statusZon, ['DITOLAK', 'REJECTED']) && $appStatus !== 'PENDING';
 
-    $isOverallApproved = $zonLulus || (strtoupper(trim($application->status ?? '')) === 'APPROVED');
-    $isOverallRejected = $masjidDitolak || $jawiDitolak || $zonDitolak || (strtoupper(trim($application->status ?? '')) === 'REJECTED');
+    $isOverallApproved = $zonLulus || ($appStatus === 'APPROVED');
+    $returnStage = $application->correctionReturnStage();
+    $perluPembetulanMasjid = $returnStage === 'MASJID';
+    $perluPembetulanJawi = in_array($returnStage, ['JAWI', 'ZON'], true);
+    $perluPembetulan = $returnStage !== null;
+    $isOverallRejected = (!$perluPembetulan) && ($masjidDitolak || $jawiDitolak || $zonDitolak || ($appStatus === 'REJECTED'));
 @endphp
 
 <style>
@@ -321,6 +327,13 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         @endif
+
+        @if(session('info'))
+            <div class="alert alert-info alert-dismissible fade show border-0 shadow-sm mb-3" role="alert">
+                <i class="fa-solid fa-circle-info me-2"></i> {{ session('info') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        @endif
     </div>
 
     <!-- ── LETTERHEAD KHAS CETAKAN (MUNCUL SEMASA PRINT SAHAJA) ── -->
@@ -379,6 +392,14 @@
                             <small class="text-muted" style="font-size: 0.70rem;">Pendaftaran Selesai</small>
                         </div>
                     </div>
+                @elseif($perluPembetulan)
+                    <div class="d-inline-flex align-items-center gap-2 bg-white text-warning-emphasis px-3.5 py-2.5 rounded-3 shadow-sm">
+                        <i class="fa-solid fa-rotate-left fs-4 text-warning"></i>
+                        <div class="text-start">
+                            <div class="fw-bold font-monospace" style="font-size: 0.90rem; line-height: 1.1;">PERLU PEMBETULAN</div>
+                            <small class="text-muted" style="font-size: 0.70rem;">{{ $perluPembetulanJawi ? 'Dipulangkan oleh JAWI' : 'Dipulangkan oleh Masjid' }}</small>
+                        </div>
+                    </div>
                 @elseif($isOverallRejected)
                     <div class="d-inline-flex align-items-center gap-2 bg-white text-danger px-3.5 py-2.5 rounded-3 shadow-sm">
                         <i class="fa-solid fa-circle-xmark fs-4"></i>
@@ -423,14 +444,16 @@
 
                 <!-- STEP 2: Masjid Kariah -->
                 <div class="col-4">
-                    <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $masjidLulus ? 'border-success' : ($masjidDitolak ? 'border-danger' : '') }}" style="{{ !$masjidLulus && !$masjidDitolak ? 'border-top-color: #0284c7 !important;' : '' }}">
-                        <div class="stepper-node {{ $masjidLulus ? 'bg-success text-white' : ($masjidDitolak ? 'bg-danger text-white' : 'text-white') }} shadow-sm" style="{{ !$masjidLulus && !$masjidDitolak ? 'background-color: #0284c7;' : '' }}">
-                            <i class="fa-solid {{ $masjidLulus ? 'fa-check' : ($masjidDitolak ? 'fa-xmark' : 'fa-mosque') }}"></i>
+                    <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $masjidLulus ? 'border-success' : ($perluPembetulanMasjid ? 'border-warning' : ($masjidDitolak ? 'border-danger' : '')) }}" style="{{ !$masjidLulus && !$masjidDitolak && !$perluPembetulanMasjid ? 'border-top-color: #0284c7 !important;' : '' }}">
+                        <div class="stepper-node {{ $masjidLulus ? 'bg-success text-white' : ($perluPembetulanMasjid ? 'bg-warning text-dark' : ($masjidDitolak ? 'bg-danger text-white' : 'text-white')) }} shadow-sm" style="{{ !$masjidLulus && !$masjidDitolak && !$perluPembetulanMasjid ? 'background-color: #0284c7;' : '' }}">
+                            <i class="fa-solid {{ $masjidLulus ? 'fa-check' : ($perluPembetulanMasjid ? 'fa-rotate-left' : ($masjidDitolak ? 'fa-xmark' : 'fa-mosque')) }}"></i>
                         </div>
                         <div class="fw-bold stepper-title text-dark">2. Kariah Masjid</div>
                         <small class="text-muted d-block text-truncate d-print-none" style="font-size: 0.70rem;">{{ $application->masjid?->nama_masjid ?? 'Masjid' }}</small>
                         @if($masjidLulus)
                             <span class="badge bg-success text-white stepper-badge"><i class="fa-solid fa-check"></i> DISAHKAN</span>
+                        @elseif($perluPembetulanMasjid)
+                            <span class="badge bg-warning text-dark stepper-badge"><i class="fa-solid fa-rotate-left"></i> DIPULANGKAN</span>
                         @elseif($masjidDitolak)
                             <span class="badge bg-danger text-white stepper-badge"><i class="fa-solid fa-xmark"></i> DITOLAK</span>
                         @else
@@ -445,14 +468,16 @@
                     $semakanJawiDitolak = $jawiDitolak || $zonDitolak;
                 @endphp
                 <div class="col-4">
-                    <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $semakanJawiLulus ? 'border-success' : ($semakanJawiDitolak ? 'border-danger' : 'border-secondary') }}">
-                        <div class="stepper-node {{ $semakanJawiLulus ? 'bg-success text-white' : ($semakanJawiDitolak ? 'bg-danger text-white' : 'bg-secondary text-white') }} shadow-sm">
-                            <i class="fa-solid {{ $semakanJawiLulus ? 'fa-award' : ($semakanJawiDitolak ? 'fa-xmark' : 'fa-building-columns') }}"></i>
+                    <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $semakanJawiLulus ? 'border-success' : ($perluPembetulanJawi ? 'border-warning' : ($semakanJawiDitolak ? 'border-danger' : 'border-secondary')) }}">
+                        <div class="stepper-node {{ $semakanJawiLulus ? 'bg-success text-white' : ($perluPembetulanJawi ? 'bg-warning text-dark' : ($semakanJawiDitolak ? 'bg-danger text-white' : 'bg-secondary text-white')) }} shadow-sm">
+                            <i class="fa-solid {{ $semakanJawiLulus ? 'fa-award' : ($perluPembetulanJawi ? 'fa-rotate-left' : ($semakanJawiDitolak ? 'fa-xmark' : 'fa-building-columns')) }}"></i>
                         </div>
                         <div class="fw-bold stepper-title text-dark">3. Semakan JAWI</div>
                         <small class="text-muted d-block d-print-none" style="font-size: 0.70rem;">Kelulusan Akhir</small>
                         @if($semakanJawiLulus)
                             <span class="badge bg-success text-white stepper-badge"><i class="fa-solid fa-check"></i> DILULUSKAN</span>
+                        @elseif($perluPembetulanJawi)
+                            <span class="badge bg-warning text-dark stepper-badge"><i class="fa-solid fa-rotate-left"></i> DIPULANGKAN</span>
                         @elseif($semakanJawiDitolak)
                             <span class="badge bg-danger text-white stepper-badge"><i class="fa-solid fa-xmark"></i> DITOLAK</span>
                         @else
@@ -463,6 +488,40 @@
             </div>
         </div>
 
+        @if($perluPembetulan)
+            @php $catatanPembetulan = $application->correctionReturnNotes(); @endphp
+            <div class="p-3 p-md-4 bg-warning bg-opacity-10 border-bottom border-warning d-print-none">
+                <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                    <div>
+                        <h6 class="fw-bold text-dark mb-1">
+                            <i class="fa-solid fa-rotate-left text-warning-emphasis me-1"></i>
+                            {{ $perluPembetulanJawi ? 'Permohonan Dipulangkan oleh Pentadbir JAWI untuk Pembetulan' : 'Permohonan Dipulangkan oleh Pentadbir Masjid untuk Pembetulan' }}
+                        </h6>
+                        @if($catatanPembetulan)
+                            <div class="small text-danger bg-white border border-danger-subtle rounded p-2 mb-2" style="white-space: pre-wrap;"><strong>{{ $perluPembetulanJawi ? 'Catatan JAWI:' : 'Catatan Masjid:' }}</strong> {{ $catatanPembetulan }}</div>
+                        @endif
+                        <div class="small text-muted">
+                            Sila masukkan <strong>No. Kad Pengenalan Pemohon Utama</strong> untuk membuka semula borang permohonan, membuat pembetulan, dan {{ $perluPembetulanJawi ? 'menghantar semula terus ke pihak JAWI.' : 'menghantar semula ke pihak Masjid.' }}
+                        </div>
+                    </div>
+                    <form action="{{ route('permohonan.pembetulan.verify', $application->id) }}" method="POST" class="d-flex flex-column flex-sm-row gap-2 flex-shrink-0">
+                        @csrf
+                        <input type="text"
+                               name="pemohon_ic"
+                               inputmode="numeric"
+                               maxlength="14"
+                               class="form-control form-control-sm font-monospace"
+                               placeholder="No. K/P Pemohon Utama"
+                               required
+                               style="min-width: 210px;">
+                        <button type="submit" class="btn btn-warning text-dark fw-bold btn-sm text-nowrap shadow-sm">
+                            <i class="fa-solid fa-pen-to-square me-1"></i> Betulkan &amp; Hantar Semula
+                        </button>
+                    </form>
+                </div>
+            </div>
+        @endif
+
         <!-- BUTIRAN LENGKAP PERMOHONAN (2 KOLUM SEIMBANG) -->
         <div class="info-section p-3 p-md-4">
             <div class="row g-3">
@@ -471,7 +530,7 @@
                 <div class="col-md-6">
                     <div class="card border-0 bg-light rounded-2 p-3 h-100 info-box">
                         <div class="fw-bold text-dark mb-2 pb-1 border-bottom d-flex align-items-center gap-1.5" style="font-size: 0.85rem; color: #0284c7 !important;">
-                            <i class="fa-solid fa-kaaba"></i> Maklumat Surau &amp; Kariah
+                            <i class="fa-solid fa-kaaba"></i> Maklumat Surau
                         </div>
 
                         <div class="row g-2">
@@ -484,10 +543,6 @@
                                 <div class="detail-value">{{ $application->kategori_surau ?? '-' }}</div>
                             </div>
                             <div class="col-12">
-                                <div class="detail-label">Masjid Kariah</div>
-                                <div class="detail-value">{{ $application->masjid?->nama_masjid ?? $application->kariah_masjid ?? '-' }}</div>
-                            </div>
-                            <div class="col-12">
                                 <div class="detail-label">Alamat / Lokasi Surau</div>
                                 <div class="detail-value small" style="line-height: 1.3;">
                                     {{ $application->alamat_surau ?? '-' }}
@@ -496,19 +551,11 @@
                                     @endif
                                 </div>
                             </div>
-                            <div class="col-6">
-                                <div class="detail-label">Taraf Tapak</div>
-                                <div class="detail-value">{{ $application->taraf_tapak ?? '-' }}</div>
-                            </div>
-                            <div class="col-6">
-                                <div class="detail-label">No. Lot / Geran</div>
-                                <div class="detail-value font-monospace">{{ $application->no_lot_geran ?? '-' }}</div>
-                            </div>
                         </div>
                     </div>
                 </div>
 
-                {{-- Kolum Kanan: Maklumat Pemohon & Akaun Bank --}}
+                {{-- Kolum Kanan: Maklumat Pemohon & Pengurusan --}}
                 <div class="col-md-6">
                     <div class="card border-0 bg-light rounded-2 p-3 h-100 info-box">
                         <div class="fw-bold text-dark mb-2 pb-1 border-bottom d-flex align-items-center gap-1.5" style="font-size: 0.85rem; color: #0284c7 !important;">
@@ -520,33 +567,9 @@
                                 <div class="detail-label">Nama Pemohon</div>
                                 <div class="detail-value">{{ $application->pemohon_nama ?? '-' }}</div>
                             </div>
-                            <div class="col-6">
-                                <div class="detail-label">No. Kad Pengenalan</div>
-                                <div class="detail-value font-monospace">{{ $application->pemohon_ic ?? '-' }}</div>
-                            </div>
-                            <div class="col-6">
+                            <div class="col-12">
                                 <div class="detail-label">Jawatan Pemohon</div>
                                 <div class="detail-value">{{ $application->pemohon_jawatan ?? 'Pemohon' }}</div>
-                            </div>
-                            <div class="col-6">
-                                <div class="detail-label">No. Telefon</div>
-                                <div class="detail-value font-monospace">{{ $application->pemohon_tel ?? $application->no_tel_surau ?? '-' }}</div>
-                            </div>
-                            <div class="col-6">
-                                <div class="detail-label">Emel</div>
-                                <div class="detail-value text-truncate" title="{{ $application->pemohon_email }}">{{ $application->pemohon_email ?? '-' }}</div>
-                            </div>
-                            <div class="col-12 pt-1 border-top mt-1">
-                                <div class="row g-2">
-                                    <div class="col-6">
-                                        <div class="detail-label">Nama Bank Surau</div>
-                                        <div class="detail-value">{{ $application->nama_bank ?? '-' }}</div>
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="detail-label">No. Akaun Bank</div>
-                                        <div class="detail-value font-monospace">{{ $application->no_akaun_bank ?? '-' }}</div>
-                                    </div>
-                                </div>
                             </div>
                         </div>
                     </div>

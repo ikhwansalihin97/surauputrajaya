@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
 
 class PengesahanController extends Controller
 {
@@ -103,11 +104,10 @@ class PengesahanController extends Controller
 
             if ($status === 'BELUM_DISAHKAN') {
 
-                $query->whereDoesntHave('confirmations', function ($q) {
-
-                    $q->where('peringkat', 'MASJID');
-
-                });
+                $query->where('status', 'PENDING')
+                    ->whereDoesntHave('masjidConfirmation', function ($q) {
+                        $q->whereIn('status', ['APPROVED', 'DISAHKAN']);
+                    });
 
             }
 
@@ -119,29 +119,24 @@ class PengesahanController extends Controller
 
             elseif ($status === 'DISAHKAN') {
 
-                $query->whereHas('confirmations', function ($q) {
-
-                    $q->where('peringkat', 'MASJID')
-                        ->where('status', 'APPROVED');
-
+                $query->whereHas('masjidConfirmation', function ($q) {
+                    $q->whereIn('status', ['APPROVED', 'DISAHKAN']);
                 });
 
             }
 
             /*
             |--------------------------------------------------------------------------
-            | DITOLAK OLEH PENTADBIR MASJID
+            | DIPULANGKAN UNTUK PEMBETULAN OLEH PENTADBIR MASJID
             |--------------------------------------------------------------------------
             */
 
             elseif ($status === 'DITOLAK') {
 
-                $query->whereHas('confirmations', function ($q) {
-
-                    $q->where('peringkat', 'MASJID')
-                        ->where('status', 'REJECTED');
-
-                });
+                $query->where('status', 'REJECTED')
+                    ->whereHas('masjidConfirmation', function ($q) {
+                        $q->whereIn('status', ['REJECTED', 'DITOLAK']);
+                    });
 
             }
         }
@@ -391,38 +386,8 @@ class PengesahanController extends Controller
         |
         */
 
-        $existingConfirmation = ApplicationConfirmation::where(
-            'application_id',
-            $application->id
-        )
-            ->where('peringkat', 'MASJID')
-            ->first();
-
-
-        if ($existingConfirmation) {
-
-            $mesej = match ($existingConfirmation->status) {
-
-                'APPROVED' =>
-                    'Permohonan ini telah pun disokong oleh Pentadbir Masjid. Tindakan tidak boleh dibuat sekali lagi.',
-
-                'REJECTED' =>
-                    'Permohonan ini telah pun ditolak oleh Pentadbir Masjid. Tindakan tidak boleh dibuat sekali lagi.',
-
-                default =>
-                    'Permohonan ini telah mempunyai keputusan di peringkat Pentadbir Masjid.',
-            };
-
-
-            return redirect()
-                ->route(
-                    'admin.masjid.pengesahan.show',
-                    $application->id
-                )
-                ->with(
-                    'error',
-                    $mesej
-                );
+        if ($redirect = $this->guardMasjidDecision($application)) {
+            return $redirect;
         }
 
 
@@ -436,21 +401,18 @@ class PengesahanController extends Controller
         |
         */
 
-        ApplicationConfirmation::create([
-
-            'application_id' => $application->id,
-
-            'peringkat' => 'MASJID',
-
-            'status' => 'APPROVED',
-
-            'confirmed_by' => Auth::id(),
-
-            'catatan' => $request->catatan_masjid,
-
-            'confirmed_at' => now(),
-
-        ]);
+        ApplicationConfirmation::updateOrCreate(
+            [
+                'application_id' => $application->id,
+                'peringkat'      => 'MASJID',
+            ],
+            [
+                'status'       => 'APPROVED',
+                'confirmed_by' => Auth::id(),
+                'catatan'      => $request->catatan_masjid,
+                'confirmed_at' => now(),
+            ]
+        );
 
 
         /*
@@ -830,32 +792,8 @@ class PengesahanController extends Controller
         |
         */
 
-        $existingConfirmation = ApplicationConfirmation::where(
-            'application_id',
-            $application->id
-        )
-            ->where('peringkat', 'MASJID')
-            ->first();
-
-        if ($existingConfirmation) {
-
-            $mesej = match ($existingConfirmation->status) {
-                'APPROVED' =>
-                    'Permohonan ini telah pun disokong oleh Pentadbir Masjid. Tindakan tidak boleh dibuat sekali lagi.',
-
-                'REJECTED' =>
-                    'Permohonan ini telah pun ditolak oleh Pentadbir Masjid. Tindakan tidak boleh dibuat sekali lagi.',
-
-                default =>
-                    'Permohonan ini telah mempunyai keputusan di peringkat Pentadbir Masjid.',
-            };
-
-            return redirect()
-                ->route(
-                    'admin.masjid.pengesahan.show',
-                    $application->id
-                )
-                ->with('error', $mesej);
+        if ($redirect = $this->guardMasjidDecision($application)) {
+            return $redirect;
         }
 
         /*
@@ -868,21 +806,18 @@ class PengesahanController extends Controller
         |
         */
 
-        ApplicationConfirmation::create([
-
-            'application_id' => $application->id,
-
-            'peringkat' => 'MASJID',
-
-            'status' => 'REJECTED',
-
-            'confirmed_by' => Auth::id(),
-
-            'catatan' => $request->catatan_masjid,
-
-            'confirmed_at' => now(),
-
-        ]);
+        ApplicationConfirmation::updateOrCreate(
+            [
+                'application_id' => $application->id,
+                'peringkat'      => 'MASJID',
+            ],
+            [
+                'status'       => 'REJECTED',
+                'confirmed_by' => Auth::id(),
+                'catatan'      => $request->catatan_masjid,
+                'confirmed_at' => now(),
+            ]
+        );
 
         /*
         |--------------------------------------------------------------------------
@@ -930,9 +865,8 @@ class PengesahanController extends Controller
             |--------------------------------------------------------------------------
             */
 
-            $subject =
-                'Permohonan Pendaftaran Surau Ditolak - '
-                . $application->reference_no;
+            $pembetulanUrl = Application::correctionSignedUrl($application->id);
+            $subject = 'Permohonan Dipulangkan untuk Pembetulan - ' . $application->reference_no;
 
             /*
             |--------------------------------------------------------------------------
@@ -943,7 +877,7 @@ class PengesahanController extends Controller
             Mail::to(
                 $application->pemohon_email
             )->send(
-                new PermohonanDitolakMasjidMail($application)
+                new PermohonanDitolakMasjidMail($application, $pembetulanUrl)
             );
 
             /*
@@ -1002,7 +936,7 @@ class PengesahanController extends Controller
 
                 'subject' =>
                     $subject ??
-                    'Permohonan Pendaftaran Surau Ditolak',
+                    'Permohonan Dipulangkan untuk Pembetulan',
 
                 'status' => 'FAILED',
 
@@ -1046,7 +980,36 @@ class PengesahanController extends Controller
             )
             ->with(
                 'success',
-                'Permohonan telah ditolak dan pemohon telah dimaklumkan melalui e-mel.'
+                'Permohonan telah dipulangkan kepada pemohon untuk pembetulan dan dimaklumkan melalui e-mel.'
             );
+    }
+
+    /**
+     * Sekat tindakan berganda kecuali apabila permohonan yang dipulangkan telah dihantar semula (status PENDING).
+     */
+    private function guardMasjidDecision(Application $application): ?\Illuminate\Http\RedirectResponse
+    {
+        $latest = ApplicationConfirmation::where('application_id', $application->id)
+            ->where('peringkat', 'MASJID')
+            ->latest('id')
+            ->first();
+
+        if (!$latest) {
+            return null;
+        }
+
+        if ($latest->status === 'APPROVED') {
+            return redirect()
+                ->route('admin.masjid.pengesahan.show', $application->id)
+                ->with('error', 'Permohonan ini telah pun disokong oleh Pentadbir Masjid. Tindakan tidak boleh dibuat sekali lagi.');
+        }
+
+        if ($latest->status === 'REJECTED' && $application->status !== 'PENDING') {
+            return redirect()
+                ->route('admin.masjid.pengesahan.show', $application->id)
+                ->with('error', 'Permohonan ini telah dipulangkan kepada pemohon untuk pembetulan dan sedang menunggu penghantaran semula.');
+        }
+
+        return null;
     }
 }

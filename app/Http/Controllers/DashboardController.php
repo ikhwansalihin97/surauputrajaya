@@ -210,6 +210,9 @@ class DashboardController extends Controller
                     'application',
                     'ditetapkanOleh'
                 ])
+                    ->whereHas('application', function ($q) {
+                        $q->whereNotIn('status', ['APPROVED', 'REJECTED']);
+                    })
                     ->whereDate('tarikh_temujanji', '>=', now()->toDateString())
                     ->orderBy('tarikh_temujanji')
                     ->orderBy('masa_temujanji')
@@ -346,7 +349,7 @@ class DashboardController extends Controller
                 }
 
                 // 2. Permohonan Pendaftaran Surau Menunggu Tindakan Semakan / Temujanji JAWI
-                $permohonanMenungguJawi = Application::with(['masjid', 'appointment'])
+                $permohonanMenungguJawi = Application::with(['masjid', 'appointment', 'jawiConfirmation', 'zonConfirmation'])
                     ->whereHas('confirmations', function ($q) {
                         $q->where('peringkat', 'MASJID')->where('status', 'APPROVED');
                     })
@@ -355,7 +358,34 @@ class DashboardController extends Controller
 
                 foreach ($permohonanMenungguJawi as $appJawi) {
                     $adaTemujanji = $appJawi->appointment !== null;
-                    if (!$adaTemujanji) {
+                    $dihantarSemulaFasa1 = $appJawi->jawiConfirmation?->status === 'REJECTED';
+                    $dihantarSemulaFasa3 = $appJawi->zonConfirmation?->status === 'REJECTED';
+
+                    if ($dihantarSemulaFasa1) {
+                        $tindakanPentingJawi->push([
+                            'kategori' => 'PEMBETULAN_JAWI_FASA1',
+                            'tahap' => 'primary',
+                            'ikon' => 'fa-paper-plane',
+                            'tajuk' => 'Semak Pembetulan Fasa 1: ' . $appJawi->nama_surau,
+                            'penerangan' => 'Pemohon telah mengemaskini permohonan (No. Ruj: ' . $appJawi->reference_no . ') dan menghantarnya semula terus kepada JAWI untuk semakan maklumat & dokumen.',
+                            'badge' => 'Dihantar Semula',
+                            'badge_class' => 'bg-primary text-white',
+                            'pautan' => route('admin.jawi.pengesahan.show', $appJawi->id),
+                            'label_butang' => 'Semak Pembetulan',
+                        ]);
+                    } elseif ($dihantarSemulaFasa3 && $adaTemujanji) {
+                        $tindakanPentingJawi->push([
+                            'kategori' => 'PEMBETULAN_JAWI_FASA3',
+                            'tahap' => 'primary',
+                            'ikon' => 'fa-paper-plane',
+                            'tajuk' => 'Semak Pembetulan Keputusan Akhir: ' . $appJawi->nama_surau,
+                            'penerangan' => 'Pemohon telah mengemaskini permohonan (No. Ruj: ' . $appJawi->reference_no . ') selepas pemulangan Fasa 3 dan menghantarnya semula terus kepada JAWI.',
+                            'badge' => 'Dihantar Semula',
+                            'badge_class' => 'bg-primary text-white',
+                            'pautan' => route('admin.jawi.pengesahan.show', $appJawi->id),
+                            'label_butang' => 'Buat Keputusan Semula',
+                        ]);
+                    } elseif (!$adaTemujanji) {
                         $tindakanPentingJawi->push([
                             'kategori' => 'TEMUJANJI_LAWATAN',
                             'tahap' => 'danger',
@@ -403,8 +433,11 @@ class DashboardController extends Controller
                     }
                 }
 
-                // 4. Temujanji Hari Ini
+                // 4. Temujanji Hari Ini (hanya bagi permohonan yang belum diputuskan)
                 $temujanjiHariIni = ApplicationAppointment::with(['application'])
+                    ->whereHas('application', function ($q) {
+                        $q->whereNotIn('status', ['APPROVED', 'REJECTED']);
+                    })
                     ->whereDate('tarikh_temujanji', now()->toDateString())
                     ->get();
 
@@ -588,7 +621,7 @@ class DashboardController extends Controller
                     ];
 
                     if ($surau) {
-                        $wajib = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan', 'tahun_didirikan', 'nama_bank', 'no_akaun_bank'];
+                        $wajib = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan', 'tahun_didirikan'];
                         $maklumatLengkap = collect($wajib)->every(fn ($f) => filled($surau->{$f}));
                         $statistikSurau['maklumat_lengkap'] = $maklumatLengkap;
 
@@ -599,7 +632,7 @@ class DashboardController extends Controller
                                 'tahap' => 'danger',
                                 'ikon' => 'fa-pen-to-square',
                                 'tajuk' => 'Lengkapkan Maklumat Profil Surau',
-                                'penerangan' => 'Maklumat profil asas seperti alamat, maklumat akaun bank atau tahun didirikan masih belum lengkap.',
+                                'penerangan' => 'Maklumat profil asas seperti alamat, taraf tapak atau tahun didirikan masih belum lengkap.',
                                 'pautan' => route('surau.maklumat.edit'),
                                 'label_butang' => 'Lengkapkan Maklumat',
                             ]);
@@ -839,6 +872,19 @@ class DashboardController extends Controller
 
                 // Bina senarai Tindakan Penting yang perlu diselesaikan oleh Bendahari
                 $tindakanPenting = collect();
+
+                // 0. Semak maklumat akaun bank rasmi surau (biasanya dibuka selepas AGM Bil. 1)
+                if (blank($surau->nama_bank) || blank($surau->no_akaun_bank)) {
+                    $tindakanPenting->push([
+                        'kategori' => 'AKAUN_BANK',
+                        'tahap' => 'danger',
+                        'ikon' => 'fa-building-columns',
+                        'tajuk' => 'Lengkapkan Maklumat Akaun Bank Surau',
+                        'penerangan' => 'Maklumat akaun bank rasmi surau masih belum direkodkan. Sila masukkan nama bank, nombor akaun dan alamat cawangan selepas akaun dibuka melalui AGM Bil. 1.',
+                        'pautan' => route('surau.kewangan_v2.index', ['view' => 'bulanan', 'modal' => 'akaun-bank']),
+                        'label_butang' => 'Kemaskini Akaun Bank',
+                    ]);
+                }
 
                 // 1. Semak baki awal 1 Jan
                 if ($bakiAwalV2 <= 0 && $tetapanV2 === null) {

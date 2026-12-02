@@ -14,16 +14,18 @@ class PermohonanDitolakZonMail extends Mailable
     use Queueable, SerializesModels;
 
     public Application $application;
+    public string $pembetulanUrl;
 
-    public function __construct(Application $application)
+    public function __construct(Application $application, ?string $pembetulanUrl = null)
     {
-        $this->application = $application;
+        $this->application   = $application;
+        $this->pembetulanUrl = $pembetulanUrl ?: Application::correctionSignedUrl($application->id);
     }
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Permohonan Pendaftaran Surau Ditolak oleh Pentadbir JAWI - '
+            subject: 'Permohonan Dipulangkan untuk Pembetulan (Keputusan Akhir JAWI) - '
                 . $this->application->reference_no,
         );
     }

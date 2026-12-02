@@ -19,6 +19,14 @@ class ApplicationDocument extends Model
         'jenis_dokumen',
         'fail_path',
         'fail_nama_asal',
+        'is_disahkan',
+        'disahkan_oleh',
+        'disahkan_at',
+    ];
+
+    protected $casts = [
+        'is_disahkan' => 'boolean',
+        'disahkan_at' => 'datetime',
     ];
 
     /**
@@ -45,5 +53,10 @@ class ApplicationDocument extends Model
     public function application()
     {
         return $this->belongsTo(Application::class);
+    }
+
+    public function disahkanOleh()
+    {
+        return $this->belongsTo(User::class, 'disahkan_oleh');
     }
 }

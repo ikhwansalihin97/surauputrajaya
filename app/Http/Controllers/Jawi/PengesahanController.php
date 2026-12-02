@@ -11,9 +11,11 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 use App\Mail\MinitMesyuaratDitolakMail;
 use App\Mail\PermohonanDitolakJawiMail;
 use App\Mail\TemujanjiLawatanTapakMail;
+use App\Services\PermohonanPdfBuilder;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 
@@ -65,6 +67,32 @@ class PengesahanController extends Controller
 
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | FILTER PERINGKAT TINDAKAN (JAWI / MENUNGGU MASJID)
+        |--------------------------------------------------------------------------
+        */
+        $peringkat = strtoupper(trim((string) $request->input('peringkat', '')));
+        if ($peringkat === 'JAWI') {
+            $query->whereHas('masjidConfirmation', function ($q) {
+                $q->whereIn('status', ['APPROVED', 'DISAHKAN']);
+            })->whereNotIn('status', ['APPROVED', 'REJECTED']);
+        } elseif ($peringkat === 'MASJID') {
+            $query->whereDoesntHave('masjidConfirmation', function ($q) {
+                $q->whereIn('status', ['APPROVED', 'DISAHKAN']);
+            })->where('status', '!=', 'APPROVED');
+        }
+
+        $kiraanPeringkat = [
+            'semua'  => Application::count(),
+            'jawi'   => Application::whereHas('masjidConfirmation', fn ($q) => $q->whereIn('status', ['APPROVED', 'DISAHKAN']))
+                ->whereNotIn('status', ['APPROVED', 'REJECTED'])
+                ->count(),
+            'masjid' => Application::whereDoesntHave('masjidConfirmation', fn ($q) => $q->whereIn('status', ['APPROVED', 'DISAHKAN']))
+                ->where('status', '!=', 'APPROVED')
+                ->count(),
+        ];
+
 
         /*
         |--------------------------------------------------------------------------
@@ -80,7 +108,7 @@ class PengesahanController extends Controller
 
         return view(
             'admin.jawi.pengesahan.index',
-            compact('applications')
+            compact('applications', 'kiraanPeringkat', 'peringkat')
         );
     }
 
@@ -94,13 +122,13 @@ class PengesahanController extends Controller
     {
         $application = Application::with([
             'committees',
-            'documents',
+            'documents.disahkanOleh',
             'meetingMinutes',
             'masjid',
             'confirmations',
-            'masjidConfirmation',
-            'jawiConfirmation',
-            'zonConfirmation',
+            'masjidConfirmation.confirmedBy',
+            'jawiConfirmation.confirmedBy',
+            'zonConfirmation.confirmedBy',
             'appointment',
             'appointment.ditetapkanOleh',
             'appointments',
@@ -136,6 +164,7 @@ class PengesahanController extends Controller
             'zonConfirmation.confirmedBy',
             'appointment',
             'user',
+            'surau',
         ])->findOrFail($id);
 
         $jataPath = public_path('images/jata-negara.png');
@@ -159,12 +188,20 @@ class PengesahanController extends Controller
         $tandatanganZon    = $tandatanganPegawai($application->zonConfirmation);
         $tandatanganJawi   = $tandatanganPegawai($application->jawiConfirmation);
 
-        $pdf = Pdf::loadView('pdf.borang_permohonan', compact('application', 'jataBase64', 'tandatanganMasjid', 'tandatanganZon', 'tandatanganJawi'))
-            ->setPaper('a4', 'portrait');
+        $pdfContent = app(PermohonanPdfBuilder::class)->build(
+            $application,
+            $jataBase64,
+            $tandatanganMasjid,
+            $tandatanganZon,
+            $tandatanganJawi
+        );
 
         $fileName = 'Borang_Permohonan_' . str_replace('/', '_', $application->reference_no) . '.pdf';
 
-        return $pdf->stream($fileName);
+        return response($pdfContent, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $fileName . '"',
+        ]);
     }
 
 
@@ -355,6 +392,121 @@ class PengesahanController extends Controller
         return back()->with('success', $mesej);
     }
 
+
+    /**
+     * ============================================================
+     * SEMAKAN & PENGESAHAN MAKLUMAT PERMOHONAN + DOKUMEN SOKONGAN
+     * ============================================================
+     */
+    public function semakDokumen(Request $request, $id)
+    {
+        $user = Auth::user();
+        if (!$user || !$user->hasAnyRole(['jawi', 'admin', 'pentadbir jawi', 'pentadbir sistem'])) {
+            abort(403, 'Anda tidak mempunyai peranan sebagai Pentadbir JAWI.');
+        }
+
+        $application = Application::with(['documents', 'masjidConfirmation', 'jawiConfirmation', 'zonConfirmation'])->findOrFail($id);
+
+        if ($application->masjidConfirmation?->status !== 'APPROVED') {
+            return back()->with('error', 'Semakan JAWI hanya boleh dilakukan selepas Pentadbir Masjid Kariah mengesahkan dan menyokong permohonan ini.');
+        }
+
+        if (
+            $application->zonConfirmation?->status === 'APPROVED'
+            || ($application->zonConfirmation?->status === 'REJECTED' && $application->status !== 'PENDING')
+        ) {
+            return back()->with('error', 'Keputusan akhir bagi permohonan ini telah dibuat dan dikunci.');
+        }
+
+        if ($application->jawiConfirmation?->status === 'APPROVED') {
+            return back()->with('error', 'Semakan maklumat & dokumen bagi permohonan ini telah disahkan dan dikunci.');
+        }
+
+        if ($application->jawiConfirmation?->status === 'REJECTED' && $application->status !== 'PENDING') {
+            return back()->with('error', 'Permohonan ini telah dipulangkan kepada pemohon untuk pembetulan dan sedang menunggu penghantaran semula.');
+        }
+
+        $data = $request->validate([
+            'keputusan'           => ['required', 'in:APPROVED,REJECTED'],
+            'catatan_jawi'        => ['required_if:keputusan,REJECTED', 'nullable', 'string', 'max:1000'],
+            'dokumen_sah'         => ['nullable', 'array'],
+            'dokumen_sah.*'       => ['integer'],
+            'pengesahan_maklumat' => ['required_if:keputusan,APPROVED', 'accepted_if:keputusan,APPROVED'],
+        ], [
+            'keputusan.required'           => 'Sila pilih keputusan semakan.',
+            'catatan_jawi.required_if'     => 'Sila nyatakan sebab / catatan penolakan permohonan.',
+            'pengesahan_maklumat.*'        => 'Sila tandakan pengesahan bahawa maklumat permohonan dan dokumen sokongan telah disemak.',
+        ]);
+
+        $dokumenIds = $application->documents->pluck('id')->map(fn ($v) => (int) $v)->all();
+        $dipilihIds = collect($data['dokumen_sah'] ?? [])->map(fn ($v) => (int) $v)->intersect($dokumenIds)->values()->all();
+
+        if ($data['keputusan'] === 'APPROVED' && !empty($dokumenIds) && count($dipilihIds) < count($dokumenIds)) {
+            return back()
+                ->withInput()
+                ->with('error', 'Sila semak dan tandakan kesemua dokumen sokongan yang dimuat naik sebelum mengesahkan.');
+        }
+
+        // Simpan status semakan bagi setiap dokumen sokongan
+        foreach ($application->documents as $doc) {
+            $sah = in_array((int) $doc->id, $dipilihIds, true);
+            $doc->update([
+                'is_disahkan'   => $sah,
+                'disahkan_oleh' => $sah ? Auth::id() : null,
+                'disahkan_at'   => $sah ? now() : null,
+            ]);
+        }
+
+        $catatan = trim((string) ($data['catatan_jawi'] ?? ''));
+
+        ApplicationConfirmation::updateOrCreate(
+            ['application_id' => $application->id, 'peringkat' => 'JAWI'],
+            [
+                'status'       => $data['keputusan'],
+                'confirmed_by' => Auth::id(),
+                'catatan'      => $catatan,
+                'confirmed_at' => now(),
+            ]
+        );
+
+        if ($data['keputusan'] === 'APPROVED') {
+            $application->update(['status' => 'PENDING']);
+
+            return back()->with('success', 'Maklumat permohonan dan dokumen sokongan berjaya disahkan. Anda kini boleh menetapkan temujanji lawatan tapak.');
+        }
+
+        $application->update(['status' => 'REJECTED']);
+
+        $adminEmails = User::whereHas('roles', fn ($q) => $q->where('slug', 'admin'))
+            ->where('is_active', true)
+            ->whereNotNull('email')
+            ->pluck('email')
+            ->filter(fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL))
+            ->unique()
+            ->values()
+            ->toArray();
+
+        $pemohonEmail = (!empty($application->pemohon_email) && filter_var($application->pemohon_email, FILTER_VALIDATE_EMAIL))
+            ? $application->pemohon_email
+            : null;
+
+        $pembetulanUrl = Application::correctionSignedUrl($application->id);
+        $application->load(['confirmations', 'jawiConfirmation', 'masjid']);
+
+        try {
+            if ($pemohonEmail) {
+                $mail = Mail::to($pemohonEmail);
+                if (!empty($adminEmails)) {
+                    $mail->cc($adminEmails);
+                }
+                $mail->send(new PermohonanDitolakJawiMail($application, $pembetulanUrl));
+            }
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Gagal hantar email JAWI Tolak: ' . $e->getMessage());
+        }
+
+        return back()->with('success', 'Permohonan telah dipulangkan kepada pemohon untuk pembetulan (Fasa 1) dan dimaklumkan melalui e-mel.');
+    }
 
     /**
      * ============================================================
@@ -580,13 +732,17 @@ class PengesahanController extends Controller
      */
     public function keputusanAkhir(Request $request, $id)
     {
-        $application = Application::with(['appointments', 'meetingMinutes', 'zonConfirmation', 'surau'])->findOrFail($id);
+        $application = Application::with(['appointments', 'meetingMinutes', 'jawiConfirmation', 'zonConfirmation', 'surau'])->findOrFail($id);
+
+        if ($application->jawiConfirmation?->status !== 'APPROVED') {
+            return back()->with('error', 'Sila semak dan sahkan Maklumat Permohonan & Dokumen Sokongan terlebih dahulu.');
+        }
 
         $perluNoRujukan = !$application->isRevision() && empty($application->surau?->no_rujukan_jawi);
 
         $rules = [
             'status'             => 'required|in:APPROVED,REJECTED',
-            'catatan_zon'        => 'nullable|string',
+            'catatan_zon'        => ['required_if:status,REJECTED', 'nullable', 'string', 'max:2000'],
             'pengesahan_lawatan' => 'required_if:status,APPROVED|accepted_if:status,APPROVED',
         ];
 
@@ -597,32 +753,23 @@ class PengesahanController extends Controller
         }
 
         $request->validate($rules, [
+            'catatan_zon.required_if'  => 'Sila nyatakan sebab / perkara yang perlu dibetulkan sebelum memulangkan permohonan.',
             'pengesahan_lawatan.*'     => 'Sila sahkan bahawa lawatan tapak telah selesai dijalankan.',
             'no_rujukan_jawi.required' => 'No. pendaftaran / rujukan JAWI wajib diisi bagi kelulusan pendaftaran surau baharu.',
             'no_rujukan_jawi.unique'   => 'No. pendaftaran / rujukan JAWI ini telah digunakan oleh surau lain.',
         ]);
 
-        if (in_array($application->zonConfirmation?->status, ['APPROVED', 'REJECTED'])) {
-            return back()->with('error', 'Keputusan akhir bagi permohonan ini telah disimpan.');
+        if ($application->zonConfirmation?->status === 'APPROVED') {
+            return back()->with('error', 'Keputusan akhir bagi permohonan ini telah diluluskan dan dikunci.');
+        }
+
+        if ($application->zonConfirmation?->status === 'REJECTED' && $application->status !== 'PENDING') {
+            return back()->with('error', 'Permohonan ini telah dipulangkan kepada pemohon untuk pembetulan dan sedang menunggu penghantaran semula.');
         }
 
         if ($application->appointments->isEmpty()) {
             return back()->with('error', 'Sila tetapkan temujanji lawatan tapak terlebih dahulu.');
         }
-
-        $catatan = trim($request->catatan_zon ?? '');
-
-
-
-        ApplicationConfirmation::updateOrCreate(
-            ['application_id' => $application->id, 'peringkat' => 'JAWI'],
-            [
-                'status'       => $request->status,
-                'confirmed_by' => Auth::id(),
-                'catatan'      => $catatan,
-                'confirmed_at' => now(),
-            ]
-        );
 
         // Logik kelulusan sedia ada (rekod ZON, status permohonan, daftar pengguna, e-mel)
         app(\App\Http\Controllers\AdminPermohonanController::class)->updateStatus($request, $id);
@@ -646,7 +793,14 @@ class PengesahanController extends Controller
             'catatan'          => 'nullable|string|max:1000',
         ]);
 
-        $application = Application::with(['zonConfirmation', 'appointment'])->findOrFail($id);
+        $application = Application::with(['jawiConfirmation', 'zonConfirmation', 'appointment'])->findOrFail($id);
+
+        if ($application->jawiConfirmation?->status !== 'APPROVED') {
+            return back()->with(
+                'error',
+                'Sila semak dan sahkan Maklumat Permohonan & Dokumen Sokongan terlebih dahulu sebelum menetapkan temujanji lawatan tapak.'
+            );
+        }
 
         /*
         |--------------------------------------------------------------------------
@@ -657,10 +811,16 @@ class PengesahanController extends Controller
         |
         */
         $zonConfirmation = $application->zonConfirmation;
-        if ($zonConfirmation && in_array($zonConfirmation->status, ['APPROVED', 'REJECTED'])) {
+        if (
+            $zonConfirmation
+            && (
+                $zonConfirmation->status === 'APPROVED'
+                || ($zonConfirmation->status === 'REJECTED' && $application->status !== 'PENDING')
+            )
+        ) {
             return back()->with(
                 'error',
-                'Temujanji tidak boleh diubah kerana keputusan akhir permohonan ini telah dibuat.'
+                'Temujanji tidak boleh diubah buat masa ini kerana keputusan akhir telah dibuat atau sedang menunggu pembetulan pemohon.'
             );
         }
 

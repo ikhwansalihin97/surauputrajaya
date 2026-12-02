@@ -33,12 +33,29 @@
         </label>
         @if($adaKehadiran)
             <select name="{{ $prefix }}[nama]" class="form-select form-select-sm ajk-nama-select" {{ $wajibMedan ? 'required' : '' }}>
-                <option value="">-- Pilih Nama dari Senarai Kehadiran --</option>
+                <option value="" data-ic="" data-tel="" data-alamat="" data-email="">-- Pilih Nama dari Senarai Kehadiran --</option>
                 @if($namaSemasa && !$senaraiKehadiran->contains('nama', $namaSemasa))
-                    <option value="{{ $namaSemasa }}" selected data-email="{{ $row['email'] ?? '' }}">{{ $namaSemasa }} (Sedia Ada)</option>
+                    <option value="{{ $namaSemasa }}"
+                            selected
+                            data-ic="{{ preg_replace('/\D+/', '', (string) ($row['ic_no'] ?? '')) }}"
+                            data-tel="{{ preg_replace('/\D+/', '', (string) ($row['no_tel'] ?? '')) }}"
+                            data-alamat="{{ $nilaiAlamat }}"
+                            data-email="{{ $row['email'] ?? '' }}">{{ $namaSemasa }} (Sedia Ada)</option>
                 @endif
                 @foreach($senaraiKehadiran as $k)
-                    <option value="{{ $k->nama }}" data-email="{{ $k->email ?? '' }}" {{ $namaSemasa === $k->nama ? 'selected' : '' }}>
+                    @php
+                        $samaSemasa = ($namaSemasa === $k->nama);
+                        $optIc = ($k->profil_ic ?? '') !== '' ? $k->profil_ic : ($samaSemasa ? preg_replace('/\D+/', '', (string) ($row['ic_no'] ?? '')) : '');
+                        $optTel = ($k->profil_tel ?? '') !== '' ? $k->profil_tel : ($samaSemasa ? preg_replace('/\D+/', '', (string) ($row['no_tel'] ?? '')) : '');
+                        $optAlamat = ($k->profil_alamat ?? '') !== '' ? $k->profil_alamat : ($samaSemasa ? $nilaiAlamat : '');
+                        $optEmail = ($k->profil_email ?? $k->email ?? '') !== '' ? ($k->profil_email ?? $k->email) : ($samaSemasa ? ($row['email'] ?? '') : '');
+                    @endphp
+                    <option value="{{ $k->nama }}"
+                            data-ic="{{ $optIc }}"
+                            data-tel="{{ $optTel }}"
+                            data-alamat="{{ $optAlamat }}"
+                            data-email="{{ $optEmail }}"
+                            {{ $samaSemasa ? 'selected' : '' }}>
                         {{ $k->nama }}{{ $k->email ? ' (' . $k->email . ')' : '' }}
                     </option>
                 @endforeach

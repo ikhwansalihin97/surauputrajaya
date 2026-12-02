@@ -14,19 +14,25 @@ class PermohonanBaharuMail extends Mailable
     use Queueable, SerializesModels;
 
     public $application;
+    public bool $isResubmission;
 
-    public function __construct(Application $application)
+    public function __construct(Application $application, bool $isResubmission = false)
     {
-        $this->application = $application;
+        $this->application    = $application;
+        $this->isResubmission = $isResubmission;
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(
-            subject: $this->application->isRevision()
+        if ($this->isResubmission) {
+            $subject = "HANTAR SEMULA (PEMBETULAN): Permohonan {$this->application->reference_no}";
+        } else {
+            $subject = $this->application->isRevision()
                 ? "PERMOHONAN KEMASKINI: Kemaskini Maklumat Surau {$this->application->reference_no}"
-                : "PERMOHONAN BAHARU: Permohonan Pendaftaran Surau {$this->application->reference_no}",
-        );
+                : "PERMOHONAN BAHARU: Permohonan Pendaftaran Surau {$this->application->reference_no}";
+        }
+
+        return new Envelope(subject: $subject);
     }
 
     public function content(): Content

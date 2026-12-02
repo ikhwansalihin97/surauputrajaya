@@ -175,10 +175,14 @@
             <div class="card-body py-5 text-center text-muted">
                 <i class="fa-solid fa-kaaba fa-3x mb-3 opacity-25"></i>
                 <h6 class="fw-bold text-dark mb-1">Tiada Surau Ditemui</h6>
-                <p class="small mb-3">Tiada rekod surau berdaftar yang sepadan dengan kriteria carian anda.</p>
-                <a href="{{ route('portal.direktori') }}" class="btn btn-sm btn-outline-primary fw-semibold">
-                    <i class="fa-solid fa-rotate-left me-1"></i> Papar Semua Surau
-                </a>
+                @if($carian === '' && !$masjidId && $kategori === '')
+                    <p class="small mb-3">Tiada rekod surau berdaftar yang telah selesai dikemaskini oleh Pentadbir Surau buat masa ini.</p>
+                @else
+                    <p class="small mb-3">Tiada rekod surau berdaftar yang sepadan dengan kriteria carian anda.</p>
+                    <a href="{{ route('portal.direktori') }}" class="btn btn-sm btn-outline-primary fw-semibold">
+                        <i class="fa-solid fa-rotate-left me-1"></i> Papar Semua Surau
+                    </a>
+                @endif
             </div>
         </div>
     @endif

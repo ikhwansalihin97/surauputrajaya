@@ -4,9 +4,16 @@
 
 @php
     // Borang yang sama digunakan untuk kemaskini maklumat surau (draf KEMASKINI)
-    $isRevision = isset($revision) && $revision;
-    $revisionDocs = $isRevision ? $revision->documents->keyBy('jenis_dokumen') : collect();
-    $revisionMinit = $isRevision ? ($revisionDocs->get('MINIT_MESYUARAT') ?? $revision->meetingMinutes?->sortByDesc('id')->first()) : null;
+    // dan pembetulan permohonan yang dipulangkan oleh Pentadbir Masjid atau Pentadbir JAWI.
+    $isRevision     = isset($revision) && $revision;
+    $isCorrection   = isset($correction) && $correction;
+    $prefillApp     = $isRevision ? $revision : ($isCorrection ? $correction : null);
+    $hasPrefillDocs = (bool) $prefillApp;
+    $revisionDocs   = $hasPrefillDocs ? $prefillApp->documents->keyBy('jenis_dokumen') : collect();
+    $revisionMinit  = $hasPrefillDocs ? ($revisionDocs->get('MINIT_MESYUARAT') ?? $prefillApp->meetingMinutes?->sortByDesc('id')->first()) : null;
+    $correctionStage = $isCorrection ? $correction->correctionReturnStage() : null;
+    $correctionIsJawi = in_array($correctionStage, ['JAWI', 'ZON'], true);
+    $correctionCatatanPembetulan = $isCorrection ? $correction->correctionReturnNotes() : null;
 @endphp
 
 <div class="container py-5">
@@ -25,12 +32,20 @@
                         <span class="badge bg-white text-primary font-monospace py-2 px-3">{{ $revision->reference_no }}</span>
                         <span class="small text-white">Dikemaskini: {{ $revision->updated_at?->format('d/m/Y h:i A') }}</span>
                     </div>
+                    @elseif($isCorrection)
+                    <h4 class="fw-bold mb-1"><i class="fa-solid fa-rotate-left text-white me-2"></i> PEMBETULAN PERMOHONAN PENDAFTARAN SURAU</h4>
+                    <p class="text-white-50 small mb-2">Jabatan Agama Islam Wilayah Persekutuan (JAWI)</p>
+
+                    <div class="d-inline-flex align-items-center flex-wrap justify-content-center gap-2 mt-2 p-2 rounded" style="background-color: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.25);">
+                        <span class="badge bg-warning text-dark py-2 px-3"><i class="fa-solid fa-rotate-left me-1"></i> DIPULANGKAN UNTUK PEMBETULAN</span>
+                        <span class="badge bg-white text-primary font-monospace py-2 px-3">{{ $correction->reference_no }}</span>
+                    </div>
                     @else
                     <h4 class="fw-bold mb-1"><i class="fa-solid fa-file-signature text-white me-2"></i> BORANG PENDAFTARAN SURAU</h4>
                     <p class="text-white-50 small mb-2">Jabatan Agama Islam Wilayah Persekutuan (JAWI)</p>
                     @endif
 
-                    @unless($isRevision)
+                    @unless($hasPrefillDocs)
                     <!-- Panel Kawalan Draf Mudah -->
                     <div class="d-flex align-items-center justify-content-center gap-2 mt-3 p-2 rounded" style="background-color: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.25);">
                         <span id="draftStatusBadge" class="badge bg-white text-dark font-monospace py-2 px-3">
@@ -59,6 +74,25 @@
                                 <strong>dihantar dan diluluskan</strong> melalui proses pengesahan Pentadbir Masjid dan JAWI.
                             </div>
                         </div>
+                    @elseif($isCorrection)
+                        <div class="alert alert-warning d-flex align-items-start gap-2 mb-4 small border-warning">
+                            <i class="fa-solid fa-rotate-left mt-1 text-warning-emphasis"></i>
+                            <div>
+                                <div class="fw-bold text-dark mb-1">
+                                    @if($correctionIsJawi)
+                                        Permohonan ini dipulangkan oleh Pentadbir JAWI ({{ $correctionStage === 'ZON' ? 'Keputusan Akhir' : 'Semakan Dokumen' }}) untuk pembetulan:
+                                    @else
+                                        Permohonan ini dipulangkan oleh Pentadbir Masjid ({{ $correction->masjid?->nama_masjid ?? $correction->kariah_masjid }}) untuk pembetulan:
+                                    @endif
+                                </div>
+                                @if($correctionCatatanPembetulan)
+                                    <div class="p-2 bg-white rounded border text-danger mb-1" style="white-space: pre-wrap;">{{ $correctionCatatanPembetulan }}</div>
+                                @endif
+                                <div>
+                                    Sila betulkan maklumat atau muat naik semula dokumen yang diperlukan, kemudian klik <strong>{{ $correctionIsJawi ? 'Hantar Semula Permohonan ke JAWI' : 'Hantar Semula Permohonan ke Masjid' }}</strong> di Seksyen 7.
+                                </div>
+                            </div>
+                        </div>
                     @endif
 
 
@@ -73,7 +107,12 @@
                         </div>
                     @endif
 
-                    <form action="{{ $isRevision ? route('surau.kemaskini.update', $revision->id) : route('permohonan.store') }}" method="POST" enctype="multipart/form-data" id="formPermohonanSurau" novalidate>
+                    @php
+                        $formAction = $isRevision
+                            ? route('surau.kemaskini.update', $revision->id)
+                            : ($isCorrection ? route('permohonan.pembetulan.update', $correction->id) : route('permohonan.store'));
+                    @endphp
+                    <form action="{{ $formAction }}" method="POST" enctype="multipart/form-data" id="formPermohonanSurau" novalidate>
                         @csrf
                         
                         <div class="accordion" id="accordionBorangSurau">
@@ -257,22 +296,35 @@
                                         <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
                                             <i class="fa-solid fa-building-columns me-1 text-primary"></i> Maklumat Bank
                                         </h6>
+                                        @php
+                                            $belumAdaBank = old('belum_ada_akaun_bank') !== null
+                                                ? (bool) old('belum_ada_akaun_bank')
+                                                : (!$errors->any() && $hasPrefillDocs && blank(old('nama_bank')) && blank(old('no_akaun_bank')));
+                                        @endphp
+                                        <div class="alert alert-light border border-warning bg-warning bg-opacity-10 py-2 px-3 mb-3">
+                                            <div class="form-check mb-0">
+                                                <input class="form-check-input" type="checkbox" name="belum_ada_akaun_bank" id="belum_ada_akaun_bank" value="1" {{ $belumAdaBank ? 'checked' : '' }}>
+                                                <label class="form-check-label small fw-semibold text-dark" for="belum_ada_akaun_bank">
+                                                    Surau belum mempunyai akaun bank (pembukaan akaun dibuat selepas pelantikan AJK dalam AGM Bil. 1 dan akan dilengkapkan oleh Bendahari Surau).
+                                                </label>
+                                            </div>
+                                        </div>
                                         <div class="row g-3">
                                             <div class="col-md-6">
                                                 <label class="form-label fw-semibold small">Nama Bank</label>
-                                                <input type="text" name="nama_bank" class="form-control" value="{{ old('nama_bank') }}" placeholder="Cth: Bank Islam Malaysia Berhad" required>
+                                                <input type="text" name="nama_bank" data-bank-field class="form-control" value="{{ old('nama_bank') }}" placeholder="Cth: Bank Islam Malaysia Berhad" {{ $belumAdaBank ? 'disabled' : 'required' }}>
                                             </div>
                                             <div class="col-md-6">
                                                 <label class="form-label fw-semibold small">No Akaun Bank</label>
-                                                <input type="text" name="no_akaun_bank" inputmode="numeric" pattern="[0-9]*" data-digits-only class="form-control" value="{{ old('no_akaun_bank') }}" placeholder="Cth: 14011010000000" maxlength="14" required>
+                                                <input type="text" name="no_akaun_bank" data-bank-field inputmode="numeric" pattern="[0-9]*" data-digits-only class="form-control" value="{{ old('no_akaun_bank') }}" placeholder="Cth: 14011010000000" maxlength="30" {{ $belumAdaBank ? 'disabled' : 'required' }}>
                                             </div>
                                             <div class="col-md-6">
                                                 <label class="form-label fw-semibold small">Alamat Cawangan Bank</label>
-                                                <textarea name="alamat_bank" class="form-control" rows="2" required>{{ old('alamat_bank') }}</textarea>
+                                                <textarea name="alamat_bank" data-bank-field class="form-control" rows="2" {{ $belumAdaBank ? 'disabled' : 'required' }}>{{ old('alamat_bank') }}</textarea>
                                             </div>
                                             <div class="col-md-6">
                                                 <label class="form-label fw-semibold small">Penama Akaun Bank</label>
-                                                <textarea name="penama_akaun" class="form-control" rows="2" placeholder="Nama jawatankuasa/penama rasmi akaun bank" required>{{ old('penama_akaun') }}</textarea>
+                                                <textarea name="penama_akaun" data-bank-field class="form-control" rows="2" placeholder="Nama jawatankuasa/penama rasmi akaun bank" {{ $belumAdaBank ? 'disabled' : 'required' }}>{{ old('penama_akaun') }}</textarea>
                                             </div>
 
                                             <h6 class="fw-bold text-dark border-bottom pb-2 mb-3 mt-4">
@@ -361,57 +413,147 @@
                                             @if($isRevision)
                                             <div><strong>PENTING:</strong> Pemohon Utama ialah <strong>Pentadbir Surau</strong>. Jika anda menandakan Ahli Jawatankuasa lain, pentadbiran surau akan <strong>diserahkan kepada individu tersebut</strong> selepas kemaskini ini diluluskan. Individu tersebut akan menerima pautan pengaktifan akaun, dan akaun anda tidak lagi mentadbir surau ini.</div>
                                             @else
-                                            <div><strong>PENTING:</strong> Sila tandakan (Tick) pada **satu sahaja** Ahli Jawatankuasa yang membuat permohonan ini. Pengguna ini akan mendaftar sebagai **Pentadbir Surau** dan menerima link kelulusan e-mel.</div>
+                                            <div><strong>PENTING:</strong> Sila tandakan (Tick) pada <strong>satu sahaja</strong> Ahli Jawatankuasa yang membuat permohonan ini. Pengguna ini akan mendaftar sebagai <strong>Pentadbir Surau</strong> dan menerima link kelulusan e-mel. Jawatan <strong>Pengerusi, Setiausaha dan Bendahari</strong> wajib diisi selaras dengan dokumen IC di Seksyen 6.</div>
                                             @endif
                                         </div>
 
                                         <div id="containerAJK">
-                                            @php 
-                                                $oldAjkNama = old('ajk_nama', ['']);
-                                                $oldPemohonIndex = old('pemohon_index', 0);
+                                            @php
+                                                $jawatanWajib = ['Pengerusi', 'Setiausaha', 'Bendahari'];
+                                                $hasOldAjk = !empty(old('ajk_nama'));
+
+                                                if ($hasOldAjk) {
+                                                    $oldNames   = old('ajk_nama', []);
+                                                    $oldIcs     = old('ajk_ic', []);
+                                                    $oldJawatan = old('ajk_jawatan', []);
+                                                    $oldAlamat  = old('ajk_alamat', []);
+                                                    $oldTel     = old('ajk_tel', []);
+                                                    $oldEmail   = old('ajk_email', []);
+                                                    $oldPemohon = (int) old('pemohon_index', 0);
+
+                                                    $ajkRows = [];
+                                                    $usedIndices = [];
+
+                                                    foreach ($jawatanWajib as $jw) {
+                                                        $foundIdx = null;
+                                                        foreach ($oldNames as $idx => $nama) {
+                                                            if (!in_array($idx, $usedIndices, true) && ($oldJawatan[$idx] ?? '') === $jw) {
+                                                                $foundIdx = $idx;
+                                                                break;
+                                                            }
+                                                        }
+
+                                                        if ($foundIdx !== null) {
+                                                            $usedIndices[] = $foundIdx;
+                                                            $ajkRows[] = [
+                                                                'nama'         => $oldNames[$foundIdx] ?? '',
+                                                                'ic'           => $oldIcs[$foundIdx] ?? '',
+                                                                'jawatan'      => $jw,
+                                                                'alamat'       => $oldAlamat[$foundIdx] ?? '',
+                                                                'tel'          => $oldTel[$foundIdx] ?? '',
+                                                                'email'        => $oldEmail[$foundIdx] ?? '',
+                                                                'is_applicant' => ($foundIdx === $oldPemohon),
+                                                                'wajib'        => true,
+                                                            ];
+                                                        } else {
+                                                            $ajkRows[] = [
+                                                                'nama'         => '',
+                                                                'ic'           => '',
+                                                                'jawatan'      => $jw,
+                                                                'alamat'       => '',
+                                                                'tel'          => '',
+                                                                'email'        => '',
+                                                                'is_applicant' => false,
+                                                                'wajib'        => true,
+                                                            ];
+                                                        }
+                                                    }
+
+                                                    foreach ($oldNames as $idx => $nama) {
+                                                        if (!in_array($idx, $usedIndices, true)) {
+                                                            $ajkRows[] = [
+                                                                'nama'         => $nama,
+                                                                'ic'           => $oldIcs[$idx] ?? '',
+                                                                'jawatan'      => $oldJawatan[$idx] ?? 'AJK',
+                                                                'alamat'       => $oldAlamat[$idx] ?? '',
+                                                                'tel'          => $oldTel[$idx] ?? '',
+                                                                'email'        => $oldEmail[$idx] ?? '',
+                                                                'is_applicant' => ($idx === $oldPemohon),
+                                                                'wajib'        => false,
+                                                            ];
+                                                        }
+                                                    }
+
+                                                    if (!collect($ajkRows)->contains('is_applicant', true)) {
+                                                        $ajkRows[0]['is_applicant'] = true;
+                                                    }
+                                                } else {
+                                                    $ajkRows = [
+                                                        ['nama' => '', 'ic' => '', 'jawatan' => 'Pengerusi',  'alamat' => '', 'tel' => '', 'email' => '', 'is_applicant' => true,  'wajib' => true],
+                                                        ['nama' => '', 'ic' => '', 'jawatan' => 'Setiausaha', 'alamat' => '', 'tel' => '', 'email' => '', 'is_applicant' => false, 'wajib' => true],
+                                                        ['nama' => '', 'ic' => '', 'jawatan' => 'Bendahari',  'alamat' => '', 'tel' => '', 'email' => '', 'is_applicant' => false, 'wajib' => true],
+                                                    ];
+                                                }
                                             @endphp
                                             
-                                            @foreach($oldAjkNama as $i => $val)
-                                                <div class="card border mb-3 ajk-card">
+                                            @foreach($ajkRows as $i => $row)
+                                                @php
+                                                    $isWajib = !empty($row['wajib']);
+                                                    $extraJawatan = ['Timbalan Pengerusi', 'AJK'];
+                                                    if (!empty($row['jawatan']) && !in_array($row['jawatan'], array_merge($jawatanWajib, $extraJawatan), true)) {
+                                                        $extraJawatan[] = $row['jawatan'];
+                                                    }
+                                                @endphp
+                                                <div class="card border mb-3 ajk-card" data-wajib="{{ $isWajib ? '1' : '0' }}">
                                                     <div class="card-header bg-light d-flex justify-content-between align-items-center py-2">
-                                                        <span class="fw-bold small text-dark ajk-title"><i class="fa-solid fa-user me-1"></i> Ahli Jawatankuasa #{{ $i + 1 }}</span>
-                                                        <button type="button" class="btn btn-sm btn-danger btn-padam-ajk text-white py-0 px-2" style="{{ count($oldAjkNama) == 1 ? 'display:none;' : '' }}">Hapus</button>
+                                                        <span class="fw-bold small text-dark ajk-title">
+                                                            @if($isWajib)
+                                                                <i class="fa-solid fa-user-tie me-1 text-primary"></i> {{ $row['jawatan'] }} <span class="badge bg-danger ms-1">WAJIB</span>
+                                                            @else
+                                                                <i class="fa-solid fa-user me-1"></i> Ahli Jawatankuasa #{{ $i + 1 }}
+                                                            @endif
+                                                        </span>
+                                                        <button type="button" class="btn btn-sm btn-danger btn-padam-ajk text-white py-0 px-2" style="{{ $isWajib ? 'display:none;' : '' }}">Hapus</button>
                                                     </div>
                                                     <div class="card-body p-3">
                                                         <div class="row g-3">
                                                             <div class="col-md-4">
                                                                 <label class="form-label fw-semibold small">Nama Lengkap</label>
-                                                                <input type="text" name="ajk_nama[]" value="{{ old('ajk_nama.'.$i) }}" class="form-control form-control-sm" required>
+                                                                <input type="text" name="ajk_nama[]" value="{{ $row['nama'] }}" class="form-control form-control-sm" required>
                                                             </div>
                                                             <div class="col-md-4">
                                                                 <label class="form-label fw-semibold small">No Kad Pengenalan</label>
-                                                                <input type="text" name="ajk_ic[]" inputmode="numeric" pattern="[0-9]*" data-digits-only value="{{ old('ajk_ic.'.$i) }}" class="form-control form-control-sm" maxlength="12" required>
+                                                                <input type="text" name="ajk_ic[]" inputmode="numeric" pattern="[0-9]*" data-digits-only value="{{ $row['ic'] }}" class="form-control form-control-sm" maxlength="12" required>
                                                             </div>
                                                             <div class="col-md-4">
                                                                 <label class="form-label fw-semibold small">Jawatan</label>
-                                                                <select name="ajk_jawatan[]" class="form-select form-select-sm" required>
-                                                                    <option value="Pengerusi" {{ old('ajk_jawatan.'.$i) == 'Pengerusi' ? 'selected' : '' }}>Pengerusi</option>
-                                                                    <option value="Timbalan Pengerusi" {{ old('ajk_jawatan.'.$i) == 'Timbalan Pengerusi' ? 'selected' : '' }}>Timbalan Pengerusi</option>
-                                                                    <option value="Setiausaha" {{ old('ajk_jawatan.'.$i) == 'Setiausaha' ? 'selected' : '' }}>Setiausaha</option>
-                                                                    <option value="Bendahari" {{ old('ajk_jawatan.'.$i) == 'Bendahari' ? 'selected' : '' }}>Bendahari</option>
-                                                                    <option value="AJK" {{ old('ajk_jawatan.'.$i) == 'AJK' ? 'selected' : '' }}>AJK</option>
-                                                                </select>
+                                                                @if($isWajib)
+                                                                    <select name="ajk_jawatan[]" class="form-select form-select-sm bg-light fw-semibold" required>
+                                                                        <option value="{{ $row['jawatan'] }}" selected>{{ $row['jawatan'] }}</option>
+                                                                    </select>
+                                                                @else
+                                                                    <select name="ajk_jawatan[]" class="form-select form-select-sm" required>
+                                                                        @foreach($extraJawatan as $opt)
+                                                                            <option value="{{ $opt }}" {{ ($row['jawatan'] ?: 'AJK') == $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                                                                        @endforeach
+                                                                    </select>
+                                                                @endif
                                                             </div>
                                                             <div class="col-md-4">
                                                                 <label class="form-label fw-semibold small">Alamat Rumah</label>
-                                                                <input type="text" name="ajk_alamat[]" value="{{ old('ajk_alamat.'.$i) }}" class="form-control form-control-sm" required>
+                                                                <input type="text" name="ajk_alamat[]" value="{{ $row['alamat'] }}" class="form-control form-control-sm" required>
                                                             </div>
                                                             <div class="col-md-4">
                                                                 <label class="form-label fw-semibold small">No Telefon</label>
-                                                                <input type="text" name="ajk_tel[]" inputmode="numeric" pattern="[0-9]*" data-digits-only value="{{ old('ajk_tel.'.$i) }}" class="form-control form-control-sm" required>
+                                                                <input type="text" name="ajk_tel[]" inputmode="numeric" pattern="[0-9]*" data-digits-only value="{{ $row['tel'] }}" class="form-control form-control-sm" required>
                                                             </div>
                                                             <div class="col-md-4">
                                                                 <label class="form-label fw-semibold small">Alamat E-Mel</label>
-                                                                <input type="email" name="ajk_email[]" value="{{ old('ajk_email.'.$i) }}" class="form-control form-control-sm" required>
+                                                                <input type="email" name="ajk_email[]" value="{{ $row['email'] }}" class="form-control form-control-sm" required>
                                                             </div>
                                                             <div class="col-12">
                                                                 <div class="form-check bg-primary bg-opacity-10 p-2 rounded border border-primary border-opacity-25">
-                                                                    <input class="form-check-input ms-1 is-pemohon-radio" type="radio" name="pemohon_index" value="{{ $i }}" id="pemohon_{{ $i }}" {{ $oldPemohonIndex == $i ? 'checked' : '' }} required>
+                                                                    <input class="form-check-input ms-1 is-pemohon-radio" type="radio" name="pemohon_index" value="{{ $i }}" id="pemohon_{{ $i }}" {{ !empty($row['is_applicant']) ? 'checked' : '' }} required>
                                                                     <label class="form-check-label fw-bold text-primary small ms-2" for="pemohon_{{ $i }}">
                                                                         <i class="fa-solid fa-user-check me-1"></i> Tandakan jika Individu ini ialah Pemohon Utama (Pentadbir Surau)
                                                                     </label>
@@ -442,39 +584,44 @@
                                         <div class="alert alert-info py-2 small mb-3">
                                             @if($isRevision)
                                                 <i class="fa-solid fa-info-circle me-1"></i> Dokumen semasa dikekalkan. Muat naik fail baharu hanya jika ingin menggantikannya. <strong>Minit mesyuarat terkini wajib dimuat naik</strong> sebelum kemaskini dihantar. Maksimum saiz fail adalah 5MB.
+                                            @elseif($isCorrection)
+                                                <i class="fa-solid fa-info-circle me-1"></i> Dokumen sedia ada dikekalkan. Muat naik fail baharu hanya pada ruangan dokumen yang perlu diganti atau belum lengkap. Maksimum saiz fail adalah 5MB.
                                             @else
                                                 <i class="fa-solid fa-info-circle me-1"></i> Sila muat naik semula dokumen sokongan jika halaman direfresh disebabkan ralat validasi. Maximum saiz fail adalah 5MB.
                                             @endif
                                         </div>
 
                                         @php
-                                            // Pautan fail semasa bagi draf kemaskini
+                                            // Pautan fail semasa bagi draf kemaskini / pembetulan permohonan
                                             $currentFileNote = function ($doc) {
                                                 if (!$doc) {
-                                                    return '<div class="form-text text-danger">Tiada fail semasa.</div>';
+                                                    return '<div class="form-text text-danger">Tiada fail semasa. Wajib dimuat naik.</div>';
                                                 }
                                                 return '<div class="form-text">Fail semasa: <a href="' . e(asset('storage/' . $doc->fail_path)) . '" target="_blank">'
                                                     . e($doc->fail_nama_asal ?: basename($doc->fail_path)) . '</a>. Biarkan kosong untuk kekalkan.</div>';
                                             };
+                                            $needsDoc = fn (string $jenis) => !$hasPrefillDocs || !$revisionDocs->has($jenis);
                                         @endphp
 
                                         <div class="row g-3">
                                             <div class="col-md-6">
                                                 <label class="form-label fw-semibold small">Minit Mesyuarat Terkini (PDF, Maks 5MB)</label>
-                                                <input type="file" name="minit_mesyuarat" class="form-control" accept=".pdf" @unless($isRevision) required @endunless>
+                                                <input type="file" name="minit_mesyuarat" class="form-control" accept=".pdf" @if(!$isRevision && !$revisionMinit) required @endif>
                                                 @if($isRevision)
                                                     @if($revisionMinit)
                                                         <div class="form-text">Minit untuk kemaskini ini: <a href="{{ asset('storage/' . $revisionMinit->fail_path) }}" target="_blank">{{ $revisionMinit->fail_nama_asal ?: basename($revisionMinit->fail_path) }}</a>. Muat naik semula untuk menggantikannya.</div>
                                                     @else
                                                         <div class="form-text text-danger">Belum dimuat naik. Wajib sebelum kemaskini dihantar.</div>
                                                     @endif
+                                                @elseif($isCorrection)
+                                                    {!! $currentFileNote($revisionMinit) !!}
                                                 @endif
                                             </div>
 
                                             <div class="col-md-6">
                                                 <label class="form-label fw-semibold small">Surat Pengesahan Arah Kiblat daripada Mufti Wilayah (PDF, Maks 5MB)</label>
-                                                <input type="file" name="pengesahan_kiblat" class="form-control" accept=".pdf" @unless($isRevision) required @endunless>
-                                                @if($isRevision) {!! $currentFileNote($revisionDocs->get('PENGESAHAN_KIBLAT')) !!} @endif
+                                                <input type="file" name="pengesahan_kiblat" class="form-control" accept=".pdf" @if($needsDoc('PENGESAHAN_KIBLAT')) required @endif>
+                                                @if($hasPrefillDocs) {!! $currentFileNote($revisionDocs->get('PENGESAHAN_KIBLAT')) !!} @endif
                                             </div>
 
                                             <div class="col-12 mt-4">
@@ -485,20 +632,20 @@
 
                                             <div class="col-md-4">
                                                 <label class="form-label fw-semibold small">Salinan IC Pengerusi (PDF/JPG/PNG)</label>
-                                                <input type="file" name="ic_pengerusi" class="form-control" accept=".pdf,.png,.jpg,.jpeg" @unless($isRevision) required @endunless>
-                                                @if($isRevision) {!! $currentFileNote($revisionDocs->get('IC_PENGERUSI')) !!} @endif
+                                                <input type="file" name="ic_pengerusi" class="form-control" accept=".pdf,.png,.jpg,.jpeg" @if($needsDoc('IC_PENGERUSI')) required @endif>
+                                                @if($hasPrefillDocs) {!! $currentFileNote($revisionDocs->get('IC_PENGERUSI')) !!} @endif
                                             </div>
 
                                             <div class="col-md-4">
                                                 <label class="form-label fw-semibold small">Salinan IC Setiausaha (PDF/JPG/PNG)</label>
-                                                <input type="file" name="ic_setiausaha" class="form-control" accept=".pdf,.png,.jpg,.jpeg" @unless($isRevision) required @endunless>
-                                                @if($isRevision) {!! $currentFileNote($revisionDocs->get('IC_SETIAUSAHA')) !!} @endif
+                                                <input type="file" name="ic_setiausaha" class="form-control" accept=".pdf,.png,.jpg,.jpeg" @if($needsDoc('IC_SETIAUSAHA')) required @endif>
+                                                @if($hasPrefillDocs) {!! $currentFileNote($revisionDocs->get('IC_SETIAUSAHA')) !!} @endif
                                             </div>
 
                                             <div class="col-md-4">
                                                 <label class="form-label fw-semibold small">Salinan IC Bendahari (PDF/JPG/PNG)</label>
-                                                <input type="file" name="ic_bendahari" class="form-control" accept=".pdf,.png,.jpg,.jpeg" @unless($isRevision) required @endunless>
-                                                @if($isRevision) {!! $currentFileNote($revisionDocs->get('IC_BENDAHARI')) !!} @endif
+                                                <input type="file" name="ic_bendahari" class="form-control" accept=".pdf,.png,.jpg,.jpeg" @if($needsDoc('IC_BENDAHARI')) required @endif>
+                                                @if($hasPrefillDocs) {!! $currentFileNote($revisionDocs->get('IC_BENDAHARI')) !!} @endif
                                             </div>
                                         </div>
                                     </div>
@@ -527,21 +674,7 @@
                                             </div>
                                         </div>
 
-                                        @if($isRevision)
-                                        <div class="d-flex flex-column flex-md-row gap-2">
-                                            <button type="submit" name="action" value="draft" formnovalidate class="btn btn-outline-primary btn-lg fw-bold rounded-2 flex-fill py-2.5">
-                                                <i class="fa-solid fa-floppy-disk me-2"></i> Simpan Draf
-                                            </button>
-                                            <button type="submit" name="action" value="submit" class="btn btn-primary btn-lg fw-bold rounded-2 shadow-sm flex-fill py-2.5" style="background-color: #0284c7; border: 1px solid #0369a1;">
-                                                <i class="fa-solid fa-paper-plane me-2"></i> Hantar Kemaskini untuk Pengesahan
-                                            </button>
-                                        </div>
-                                        <div class="text-center mt-3">
-                                            <button type="submit" form="formBuangDraf" class="btn btn-link btn-sm text-danger text-decoration-none">
-                                                <i class="fa-solid fa-trash me-1"></i> Buang draf ini
-                                            </button>
-                                        </div>
-                                        @else
+                                        @unless($isRevision)
                                         <div class="card border mb-4 rounded-3">
                                             <div class="card-body p-3">
                                                 <label for="inputCaptcha" class="form-label small fw-semibold text-secondary mb-2">
@@ -559,7 +692,32 @@
                                                 <div id="captchaError" class="text-danger small mt-1 d-none">Kod Captcha yang dimasukkan tidak tepat!</div>
                                             </div>
                                         </div>
+                                        @endunless
 
+                                        @if($isRevision)
+                                        <div class="d-flex flex-column flex-md-row gap-2">
+                                            <button type="submit" name="action" value="draft" formnovalidate class="btn btn-outline-primary btn-lg fw-bold rounded-2 flex-fill py-2.5">
+                                                <i class="fa-solid fa-floppy-disk me-2"></i> Simpan Draf
+                                            </button>
+                                            <button type="submit" name="action" value="submit" class="btn btn-primary btn-lg fw-bold rounded-2 shadow-sm flex-fill py-2.5" style="background-color: #0284c7; border: 1px solid #0369a1;">
+                                                <i class="fa-solid fa-paper-plane me-2"></i> Hantar Kemaskini untuk Pengesahan
+                                            </button>
+                                        </div>
+                                        <div class="text-center mt-3">
+                                            <button type="submit" form="formBuangDraf" class="btn btn-link btn-sm text-danger text-decoration-none">
+                                                <i class="fa-solid fa-trash me-1"></i> Buang draf ini
+                                            </button>
+                                        </div>
+                                        @elseif($isCorrection)
+                                        <div class="d-flex flex-column flex-md-row gap-2">
+                                            <a href="{{ route('permohonan.semak', ['reference_no' => $correction->reference_no]) }}" class="btn btn-outline-secondary btn-lg fw-semibold rounded-2 py-2.5">
+                                                <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Semakan Status
+                                            </a>
+                                            <button type="submit" class="btn btn-warning text-dark btn-lg fw-bold rounded-2 shadow-sm flex-fill py-2.5">
+                                                <i class="fa-solid fa-paper-plane me-2"></i> {{ $correctionIsJawi ? 'Hantar Semula Permohonan ke JAWI' : 'Hantar Semula Permohonan ke Masjid' }}
+                                            </button>
+                                        </div>
+                                        @else
                                         <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold rounded-2 shadow-sm py-2.5" style="background-color: #0284c7; border: 1px solid #0369a1;">
                                             <i class="fa-solid fa-paper-plane me-2"></i> Hantar Permohonan Surau
                                         </button>
@@ -588,8 +746,10 @@ document.addEventListener('DOMContentLoaded', function () {
     
     const STORAGE_KEY = 'surau_registration_draft_v1';
     const form = document.getElementById('formPermohonanSurau');
-    // Mod kemaskini: draf disimpan di pelayan, bukan localStorage, dan tiada captcha
-    const IS_REVISION = @json($isRevision);
+    // Mod kemaskini / pembetulan: data pra-isi daripada pelayan, tidak menggunakan localStorage (mod kemaskini tidak menggunakan captcha)
+    const IS_REVISION       = @json($isRevision);
+    const IS_CORRECTION     = @json($isCorrection);
+    const IS_PREFILLED_MODE = IS_REVISION || IS_CORRECTION;
 
     // =========================================================================
     // MEDAN NOMBOR SAHAJA (No. Telefon, No. K/P, No. Akaun Bank, Captcha)
@@ -612,6 +772,26 @@ document.addEventListener('DOMContentLoaded', function () {
     // Bersihkan nilai sedia ada (cth. data lama dengan tanda '-') sebelum dihantar
     form.addEventListener('submit', normaliseDigitFields, true);
     normaliseDigitFields();
+
+    // =========================================================================
+    // STATUS AKAUN BANK (BELUM DIBUKA SEBELUM AGM BIL. 1)
+    // =========================================================================
+    const chkBelumBank = document.getElementById('belum_ada_akaun_bank');
+    const bankFields = form ? form.querySelectorAll('[data-bank-field]') : [];
+    const toggleMaklumatBank = () => {
+        if (!chkBelumBank) return;
+        const tiadaBank = chkBelumBank.checked;
+        bankFields.forEach((field) => {
+            field.disabled = tiadaBank;
+            field.required = !tiadaBank;
+            field.classList.toggle('bg-light', tiadaBank);
+            field.classList.toggle('text-muted', tiadaBank);
+        });
+    };
+    if (chkBelumBank) {
+        chkBelumBank.addEventListener('change', toggleMaklumatBank);
+        toggleMaklumatBank();
+    }
 
     // =========================================================================
     // 0. SEMAKAN RALAT VALIDASI & POP-UP SWEETALERT2
@@ -778,52 +958,99 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    const JAWATAN_WAJIB = ['Pengerusi', 'Setiausaha', 'Bendahari'];
+
+    function escapeHtmlAttr(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function normaliseAjkListWithMandatory(list = []) {
+        const used = new Set();
+        const result = [];
+
+        JAWATAN_WAJIB.forEach((jw) => {
+            const idx = list.findIndex((item, i) => !used.has(i) && item && item.jawatan === jw);
+            if (idx !== -1) {
+                used.add(idx);
+                result.push({ ...list[idx], jawatan: jw, wajib: true });
+            } else {
+                result.push({ jawatan: jw, wajib: true });
+            }
+        });
+
+        list.forEach((item, i) => {
+            if (!used.has(i) && item) {
+                result.push({ ...item, jawatan: item.jawatan || 'AJK', wajib: false });
+            }
+        });
+
+        if (!result.some(item => item.is_applicant)) {
+            result[0].is_applicant = true;
+        }
+
+        return result;
+    }
+
     function tambahAJKCard(data = {}) {
         if (!containerAJK) return;
         ajkCounter++;
+        const isWajib = Boolean(data.wajib) && JAWATAN_WAJIB.includes(data.jawatan);
+        const jawatanVal = data.jawatan || 'AJK';
+        const extraOptions = ['Timbalan Pengerusi', 'AJK'];
+        if (!isWajib && !JAWATAN_WAJIB.includes(jawatanVal) && !extraOptions.includes(jawatanVal)) {
+            extraOptions.push(jawatanVal);
+        }
+
+        const jawatanSelectHtml = isWajib
+            ? `<select name="ajk_jawatan[]" class="form-select form-select-sm bg-light fw-semibold" required>
+                    <option value="${escapeHtmlAttr(jawatanVal)}" selected>${escapeHtmlAttr(jawatanVal)}</option>
+               </select>`
+            : `<select name="ajk_jawatan[]" class="form-select form-select-sm" required>
+                    ${extraOptions.map(opt => `<option value="${escapeHtmlAttr(opt)}" ${jawatanVal === opt ? 'selected' : ''}>${escapeHtmlAttr(opt)}</option>`).join('')}
+               </select>`;
+
         const card = document.createElement('div');
         card.className = 'card border mb-3 ajk-card';
+        card.dataset.wajib = isWajib ? '1' : '0';
         card.innerHTML = `
             <div class="card-header bg-light d-flex justify-content-between align-items-center py-2">
-                <span class="fw-bold small text-dark ajk-title"><i class="fa-solid fa-user me-1"></i> Ahli Jawatankuasa #${ajkCounter}</span>
-                <button type="button" class="btn btn-sm btn-danger btn-padam-ajk text-white py-0 px-2">Hapus</button>
+                <span class="fw-bold small text-dark ajk-title"></span>
+                <button type="button" class="btn btn-sm btn-danger btn-padam-ajk text-white py-0 px-2" style="${isWajib ? 'display:none;' : ''}">Hapus</button>
             </div>
             <div class="card-body p-3">
                 <div class="row g-3">
                     <div class="col-md-4">
                         <label class="form-label fw-semibold small">Nama Lengkap</label>
-                        <input type="text" name="ajk_nama[]" value="${data.nama || ''}" class="form-control form-control-sm" required>
+                        <input type="text" name="ajk_nama[]" value="${escapeHtmlAttr(data.nama || '')}" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label fw-semibold small">No Kad Pengenalan</label>
-                        <input type="text" name="ajk_ic[]" inputmode="numeric" pattern="[0-9]*" data-digits-only value="${data.ic || ''}" class="form-control form-control-sm" maxlength="12" required>
+                        <input type="text" name="ajk_ic[]" inputmode="numeric" pattern="[0-9]*" data-digits-only value="${escapeHtmlAttr(data.ic || '')}" class="form-control form-control-sm" maxlength="12" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label fw-semibold small">Jawatan</label>
-                        <select name="ajk_jawatan[]" class="form-select form-select-sm" required>
-                            <option value="Pengerusi" ${data.jawatan === 'Pengerusi' ? 'selected' : ''}>Pengerusi</option>
-                            <option value="Timbalan Pengerusi" ${data.jawatan === 'Timbalan Pengerusi' ? 'selected' : ''}>Timbalan Pengerusi</option>
-                            <option value="Setiausaha" ${data.jawatan === 'Setiausaha' ? 'selected' : ''}>Setiausaha</option>
-                            <option value="Bendahari" ${data.jawatan === 'Bendahari' ? 'selected' : ''}>Bendahari</option>
-                            <option value="AJK" ${data.jawatan === 'AJK' ? 'selected' : ''}>AJK</option>
-                        </select>
+                        ${jawatanSelectHtml}
                     </div>
                     <div class="col-md-4">
                         <label class="form-label fw-semibold small">Alamat Rumah</label>
-                        <input type="text" name="ajk_alamat[]" value="${data.alamat || ''}" class="form-control form-control-sm" required>
+                        <input type="text" name="ajk_alamat[]" value="${escapeHtmlAttr(data.alamat || '')}" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label fw-semibold small">No Telefon</label>
-                        <input type="text" name="ajk_tel[]" inputmode="numeric" pattern="[0-9]*" data-digits-only value="${data.tel || ''}" class="form-control form-control-sm" required>
+                        <input type="text" name="ajk_tel[]" inputmode="numeric" pattern="[0-9]*" data-digits-only value="${escapeHtmlAttr(data.tel || '')}" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label fw-semibold small">Alamat E-Mel</label>
-                        <input type="email" name="ajk_email[]" value="${data.email || ''}" class="form-control form-control-sm" required>
+                        <input type="email" name="ajk_email[]" value="${escapeHtmlAttr(data.email || '')}" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-12">
-                        <div class="form-check bg-success bg-opacity-10 p-2 rounded border border-success border-opacity-25">
+                        <div class="form-check bg-primary bg-opacity-10 p-2 rounded border border-primary border-opacity-25">
                             <input class="form-check-input ms-1 is-pemohon-radio" type="radio" name="pemohon_index" value="${ajkCounter - 1}" id="pemohon_${ajkCounter - 1}" ${data.is_applicant ? 'checked' : ''} required>
-                            <label class="form-check-label fw-bold text-success small ms-2" for="pemohon_${ajkCounter - 1}">
+                            <label class="form-check-label fw-bold text-primary small ms-2" for="pemohon_${ajkCounter - 1}">
                                 <i class="fa-solid fa-user-check me-1"></i> Tandakan jika Individu ini ialah Pemohon Utama (Pentadbir Surau)
                             </label>
                         </div>
@@ -838,9 +1065,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if (containerAJK) {
         containerAJK.addEventListener('click', function (e) {
             if (e.target.classList.contains('btn-padam-ajk')) {
-                e.target.closest('.ajk-card').remove();
-                updateAJKTitles();
-                saveDraftData();
+                const card = e.target.closest('.ajk-card');
+                if (card && card.dataset.wajib !== '1') {
+                    card.remove();
+                    updateAJKTitles();
+                    saveDraftData();
+                }
             }
         });
     }
@@ -849,9 +1079,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!containerAJK) return;
         const cards = containerAJK.querySelectorAll('.ajk-card');
         cards.forEach((card, index) => {
+            const isWajib = card.dataset.wajib === '1';
+            const jawatan = card.querySelector('select[name="ajk_jawatan[]"]')?.value || '';
             const titleEl = card.querySelector('.ajk-title');
-            if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-user me-1"></i> Ahli Jawatankuasa #${index + 1}`;
-            
+            if (titleEl) {
+                titleEl.innerHTML = isWajib
+                    ? `<i class="fa-solid fa-user-tie me-1 text-primary"></i> ${escapeHtmlAttr(jawatan)} <span class="badge bg-danger ms-1">WAJIB</span>`
+                    : `<i class="fa-solid fa-user me-1"></i> Ahli Jawatankuasa #${index + 1}`;
+            }
+
             const radio = card.querySelector('.is-pemohon-radio');
             if (radio) {
                 radio.value = index;
@@ -859,10 +1095,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 const label = card.querySelector('.form-check-label');
                 if (label) label.setAttribute('for', `pemohon_${index}`);
             }
-            
+
             const btnDelete = card.querySelector('.btn-padam-ajk');
             if (btnDelete) {
-                btnDelete.style.display = (cards.length === 1) ? 'none' : 'block';
+                btnDelete.style.display = isWajib ? 'none' : 'block';
             }
         });
     }
@@ -905,10 +1141,11 @@ document.addEventListener('DOMContentLoaded', function () {
     // 6. AUTO-SAVE & RESTORE DRAF
     // =========================================================================
     function saveDraftData() {
-        if (!form || IS_REVISION) return;
+        if (!form || IS_PREFILLED_MODE) return;
         const draftObj = {
             timestamp: new Date().toLocaleString('ms-MY'),
             fields: {},
+            belum_ada_akaun_bank: Boolean(chkBelumBank && chkBelumBank.checked),
             sumber_kewangan: [],
             ajk_list: []
         };
@@ -976,6 +1213,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 }));
             });
 
+            if (chkBelumBank) {
+                chkBelumBank.checked = Boolean(draftObj.belum_ada_akaun_bank);
+                toggleMaklumatBank();
+            }
+
             if (draftObj.sumber_kewangan && draftObj.sumber_kewangan.length > 0 && containerSumber) {
                 containerSumber.innerHTML = '';
                 draftObj.sumber_kewangan.forEach(val => tambahSumberRow(val));
@@ -984,7 +1226,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (draftObj.ajk_list && draftObj.ajk_list.length > 0 && containerAJK) {
                 containerAJK.innerHTML = '';
                 ajkCounter = 0;
-                draftObj.ajk_list.forEach(ajkData => tambahAJKCard(ajkData));
+                normaliseAjkListWithMandatory(draftObj.ajk_list).forEach(ajkData => tambahAJKCard(ajkData));
             }
             normaliseDigitFields();
 
@@ -1260,15 +1502,82 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
+            // =====================================================
+            // 5B. SEMAK JAWATAN WAJIB & KEUNIKAN NO. K/P AJK
+            // =====================================================
+            if (containerAJK) {
+                const ajkCards = Array.from(containerAJK.querySelectorAll('.ajk-card'));
+                const jawatanCounts = {};
+                const seenIcs = new Set();
+                let hasDuplicateIc = false;
 
-            // Kemaskini: wajib tandakan akuan, tiada captcha (pengguna telah log masuk)
+                ajkCards.forEach((card) => {
+                    const jawatan = (card.querySelector('select[name="ajk_jawatan[]"]')?.value || '').trim();
+                    if (jawatan) {
+                        jawatanCounts[jawatan] = (jawatanCounts[jawatan] || 0) + 1;
+                    }
+                    const ic = (card.querySelector('input[name="ajk_ic[]"]')?.value || '').replace(/\D/g, '');
+                    if (ic) {
+                        if (seenIcs.has(ic)) {
+                            hasDuplicateIc = true;
+                        }
+                        seenIcs.add(ic);
+                    }
+                });
+
+                const ajkErrors = [];
+                JAWATAN_WAJIB.forEach((jw) => {
+                    const count = jawatanCounts[jw] || 0;
+                    if (count === 0) {
+                        ajkErrors.push(`Maklumat jawatan <strong>${jw}</strong> wajib diisi.`);
+                    } else if (count > 1) {
+                        ajkErrors.push(`Jawatan <strong>${jw}</strong> hanya boleh diisi untuk seorang individu sahaja.`);
+                    }
+                });
+
+                if ((jawatanCounts['Timbalan Pengerusi'] || 0) > 1) {
+                    ajkErrors.push('Jawatan <strong>Timbalan Pengerusi</strong> hanya boleh diisi untuk seorang individu sahaja.');
+                }
+
+                if (hasDuplicateIc) {
+                    ajkErrors.push('No. Kad Pengenalan antara Ahli Jawatankuasa tidak boleh bertindih.');
+                }
+
+                if (ajkErrors.length > 0) {
+                    e.preventDefault();
+                    e.stopPropagation();
+
+                    const sec5Collapse = document.getElementById('sec5');
+                    if (sec5Collapse && !sec5Collapse.classList.contains('show')) {
+                        const sec5Btn = document.querySelector('[data-bs-target="#sec5"]');
+                        if (sec5Btn) {
+                            sec5Btn.click();
+                        } else {
+                            sec5Collapse.classList.add('show');
+                        }
+                    }
+
+                    Swal.fire({
+                        title: 'Maklumat Jawatankuasa Tidak Sah!',
+                        html: `<ul class="text-start mb-0 ps-4">${ajkErrors.map(msg => `<li class="mb-1">${msg}</li>`).join('')}</ul>`,
+                        icon: 'warning',
+                        confirmButtonColor: '#ffc107',
+                        confirmButtonText: 'OK',
+                        width: '560px'
+                    });
+
+                    return;
+                }
+            }
+
+            // Mod Kemaskini Draf: wajib tandakan akuan, tiada captcha (kerana boleh simpan draf)
             if (IS_REVISION) {
                 const akuan = document.getElementById('akuan_pengesahan');
                 if (akuan && !akuan.checked) {
                     e.preventDefault();
                     Swal.fire({
                         title: 'Pengesahan Akuan',
-                        text: 'Sila tandakan pengesahan akuan sebelum menghantar kemaskini.',
+                        text: 'Sila tandakan pengesahan akuan sebelum menghantar permohonan.',
                         icon: 'warning',
                         confirmButtonColor: '#ffc107',
                         confirmButtonText: 'OK'
@@ -1332,7 +1641,9 @@ document.addEventListener('DOMContentLoaded', function () {
             // 7. SEMUA VALID
             // =====================================================
 
-            localStorage.removeItem(STORAGE_KEY);
+            if (!IS_PREFILLED_MODE) {
+                localStorage.removeItem(STORAGE_KEY);
+            }
 
             // Jangan preventDefault()
             // Laravel akan menerima POST seperti biasa

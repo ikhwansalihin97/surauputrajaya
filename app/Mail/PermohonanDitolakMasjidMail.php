@@ -14,13 +14,15 @@ class PermohonanDitolakMasjidMail extends Mailable
     use Queueable, SerializesModels;
 
     public Application $application;
+    public string $pembetulanUrl;
 
     /**
      * Create a new message instance.
      */
-    public function __construct(Application $application)
+    public function __construct(Application $application, ?string $pembetulanUrl = null)
     {
-        $this->application = $application;
+        $this->application   = $application;
+        $this->pembetulanUrl = $pembetulanUrl ?: Application::correctionSignedUrl($application->id);
     }
 
     /**
@@ -29,7 +31,7 @@ class PermohonanDitolakMasjidMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Permohonan Pendaftaran Surau Ditolak - '
+            subject: 'Permohonan Dipulangkan untuk Pembetulan - '
                 . $this->application->reference_no,
         );
     }

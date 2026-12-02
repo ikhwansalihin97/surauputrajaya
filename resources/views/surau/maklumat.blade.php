@@ -197,18 +197,22 @@
                 <i class="fa-solid fa-building-columns me-2 text-primary"></i>Maklumat Bank &amp; Sumber Kewangan
             </div>
             <div class="card-body p-4">
+                <div class="alert alert-light border small text-muted py-2 px-3 mb-3">
+                    <i class="fa-solid fa-circle-info me-1 text-primary"></i>
+                    Jika akaun bank belum dibuka semasa pendaftaran (menunggu pelantikan AJK dalam AGM Bil. 1), medan bank boleh dikosongkan dan dilengkapkan oleh <strong>Bendahari Surau</strong> melalui Modul Kewangan.
+                </div>
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label class="form-label fw-semibold small">Nama Bank</label>
-                        <input type="text" name="nama_bank" class="form-control" value="{{ $val('nama_bank') }}" required>
+                        <input type="text" name="nama_bank" class="form-control" value="{{ $val('nama_bank') }}" placeholder="Belum dibuka (diisi selepas AGM Bil. 1)">
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-semibold small">No Akaun Bank</label>
-                        <input type="text" name="no_akaun_bank" inputmode="numeric" pattern="[0-9]*" data-digits-only maxlength="30" class="form-control" value="{{ $val('no_akaun_bank') }}" required>
+                        <input type="text" name="no_akaun_bank" inputmode="numeric" pattern="[0-9]*" data-digits-only maxlength="30" class="form-control" value="{{ $val('no_akaun_bank') }}" placeholder="Nombor sahaja">
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-semibold small">Alamat Cawangan Bank</label>
-                        <textarea name="alamat_bank" class="form-control" rows="2" required>{{ $val('alamat_bank') }}</textarea>
+                        <textarea name="alamat_bank" class="form-control" rows="2">{{ $val('alamat_bank') }}</textarea>
                     </div>
                     <div class="col-12">
                         <div class="border rounded-3 p-3 bg-light-subtle">

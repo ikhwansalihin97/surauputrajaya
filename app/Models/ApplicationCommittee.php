@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -10,6 +11,8 @@ use Spatie\Activitylog\LogOptions;
 class ApplicationCommittee extends Model
 {
     use HasFactory, LogsActivity;
+
+    public const JAWATAN_WAJIB_PERMOHONAN = ['Pengerusi', 'Setiausaha', 'Bendahari'];
 
     /**
      * Medan yang dibenarkan untuk penetapan pukal (Mass Assignment).
@@ -59,5 +62,57 @@ class ApplicationCommittee extends Model
     public function application()
     {
         return $this->belongsTo(Application::class);
+    }
+
+    /**
+     * Sahkan komposisi jawatan wajib (Pengerusi, Setiausaha, Bendahari) dan keunikan No. K/P.
+     */
+    public static function validateCommitteeComposition(Validator $validator, array $jawatanList, array $icList): void
+    {
+        $counts = [];
+        foreach ($jawatanList as $jawatan) {
+            $key = trim((string) $jawatan);
+            if ($key !== '') {
+                $counts[$key] = ($counts[$key] ?? 0) + 1;
+            }
+        }
+
+        foreach (self::JAWATAN_WAJIB_PERMOHONAN as $jawatan) {
+            $count = $counts[$jawatan] ?? 0;
+            if ($count === 0) {
+                $validator->errors()->add(
+                    'ajk_jawatan',
+                    "Maklumat jawatan {$jawatan} wajib diisi kerana salinan kad pengenalan {$jawatan} diperlukan."
+                );
+            } elseif ($count > 1) {
+                $validator->errors()->add(
+                    'ajk_jawatan',
+                    "Jawatan {$jawatan} hanya boleh diisi untuk seorang Ahli Jawatankuasa sahaja."
+                );
+            }
+        }
+
+        if (($counts['Timbalan Pengerusi'] ?? 0) > 1) {
+            $validator->errors()->add(
+                'ajk_jawatan',
+                'Jawatan Timbalan Pengerusi hanya boleh diisi untuk seorang Ahli Jawatankuasa sahaja.'
+            );
+        }
+
+        $seenIcs = [];
+        foreach ($icList as $ic) {
+            $normalized = preg_replace('/\D/', '', (string) $ic);
+            if ($normalized === '') {
+                continue;
+            }
+            if (isset($seenIcs[$normalized])) {
+                $validator->errors()->add(
+                    'ajk_ic',
+                    'No. kad pengenalan bagi setiap Ahli Jawatankuasa tidak boleh bertindih.'
+                );
+                break;
+            }
+            $seenIcs[$normalized] = true;
+        }
     }
 }

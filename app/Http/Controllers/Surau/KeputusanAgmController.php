@@ -53,6 +53,31 @@ class KeputusanAgmController extends Controller
         $kekurangan = $mesyuarat->bolehHantarPengesahan() ? $this->pengesahan->kekurangan($mesyuarat, $surau) : [];
         $senaraiKehadiran = $mesyuarat->kehadiran()->orderBy('nama')->get();
 
+        // Padankan profil setiap hadirin dengan rekod AJK terdahulu/semasa atau pengguna sistem
+        $ajkSemua = $surau->semuaCommittees()->orderByDesc('agm_sesi_id')->orderByDesc('id')->get();
+        $emelKehadiran = $senaraiKehadiran->pluck('email')
+            ->filter()
+            ->map(fn ($e) => strtolower(trim((string) $e)))
+            ->unique()
+            ->values();
+        $penggunaPadan = $emelKehadiran->isNotEmpty()
+            ? User::whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(email)'), $emelKehadiran)->get()->keyBy(fn ($u) => strtolower(trim((string) $u->email)))
+            : collect();
+
+        $senaraiKehadiran->each(function ($k) use ($ajkSemua, $penggunaPadan) {
+            $emel = strtolower(trim((string) ($k->email ?? '')));
+            $nama = mb_strtolower(trim((string) ($k->nama ?? '')));
+
+            $padanAjk = ($emel !== '' ? $ajkSemua->first(fn ($c) => strtolower(trim((string) $c->email)) === $emel) : null)
+                ?? ($nama !== '' ? $ajkSemua->first(fn ($c) => mb_strtolower(trim((string) $c->nama)) === $nama) : null);
+            $padanUser = $emel !== '' ? $penggunaPadan->get($emel) : null;
+
+            $k->profil_ic = preg_replace('/\D+/', '', (string) ($padanAjk?->ic_no ?? $padanUser?->no_kad_pengenalan ?? ''));
+            $k->profil_tel = preg_replace('/\D+/', '', (string) ($padanAjk?->no_tel ?? $padanUser?->no_telefon_bimbit ?? $padanUser?->no_telefon_pejabat ?? ''));
+            $k->profil_alamat = trim((string) ($padanAjk?->alamat ?? ''));
+            $k->profil_email = trim((string) ($k->email ?: ($padanAjk?->email ?? $padanUser?->email ?? '')));
+        });
+
         return view('surau.agm.keputusan', compact('surau', 'mesyuarat', 'sesiAktif', 'bolehUbahAjk', 'ajkSesi', 'kekurangan', 'senaraiKehadiran'));
     }
 

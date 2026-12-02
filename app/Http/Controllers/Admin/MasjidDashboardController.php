@@ -29,6 +29,8 @@ class MasjidDashboardController extends Controller
             $telahDisahkan = 0;
             $ditolak = 0;
             $permohonanTerkini = collect();
+            $tindakanPentingMasjid = collect();
+            $ringkasanTindakanMasjid = [];
             $kategoriSurauCounts = collect();
             $monthlyApplications = collect();
 
@@ -40,6 +42,8 @@ class MasjidDashboardController extends Controller
                 'telahDisahkan',
                 'ditolak',
                 'permohonanTerkini',
+                'tindakanPentingMasjid',
+                'ringkasanTindakanMasjid',
                 'kategoriSurauCounts',
                 'monthlyApplications'
             ));
@@ -73,27 +77,115 @@ class MasjidDashboardController extends Controller
         // Jumlah semua permohonan daripada semua kariah
         $jumlahPermohonan = (clone $applications)->count();
 
-        // Menunggu pengesahan
-        $menungguPengesahan = (clone $applications)
-            ->whereDoesntHave('confirmations', function ($query) {
-                $query->where('peringkat', 'MASJID')
-                    ->whereIn('status', ['APPROVED', 'DISAHKAN', 'REJECTED', 'DITOLAK']);
+        // Permohonan menunggu tindakan Pentadbir Masjid (termasuk yang dihantar semula selepas pembetulan)
+        $permohonanPerluTindakan = (clone $applications)
+            ->with(['masjid', 'masjidConfirmation'])
+            ->where('status', 'PENDING')
+            ->whereDoesntHave('masjidConfirmation', function ($query) {
+                $query->whereIn('status', ['APPROVED', 'DISAHKAN']);
             })
-            ->count();
+            ->latest()
+            ->get();
+
+        $menungguPengesahan = $permohonanPerluTindakan->count();
+
+        // Bina senarai Tindakan Penting yang berubah secara dinamik mengikut tindakan yang telah diambil
+        $tindakanPentingMasjid = collect();
+
+        foreach ($permohonanPerluTindakan as $appPerlu) {
+            $namaMasjid = $appPerlu->masjid?->nama_masjid ?? $appPerlu->kariah_masjid ?? 'Kariah Masjid';
+            $isDihantarSemula = in_array(strtoupper((string) $appPerlu->masjidConfirmation?->status), ['REJECTED', 'DITOLAK'], true);
+            $tarikhHantar = ($appPerlu->submitted_at ?? $appPerlu->created_at)?->format('d/m/Y h:i A') ?? '-';
+
+            if ($isDihantarSemula) {
+                $tindakanPentingMasjid->push([
+                    'kategori'     => 'DIHANTAR_SEMULA',
+                    'tahap'        => 'primary',
+                    'ikon'         => 'fa-paper-plane',
+                    'tajuk'        => 'Semak Pembetulan Dihantar Semula: ' . $appPerlu->nama_surau,
+                    'penerangan'   => 'Permohonan ' . $appPerlu->reference_no . ' (' . $namaMasjid . ') telah dibetulkan dan dihantar semula oleh pemohon pada ' . $tarikhHantar . '. Sila semak dan sokong atau pulangkan semula jika masih tidak lengkap.',
+                    'badge'        => 'Dihantar Semula',
+                    'badge_class'  => 'bg-primary text-white',
+                    'pautan'       => route('admin.masjid.pengesahan.show', $appPerlu->id),
+                    'label_butang' => 'Semak Semula',
+                ]);
+            } elseif ($appPerlu->isRevision()) {
+                $tindakanPentingMasjid->push([
+                    'kategori'     => 'KEMASKINI_SURAU',
+                    'tahap'        => 'warning',
+                    'ikon'         => 'fa-pen-to-square',
+                    'tajuk'        => 'Semak Permohonan Kemaskini: ' . $appPerlu->nama_surau,
+                    'penerangan'   => 'Permohonan kemaskini maklumat surau ' . $appPerlu->reference_no . ' (' . $namaMasjid . ') dihantar pada ' . $tarikhHantar . ' dan menunggu sokongan Pentadbir Masjid.',
+                    'badge'        => 'Kemaskini Surau',
+                    'badge_class'  => 'bg-warning text-dark',
+                    'pautan'       => route('admin.masjid.pengesahan.show', $appPerlu->id),
+                    'label_butang' => 'Semak & Sokong',
+                ]);
+            } else {
+                $tindakanPentingMasjid->push([
+                    'kategori'     => 'PERMOHONAN_BAHARU',
+                    'tahap'        => 'danger',
+                    'ikon'         => 'fa-file-signature',
+                    'tajuk'        => 'Semak & Sahkan Permohonan Baharu: ' . $appPerlu->nama_surau,
+                    'penerangan'   => 'Permohonan pendaftaran surau baharu ' . $appPerlu->reference_no . ' (' . $namaMasjid . ') dihantar pada ' . $tarikhHantar . ' dan memerlukan sokongan atau semakan Pentadbir Masjid.',
+                    'badge'        => 'Perlu Tindakan',
+                    'badge_class'  => 'bg-danger text-white',
+                    'pautan'       => route('admin.masjid.pengesahan.show', $appPerlu->id),
+                    'label_butang' => 'Semak & Sokong',
+                ]);
+            }
+        }
+
+        // Susun supaya kes dihantar semula & kes baharu berada di atas
+        $tindakanPentingMasjid = $tindakanPentingMasjid->sortBy(fn ($item) => match ($item['kategori']) {
+            'DIHANTAR_SEMULA'   => 0,
+            'PERMOHONAN_BAHARU' => 1,
+            default             => 2,
+        })->values();
+
+        // Ringkasan mengikut kategori untuk panel kanan yang padat walaupun permohonan banyak
+        $ringkasanTindakanMasjid = [
+            [
+                'kategori' => 'DIHANTAR_SEMULA',
+                'label'    => 'Pembetulan Dihantar Semula',
+                'jumlah'   => $tindakanPentingMasjid->where('kategori', 'DIHANTAR_SEMULA')->count(),
+                'ikon'     => 'fa-paper-plane',
+                'badge'    => 'bg-primary text-white',
+                'warna'    => '#2563eb',
+                'pautan'   => route('admin.masjid.pengesahan.index', ['status' => 'BELUM_DISAHKAN']),
+            ],
+            [
+                'kategori' => 'PERMOHONAN_BAHARU',
+                'label'    => 'Permohonan Baharu',
+                'jumlah'   => $tindakanPentingMasjid->where('kategori', 'PERMOHONAN_BAHARU')->count(),
+                'ikon'     => 'fa-file-signature',
+                'badge'    => 'bg-danger text-white',
+                'warna'    => '#dc2626',
+                'pautan'   => route('admin.masjid.pengesahan.index', ['status' => 'BELUM_DISAHKAN']),
+            ],
+            [
+                'kategori' => 'KEMASKINI_SURAU',
+                'label'    => 'Kemaskini Maklumat Surau',
+                'jumlah'   => $tindakanPentingMasjid->where('kategori', 'KEMASKINI_SURAU')->count(),
+                'ikon'     => 'fa-pen-to-square',
+                'badge'    => 'bg-warning text-dark',
+                'warna'    => '#d97706',
+                'pautan'   => route('admin.masjid.pengesahan.index', ['status' => 'BELUM_DISAHKAN']),
+            ],
+        ];
 
         // Telah disahkan
         $telahDisahkan = (clone $applications)
-            ->whereHas('confirmations', function ($query) {
-                $query->where('peringkat', 'MASJID')
-                    ->whereIn('status', ['APPROVED', 'DISAHKAN']);
+            ->whereHas('masjidConfirmation', function ($query) {
+                $query->whereIn('status', ['APPROVED', 'DISAHKAN']);
             })
             ->count();
 
-        // Ditolak / perlu tindakan
+        // Dipulangkan untuk pembetulan (sedang menunggu pemohon hantar semula)
         $ditolak = (clone $applications)
-            ->whereHas('confirmations', function ($query) {
-                $query->where('peringkat', 'MASJID')
-                    ->whereIn('status', ['REJECTED', 'DITOLAK']);
+            ->where('status', 'REJECTED')
+            ->whereHas('masjidConfirmation', function ($query) {
+                $query->whereIn('status', ['REJECTED', 'DITOLAK']);
             })
             ->count();
 
@@ -159,6 +251,8 @@ class MasjidDashboardController extends Controller
             'telahDisahkan',
             'ditolak',
             'permohonanTerkini',
+            'tindakanPentingMasjid',
+            'ringkasanTindakanMasjid',
             'kategoriSurauCounts',
             'monthlyApplications'
         ));

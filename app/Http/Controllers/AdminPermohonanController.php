@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 class AdminPermohonanController extends Controller
@@ -375,8 +376,11 @@ class AdminPermohonanController extends Controller
                     ? 'Permohonan telah berjaya DILULUSKAN oleh Pentadbir JAWI. E-mel kelulusan telah dihantar kepada Pentadbir Surau.'
                     : 'Permohonan telah berjaya DILULUSKAN oleh Pentadbir JAWI. Maklumat pemohon telah didaftarkan sebagai pengguna sistem, dan 2 e-mel (Kelulusan & Pautan Pengaktifan) telah dikeluarkan.');
         } else {
-            // Status REJECTED:
+            // Status REJECTED (Dipulangkan untuk Pembetulan):
             $pemohonEmail = trim($application->pemohon_email ?? '');
+            $pembetulanUrl = Application::correctionSignedUrl($application->id);
+            $application->load(['confirmations', 'zonConfirmation', 'masjid']);
+
             if (!empty($pemohonEmail) && filter_var($pemohonEmail, FILTER_VALIDATE_EMAIL)) {
                 $allAdminEmails = User::whereHas('roles', function ($q) {
                     $q->whereIn('slug', ['admin', 'jawi', 'masjid']);
@@ -395,14 +399,14 @@ class AdminPermohonanController extends Controller
                     if (!empty($allAdminEmails)) {
                         $mailTolak->cc($allAdminEmails);
                     }
-                    $mailTolak->send(new PermohonanDitolakZonMail($application));
+                    $mailTolak->send(new PermohonanDitolakZonMail($application, $pembetulanUrl));
                 } catch (\Exception $e) {
-                    Log::error('Gagal menghantar emel penolakan zon: ' . $e->getMessage());
+                    Log::error('Gagal menghantar emel pemulangan zon: ' . $e->getMessage());
                 }
             }
 
             return redirect()->route('admin.permohonan.show', $application->id)
-                ->with('success', 'Status permohonan telah dikemaskini kepada DITOLAK oleh Pentadbir JAWI.');
+                ->with('success', 'Permohonan telah dipulangkan kepada pemohon untuk pembetulan dan dimaklumkan melalui e-mel.');
         }
     }
 

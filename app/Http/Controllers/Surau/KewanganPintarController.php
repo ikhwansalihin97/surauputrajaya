@@ -744,6 +744,58 @@ class KewanganPintarController extends Controller
     }
 
     /**
+     * Kemaskini maklumat akaun bank rasmi surau (oleh Bendahari / Pentadbir Surau selepas AGM Bil. 1).
+     */
+    public function updateAkaunBank(Request $request)
+    {
+        $surau = $this->activeSurau();
+
+        $data = $request->validate([
+            'nama_bank'     => ['required', 'string', 'max:255'],
+            'no_akaun_bank' => ['required', 'regex:/^[0-9]+$/', 'max:30'],
+            'alamat_bank'   => ['nullable', 'string', 'max:1000'],
+        ], [
+            'nama_bank.required'     => 'Nama bank wajib diisi.',
+            'no_akaun_bank.required' => 'No. akaun bank wajib diisi.',
+            'no_akaun_bank.regex'    => 'No. akaun bank hanya boleh mengandungi nombor.',
+        ]);
+
+        $surau->nama_bank     = trim($data['nama_bank']);
+        $surau->no_akaun_bank = trim($data['no_akaun_bank']);
+        if (array_key_exists('alamat_bank', $data) && trim((string) $data['alamat_bank']) !== '') {
+            $surau->alamat_bank = trim((string) $data['alamat_bank']);
+        }
+        $surau->save();
+
+        SurauKewanganV2Tetapan::where('surau_id', $surau->id)
+            ->where(function ($q) {
+                $q->whereNull('nama_bank')->orWhere('nama_bank', '')
+                  ->orWhereNull('no_akaun_bank')->orWhere('no_akaun_bank', '');
+            })
+            ->update([
+                'nama_bank'     => $surau->nama_bank,
+                'no_akaun_bank' => $surau->no_akaun_bank,
+            ]);
+
+        activity()
+            ->useLog('kewangan')
+            ->causedBy(Auth::user())
+            ->performedOn($surau)
+            ->log("Maklumat akaun bank '{$surau->nama_surau}' telah dikemaskini ({$surau->nama_bank} - {$surau->no_akaun_bank}).");
+
+        $redirectView = $request->input('redirect_view', 'bulanan');
+        $redirectParams = ['view' => $redirectView];
+        if ($redirectView === 'bulanan' && $request->filled('redirect_bulan')) {
+            $redirectParams['bulan'] = $request->input('redirect_bulan');
+        } elseif ($redirectView === 'tahunan') {
+            $redirectParams['tahun'] = $request->input('redirect_tahun', date('Y'));
+        }
+
+        return redirect()->route('surau.kewangan_v2.index', $redirectParams)
+            ->with('success', "Maklumat akaun bank surau ({$surau->nama_bank} - {$surau->no_akaun_bank}) berjaya dikemaskini.");
+    }
+
+    /**
      * Padam / Tetapkan Semula Baki Awal (1 Januari) kepada RM 0.00
      * Hanya dibenarkan selagi bulan Januari belum disahkan oleh Pengerusi Surau.
      */

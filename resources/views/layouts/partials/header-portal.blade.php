@@ -81,11 +81,13 @@
                     </li>
                 @endguest
 
-                <li class="nav-item">
-                    <a class="nav-link small px-3 {{ request()->routeIs('portal.direktori') ? 'fw-bold text-primary' : 'text-dark fw-medium' }}" href="{{ route('portal.direktori') }}">
-                        Direktori Surau
-                    </a>
-                </li>
+                @if(\App\Models\Surau::adaDataDirektori())
+                    <li class="nav-item">
+                        <a class="nav-link small px-3 {{ request()->routeIs('portal.direktori') ? 'fw-bold text-primary' : 'text-dark fw-medium' }}" href="{{ route('portal.direktori') }}">
+                            Direktori Surau
+                        </a>
+                    </li>
+                @endif
 
                 <li class="nav-item">
                     <a class="nav-link small px-3 {{ request()->routeIs('portal.hubungi') ? 'fw-bold text-primary' : 'text-dark fw-medium' }}" href="{{ route('portal.hubungi') }}">

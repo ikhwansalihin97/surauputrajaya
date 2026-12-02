@@ -3,24 +3,11 @@
 @section('content')
 
 @php
-    $edit      = $mesyuarat->exists;
-    $tahunMula = (int) old('tahun_mula', $tahunMula);
-    $bilangan  = (int) old('bilangan', $mesyuarat->bilangan ?: 1);
-    $tahunIni  = now()->year;
-    $pilihan   = range($tahunIni + 2, $tahunIni - 10);
-    // Sertakan sesi sedia ada di luar julat lalai
-    $pilihan = collect($pilihan)->merge(array_keys($sesiSedia))->push($tahunMula)->unique()->sortDesc()->values()->all();
-
-    // Status setiap pilihan sesi: sedia ada / bertindih / penuh (Bil. 1 & 2 telah direkodkan)
-    $statusSesi = [];
-    foreach ($pilihan as $t) {
-        $bertindih = collect(array_keys($sesiSedia))->first(fn ($x) => $x !== $t && abs($x - $t) <= 1);
-        $statusSesi[$t] = [
-            'sedia'     => array_key_exists($t, $sesiSedia),
-            'direkod'   => $sesiSedia[$t] ?? [],
-            'bertindih' => $bertindih,
-        ];
-    }
+    $edit             = $mesyuarat->exists;
+    $tahunMula        = (int) $tahunMula;
+    $direkodSesi      = $sesiSedia[$tahunMula] ?? [];
+    $bilangan         = (int) old('bilangan', $mesyuarat->bilangan ?: (in_array(1, $direkodSesi, true) ? 2 : 1));
+    $sekatMasaHadapan = !$edit && !empty($sekatMasaHadapan);
 @endphp
 
 <div class="container py-4">
@@ -55,6 +42,19 @@
         @include('surau.agm._langkah', ['aktif' => 1])
     @endif
 
+    @if(session('error'))
+        <div class="alert alert-danger border-0 shadow-sm mb-4">
+            <i class="fa-solid fa-triangle-exclamation me-2"></i>{{ session('error') }}
+        </div>
+    @endif
+
+    @if($sekatMasaHadapan)
+        <div class="alert alert-warning border-warning shadow-sm mb-4">
+            <div class="fw-bold mb-1"><i class="fa-solid fa-calendar-xmark me-2"></i>Sesi {{ $tahunMula }}/{{ $tahunMula + 2 }} Belum Bermula</div>
+            <div class="small">Sesi AGM terdahulu telah lengkap (Bil. 1 &amp; Bil. 2). Rekod mesyuarat bagi sesi baharu <strong>{{ $tahunMula }}/{{ $tahunMula + 2 }}</strong> hanya boleh dibuat bermula tahun <strong>{{ $tahunMula }}</strong>.</div>
+        </div>
+    @endif
+
     @if($errors->any())
         <div class="alert alert-danger border-0 shadow-sm mb-4">
             <div class="fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-2"></i>Sila betulkan ralat berikut:</div>
@@ -78,28 +78,20 @@
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
                         <label class="form-label fw-semibold small">Tahun Pelantikan <span class="text-danger">*</span></label>
-                        @if($edit)
-                            <input type="text" class="form-control" value="{{ $mesyuarat->sesi->tahun_mula }}" disabled>
-                            <input type="hidden" id="tahunMula" value="{{ $tahunMula }}">
-                        @else
-                            <select name="tahun_mula" id="tahunMula" class="form-select @error('tahun_mula') is-invalid @enderror" required>
-                                @foreach($pilihan as $t)
-                                    @php
-                                        $st = $statusSesi[$t];
-                                        $penuh = count($st['direkod']) >= 2;
-                                        $tutup = $st['bertindih'] || $penuh;
-                                        $nota = $st['bertindih'] ? ' — bertindih dengan sesi ' . $st['bertindih'] . '/' . ($st['bertindih'] + 2)
-                                              : ($penuh ? ' — Bil. 1 & Bil. 2 telah direkodkan'
-                                              : ($st['sedia'] ? ' — sesi sedia ada' : ''));
-                                    @endphp
-                                    <option value="{{ $t }}" data-direkod="{{ implode(',', $st['direkod']) }}"
-                                        {{ $tahunMula === $t ? 'selected' : '' }} {{ $tutup ? 'disabled' : '' }}>
-                                        {{ $t }} (Sesi {{ $t }}/{{ $t + 2 }}){{ $nota }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            <div class="form-text">Tahun pelantikan AJK baharu (tahun mesyuarat Bil. 1 diadakan).</div>
-                        @endif
+                        <div class="input-group">
+                            <span class="input-group-text bg-light text-secondary"><i class="fa-solid fa-lock"></i></span>
+                            <input type="text" class="form-control bg-light fw-bold text-dark" value="{{ $tahunMula }} (Sesi {{ $tahunMula }}/{{ $tahunMula + 2 }})" disabled>
+                        </div>
+                        <input type="hidden" name="tahun_mula" id="tahunMula" value="{{ $tahunMula }}" data-direkod="{{ $edit ? '' : implode(',', $direkodSesi) }}">
+                        <div class="form-text">
+                            @if($edit)
+                                Tahun pelantikan sesi tidak boleh diubah selepas direkodkan.
+                            @elseif(!empty($direkodSesi))
+                                Ditetapkan automatik kepada sesi aktif yang masih belum lengkap.
+                            @else
+                                Ditetapkan automatik kepada tahun semasa bagi memastikan pelantikan AJK &amp; tahun kewangan tepat.
+                            @endif
+                        </div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-semibold small">Maklumat Sesi (Dikira Automatik)</label>
@@ -182,7 +174,7 @@
             <a href="{{ route('surau.agm.index') }}" class="btn btn-light border fw-semibold px-4">
                 <i class="fa-solid fa-arrow-left me-1"></i> Kembali
             </a>
-            <button type="submit" class="btn btn-primary fw-bold px-4">
+            <button type="submit" class="btn btn-primary fw-bold px-4" {{ $sekatMasaHadapan ? 'disabled' : '' }}>
                 <i class="fa-solid fa-floppy-disk me-1"></i> {{ $edit ? 'Simpan Perubahan' : 'Rekod Mesyuarat' }}
             </button>
         </div>
@@ -198,10 +190,12 @@ document.addEventListener('DOMContentLoaded', function () {
     // Tahun mesyuarat: Bil. 1 = tahun mula, Bil. 2 = tahun tamat. Hadkan pilihan tarikh kepada tahun itu.
     // Bilangan yang telah direkodkan bagi sesi terpilih tidak boleh dipilih semula
     const kemaskiniBilangan = (pilihSemula = false) => {
+        if (!tahunMula) return;
         const opt = tahunMula.options ? tahunMula.options[tahunMula.selectedIndex] : null;
-        if (!opt) return;
-        const direkod = (opt.dataset.direkod || '').split(',').filter(Boolean);
+        const rawDirekod = opt ? (opt.dataset.direkod || '') : (tahunMula.dataset.direkod || '');
+        const direkod = rawDirekod.split(',').filter(Boolean);
         const radios = [...document.querySelectorAll('input[name="bilangan"]')];
+        if (radios.length === 0) return;
         radios.forEach(r => {
             const ada = direkod.includes(r.value);
             r.disabled = ada;

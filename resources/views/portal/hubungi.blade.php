@@ -120,9 +120,11 @@
                 <h4 class="fw-bold text-dark mb-0">Senarai Masjid Kariah</h4>
                 <p class="text-muted small mb-0">Rujukan semakan peringkat kariah masjid bagi pendaftaran dan urusan surau di Putrajaya.</p>
             </div>
-            <a href="{{ route('portal.direktori') }}" class="btn btn-sm btn-outline-primary fw-semibold">
-                <i class="fa-solid fa-book-atlas me-1"></i> Lihat Direktori Surau
-            </a>
+            @if($adaDirektoriSurau ?? false)
+                <a href="{{ route('portal.direktori') }}" class="btn btn-sm btn-outline-primary fw-semibold">
+                    <i class="fa-solid fa-book-atlas me-1"></i> Lihat Direktori Surau
+                </a>
+            @endif
         </div>
 
         <div class="row g-3">
@@ -148,9 +150,13 @@
                                 @endif
                             </div>
                             <div class="pt-2 border-top d-flex justify-content-between align-items-center gap-2">
-                                <a href="{{ route('portal.direktori', ['masjid_id' => $m->id]) }}" class="btn btn-sm btn-link p-0 text-decoration-none fw-semibold small">
-                                    Lihat Surau Kariah <i class="fa-solid fa-arrow-right ms-1"></i>
-                                </a>
+                                @if(in_array($m->id, $masjidDirektoriIds ?? [], true))
+                                    <a href="{{ route('portal.direktori', ['masjid_id' => $m->id]) }}" class="btn btn-sm btn-link p-0 text-decoration-none fw-semibold small">
+                                        Lihat Surau Kariah <i class="fa-solid fa-arrow-right ms-1"></i>
+                                    </a>
+                                @else
+                                    <span class="small text-muted">Tiada surau aktif dalam direktori</span>
+                                @endif
                                 <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($m->nama_masjid . ' Putrajaya') }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.75rem;">
                                     <i class="fa-solid fa-map-location-dot me-1"></i>Peta
                                 </a>
