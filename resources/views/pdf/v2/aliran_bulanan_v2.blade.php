@@ -77,20 +77,22 @@
             </tr>
             @forelse($transaksiList as $i => $t)
                 @php
-                    if ($t->jenis === 'PENDAPATAN') {
+                    $isMasuk = $t->jenis === 'PENDAPATAN';
+                    $isPindahan = $t->jenis === 'PINDAHAN';
+                    if ($isMasuk) {
                         $runningPdf += $t->jumlah;
-                    } else {
+                    } elseif (!$isPindahan) {
                         $runningPdf -= $t->jumlah;
                     }
                 @endphp
                 <tr>
                     <td>{{ $i + 1 }}</td>
                     <td>{{ $t->tarikh->format('d/m/Y') }}</td>
-                    <td>{{ $t->jenis === 'PENDAPATAN' ? 'Masuk' : 'Keluar' }}</td>
+                    <td>{{ $isPindahan ? 'Pindahan' : ($isMasuk ? 'Masuk' : 'Keluar') }}</td>
                     <td>{{ $t->kategori }}</td>
                     <td>{{ $t->keterangan }}</td>
-                    <td class="text-end fw-bold {{ $t->jenis === 'PENDAPATAN' ? 'text-success' : 'text-danger' }}">
-                        {{ $t->jenis === 'PENDAPATAN' ? '+' : '-' }} {{ number_format($t->jumlah, 2) }}
+                    <td class="text-end fw-bold {{ $isPindahan ? '' : ($isMasuk ? 'text-success' : 'text-danger') }}">
+                        {{ $isPindahan ? '⇄' : ($isMasuk ? '+' : '-') }} {{ number_format($t->jumlah, 2) }}
                     </td>
                     <td class="text-end fw-bold">
                         RM {{ number_format($runningPdf, 2) }}
@@ -121,10 +123,15 @@
             <tr>
                 <td style="padding: 5px 8px; border-right: 1px solid #cbd5e1; width: 60%;">
                     Nama Bank: <strong>{{ $tutup->nama_bank }}</strong> | No. Akaun: <strong>{{ $tutup->no_akaun_bank }}</strong>
+                    @if($surau->tarikh_pembukaan_akaun)
+                        | Tarikh Buka Akaun: <strong>{{ $surau->tarikh_pembukaan_akaun->format('d/m/Y') }}</strong>
+                    @endif
                 </td>
                 <td style="padding: 5px 8px;">
-                    Baki Penyata Bank: <strong>RM {{ number_format($tutup->baki_penyata_bank, 2) }}</strong> 
-                    (Perbezaan: <strong style="color: {{ abs($tutup->perbezaan_rekod_bank) < 0.01 ? '#16a34a' : '#dc2626' }};">RM {{ number_format($tutup->perbezaan_rekod_bank, 2) }}</strong>)
+                    Baki Buku Bank: <strong>RM {{ number_format($tutup->baki_akhir_bank ?? 0, 2) }}</strong> |
+                    Baki Penyata Bank: <strong>RM {{ number_format($tutup->baki_penyata_bank, 2) }}</strong><br>
+                    Tunai di Tangan: <strong>RM {{ number_format($tutup->baki_akhir_tunai ?? 0, 2) }}</strong> |
+                    Varians Bank: <strong style="color: {{ abs($tutup->perbezaan_rekod_bank) < 0.01 ? '#16a34a' : '#dc2626' }};">RM {{ number_format($tutup->perbezaan_rekod_bank, 2) }}</strong>
                 </td>
             </tr>
         </table>

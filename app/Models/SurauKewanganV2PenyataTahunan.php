@@ -65,4 +65,34 @@ class SurauKewanganV2PenyataTahunan extends Model
     {
         return $this->belongsTo(User::class, 'pemeriksa_2_id');
     }
+
+    /**
+     * Semak sama ada penyata tahunan telah melepasi kesemua proses (Pengerusi + Pemeriksa 1 + Pemeriksa 2).
+     */
+    public function sudahLengkapDiaudit(): bool
+    {
+        return $this->status_pengerusi === 'DISAHKAN'
+            && in_array($this->status_pemeriksa_1, ['DIPERAKUKAN', 'DISAHKAN'], true)
+            && in_array($this->status_pemeriksa_2, ['DIPERAKUKAN', 'DISAHKAN'], true);
+    }
+
+    /**
+     * Senarai pihak yang masih belum melengkapkan pengesahan / perakuan audit.
+     */
+    public function senaraiBelumSelesaiAudit(): array
+    {
+        $belum = [];
+
+        if ($this->status_pengerusi !== 'DISAHKAN') {
+            $belum[] = 'Pengerusi Surau';
+        }
+        if (!in_array($this->status_pemeriksa_1, ['DIPERAKUKAN', 'DISAHKAN'], true)) {
+            $belum[] = 'Pemeriksa Kira-Kira 1';
+        }
+        if (!in_array($this->status_pemeriksa_2, ['DIPERAKUKAN', 'DISAHKAN'], true)) {
+            $belum[] = 'Pemeriksa Kira-Kira 2';
+        }
+
+        return $belum;
+    }
 }

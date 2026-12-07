@@ -25,19 +25,33 @@ class SuratPentauliahanService
 
     public const BLOK_TANDATANGAN_LALAI = "b.p. Pengarah\nJabatan Agama Islam Wilayah Persekutuan";
 
-    /** Tetapkan no. rujukan, tarikh dan penandatangan jika belum ditetapkan */
+    /** Tetapkan no. rujukan, tarikh (mengikut tarikh kelulusan JAWI) dan penandatangan */
     public function pastikanMaklumat(SurauAgmMesyuarat $mesyuarat): SurauAgmMesyuarat
     {
-        if ($mesyuarat->surat_no_rujukan) {
-            return $mesyuarat;
+        $mesyuarat->loadMissing('pengesahanTerkini');
+        $pusingan = $mesyuarat->pengesahanTerkini;
+        $tarikhLulusJawi = $pusingan?->disemak_at?->toDateString();
+
+        $kemaskini = [];
+
+        if (!$mesyuarat->surat_no_rujukan) {
+            $kemaskini['surat_no_rujukan'] = Tetapan::noRujukanSeterusnya();
         }
 
-        $pusingan = $mesyuarat->pengesahanTerkini;
-        $mesyuarat->update([
-            'surat_no_rujukan'          => Tetapan::noRujukanSeterusnya(),
-            'surat_tarikh'              => ($pusingan?->disemak_at ?? now())->toDateString(),
-            'surat_ditandatangani_oleh' => $pusingan?->disemak_oleh,
-        ]);
+        if ($tarikhLulusJawi && $mesyuarat->surat_tarikh?->toDateString() !== $tarikhLulusJawi) {
+            $kemaskini['surat_tarikh'] = $tarikhLulusJawi;
+        } elseif (!$mesyuarat->surat_tarikh) {
+            $kemaskini['surat_tarikh'] = ($pusingan?->disemak_at ?? now())->toDateString();
+        }
+
+        if (!$mesyuarat->surat_ditandatangani_oleh && $pusingan?->disemak_oleh) {
+            $kemaskini['surat_ditandatangani_oleh'] = $pusingan->disemak_oleh;
+        }
+
+        if (!empty($kemaskini)) {
+            $mesyuarat->update($kemaskini);
+            $mesyuarat->refresh();
+        }
 
         return $mesyuarat;
     }
@@ -46,7 +60,8 @@ class SuratPentauliahanService
     {
         abort_unless($mesyuarat->bolehCetakPentauliahan(), 404, 'Surat pentauliahan hanya tersedia selepas Keputusan Mesyuarat Bil. 1 disahkan JAWI.');
 
-        $mesyuarat = $this->pastikanMaklumat($mesyuarat)->load(['sesi.surau.masjid', 'penandatanganSurat']);
+        $mesyuarat = $this->pastikanMaklumat($mesyuarat)->load(['sesi.surau.masjid', 'penandatanganSurat', 'pengesahanTerkini']);
+        $tarikhSurat = $mesyuarat->pengesahanTerkini?->disemak_at?->copy() ?? $mesyuarat->surat_tarikh;
         $surau = $mesyuarat->sesi->surau;
         $penandatangan = $mesyuarat->penandatanganSurat;
         $ajk = SurauCommittee::where('agm_sesi_id', $mesyuarat->agm_sesi_id)->orderBy('id')->get();
@@ -60,8 +75,8 @@ class SuratPentauliahanService
             'ajk'           => $ajk,
             'alamatBaris'   => $alamatBaris,
             'alamatSebaris' => $alamatBaris->implode(', '),
-            'tarikhMasihi'  => $mesyuarat->surat_tarikh->locale('ms')->translatedFormat('j F Y'),
-            'tarikhHijri'   => $this->tarikhHijri($mesyuarat->surat_tarikh),
+            'tarikhMasihi'  => $tarikhSurat->locale('ms')->translatedFormat('j F Y'),
+            'tarikhHijri'   => $this->tarikhHijri($tarikhSurat),
             'tempohMula'    => $mesyuarat->tarikh->locale('ms')->translatedFormat('j F Y'),
             'tempohTamat'   => '31 Disember ' . $mesyuarat->sesi->tahun_tamat,
             'pautan'        => Tetapan::ambil('surat.pautan_garis_panduan'),

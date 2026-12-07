@@ -44,12 +44,14 @@
                                 <span>Aliran Tadbir Urus Digital</span>
                             </a>
                         </li>
+                        {{-- Disembunyikan atas permintaan pengguna
                         <li>
                             <a class="dropdown-item small py-2 d-flex align-items-center gap-2" href="{{ route('portal') }}#peranan">
                                 <i class="fa-solid fa-users-gear text-success" style="width: 16px;"></i>
                                 <span>Peranan Pengguna Sistem</span>
                             </a>
                         </li>
+                        --}}
                     </ul>
                 </li>
 

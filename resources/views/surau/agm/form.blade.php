@@ -119,7 +119,11 @@
                                             <span class="fw-bold fs-6">Bil. 1 (<span class="tahun-bil" data-bil="1">{{ $tahunMula }}</span>)</span>
                                             <span class="bil-direkod badge bg-success d-none" data-bil="1"><i class="fa-solid fa-check me-1"></i>Direkodkan</span>
                                         </div>
-                                        <div class="small text-muted">Tahun Pertama: Pelantikan AJK &amp; Pentadbir baharu bagi sesi <span class="sesi-bil-label">{{ $tahunMula }}/{{ $tahunMula + 2 }}</span>.</div>
+                                        @if(!empty($bil1PerluKewangan))
+                                            <div class="small text-muted">Tahun Pertama Sesi Baharu: Pelantikan semula AJK &amp; Pentadbir serta pembentangan <strong>Minit &amp; Laporan Kewangan</strong> tahun {{ $tahunMula - 1 }}.</div>
+                                        @else
+                                            <div class="small text-muted">Tahun Pertama (Kali Pertama): Pelantikan AJK &amp; Pentadbir baharu bagi sesi <span class="sesi-bil-label">{{ $tahunMula }}/{{ $tahunMula + 2 }}</span> <strong>(laporan kewangan tidak perlu dilaporkan)</strong>.</div>
+                                        @endif
                                     </label>
                                 </div>
                                 <div class="col-md-6">
@@ -129,14 +133,14 @@
                                             <span class="fw-bold fs-6">Bil. 2 (<span class="tahun-bil" data-bil="2">{{ $tahunMula + 1 }}</span>)</span>
                                             <span class="bil-direkod badge bg-success d-none" data-bil="2"><i class="fa-solid fa-check me-1"></i>Direkodkan</span>
                                         </div>
-                                        <div class="small text-muted">Tahun Kedua: Pembentangan Minit &amp; Laporan Kewangan (tiada pemilihan AJK).</div>
+                                        <div class="small text-muted">Tahun Kedua: Pembentangan Minit &amp; Laporan Kewangan tahun {{ $tahunMula }} (tiada pemilihan AJK).</div>
                                     </label>
                                 </div>
                             </div>
                             @error('bilangan')<div class="small text-danger mt-1">{{ $message }}</div>@enderror
                             <div class="alert alert-info border-0 rounded-2 p-2 mt-2 mb-0 small d-flex align-items-center">
                                 <i class="fa-solid fa-circle-info me-2 text-info fs-6"></i>
-                                <span>Tahun <strong id="tahunSeterusnya">{{ $tahunMula + 2 }}</strong> akan menjadi <strong>Bil. 1</strong> bagi sesi baharu (<strong id="sesiSeterusnya">{{ $tahunMula + 2 }}/{{ $tahunMula + 4 }}</strong>) yang memerlukan pelantikan semula AJK.</span>
+                                <span>Tahun <strong id="tahunSeterusnya">{{ $tahunMula + 2 }}</strong> akan menjadi <strong>Bil. 1</strong> bagi sesi baharu (<strong id="sesiSeterusnya">{{ $tahunMula + 2 }}/{{ $tahunMula + 4 }}</strong>) yang melibatkan pelantikan semula AJK <strong>serta pembentangan laporan kewangan</strong> tahun {{ $tahunMula + 1 }}.</span>
                             </div>
                         @endif
                     </div>

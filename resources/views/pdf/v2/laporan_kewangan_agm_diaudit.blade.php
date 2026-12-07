@@ -146,7 +146,7 @@
     <div class="header">
         <h2>{{ $surau->nama_surau }}</h2>
         <h3>Penyata Pendapatan &amp; Perbelanjaan Tahunan (Diaudit)</h3>
-        <p>Bagi Tahun Berakhir 31 Disember <strong>{{ $tahun }}</strong> @if($sesi) &bull; Pentadbiran Jawatankuasa Sesi {{ $sesi->label }} @endif &bull; Mesyuarat Agung Tahunan (AGM) Bil. 2</p>
+        <p>Bagi Tahun Berakhir 31 Disember <strong>{{ $tahun }}</strong> @if(isset($sesi) && $sesi) &bull; Pentadbiran Jawatankuasa Sesi {{ $sesi->label }} @endif &bull; Mesyuarat Agung Tahunan (AGM) Bil. 2</p>
     </div>
 
     {{-- RINGKASAN KPI --}}
@@ -502,6 +502,9 @@
         <p>
             Akaun Bank: <strong>{{ $namaBankPaparan ?? 'Akaun Bank Surau' }}</strong> &bull; 
             No. Akaun: <strong>{{ $noAkaunPaparan ?? '-' }}</strong>
+            @if($surau->tarikh_pembukaan_akaun)
+                &bull; Tarikh Akaun Dibuka: <strong>{{ $surau->tarikh_pembukaan_akaun->format('d/m/Y') }}</strong>
+            @endif
         </p>
     </div>
 
@@ -517,7 +520,7 @@
                 <th style="width: 110px;">Bulan / Tahun</th>
                 <th style="width: 90px;" class="text-center">Tarikh Penyata</th>
                 <th style="width: 120px;" class="text-end">Baki Penyata Bank (RM)</th>
-                <th style="width: 120px;" class="text-end">Baki Akhir Buku (RM)</th>
+                <th style="width: 120px;" class="text-end">Baki Buku Bank (RM)</th>
                 <th style="width: 90px;" class="text-end">Selisih (RM)</th>
                 <th style="width: 100px;" class="text-center">Status Imbangan</th>
             </tr>
@@ -528,7 +531,7 @@
                     $kodBln = sprintf('%04d-%02d', $tahun, $m);
                     $tb = $tutupByKod->get($kodBln);
                     $bakiBank = $tb && $tb->baki_penyata_bank !== null ? (float)$tb->baki_penyata_bank : null;
-                    $bakiBukuM = $tb && $tb->baki_akhir_buku !== null ? (float)$tb->baki_akhir_buku : null;
+                    $bakiBukuM = $tb && $tb->baki_akhir_buku !== null ? (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku) : null;
                     $selisih = ($bakiBank !== null && $bakiBukuM !== null) ? round(abs($bakiBukuM - $bakiBank), 2) : null;
                 @endphp
                 <tr>

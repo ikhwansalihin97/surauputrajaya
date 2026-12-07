@@ -49,6 +49,7 @@ class MaklumatController extends Controller
             'jumlah_perbelanjaan'     => ['required', 'numeric', 'min:0'],
             'nama_bank'               => ['nullable', 'string', 'max:255'],
             'no_akaun_bank'           => ['nullable', 'regex:/^[0-9]+$/', 'max:30'],
+            'tarikh_pembukaan_akaun'  => ['nullable', 'date', 'before_or_equal:today'],
             'alamat_bank'             => ['nullable', 'string'],
             'sumber_kewangan'         => ['nullable', 'array'],
             'sumber_kewangan.*'       => ['nullable', 'string', 'max:255'],
@@ -58,10 +59,17 @@ class MaklumatController extends Controller
             'ceramah_sebulan'         => ['nullable', 'integer', 'min:0'],
             'kelas_kanak_sebulan'     => ['nullable', 'integer', 'min:0'],
         ], [
-            'no_tel_surau.regex'       => 'No. telefon surau hanya boleh mengandungi nombor.',
-            'no_akaun_bank.regex'      => 'No. akaun bank hanya boleh mengandungi nombor.',
-            'kawasan_lain.required_if' => 'Sila nyatakan butiran tapak bagi kawasan Lain-lain.',
+            'no_tel_surau.regex'                   => 'No. telefon surau hanya boleh mengandungi nombor.',
+            'no_akaun_bank.regex'                  => 'No. akaun bank hanya boleh mengandungi nombor.',
+            'tarikh_pembukaan_akaun.before_or_equal' => 'Tarikh akaun bank dibuka tidak boleh melebihi hari ini.',
+            'kawasan_lain.required_if'             => 'Sila nyatakan butiran tapak bagi kawasan Lain-lain.',
         ]);
+
+        if ($bulanKonflik = $surau->semakKonflikTarikhPembukaanAkaun($data['tarikh_pembukaan_akaun'] ?? null)) {
+            return back()->withInput()->withErrors([
+                'tarikh_pembukaan_akaun' => "Tarikh akaun bank dibuka tidak boleh ditetapkan pada bulan {$bulanKonflik} kerana terdapat transaksi bank pada bulan terdahulu.",
+            ]);
+        }
 
         $data['sumber_kewangan'] = array_values(array_filter($data['sumber_kewangan'] ?? [], fn ($v) => trim((string) $v) !== ''));
         if ($data['kawasan_surau'] !== 'Lain-lain') {

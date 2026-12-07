@@ -71,8 +71,9 @@
 
                 <div class="alert-box alert-success">
                     <span class="badge-step">Status Akhir: Lengkap Diaudit</span><br>
-                    <strong>Penyata Kewangan Tahunan Sedia Untuk AGM Bil. 2</strong><br>
-                    Penyata kewangan surau kini lengkap diperakui oleh kesemua pihak (Bendahari, Pengerusi, dan kedua-dua Pemeriksa Kira-Kira) untuk pembentangan dalam Mesyuarat Agung Tahunan.
+                    <strong>Penyata Kewangan Tahunan Sedia Dibentangkan Dalam Mesyuarat AGM Bil. 2</strong><br>
+                    Penyata kewangan surau kini lengkap diperakukan oleh kesemua pihak (Bendahari, Pengerusi, Pemeriksa Kira-Kira 1 &amp; 2).<br>
+                    <strong>Makluman Setiausaha &amp; Bendahari Surau:</strong> Penyata kewangan ini telah boleh dibawa untuk pembentangan dalam <strong>Mesyuarat Agung Tahunan (AGM Bil. 2)</strong>, dan salinan PDF rasmi yang diaudit kini boleh dijana daripada sistem.
                 </div>
             @else
                 <p>

@@ -50,6 +50,9 @@
                         Rekod Penuh Aliran Tunai &amp; Bank Tahun <strong>{{ $tahun }}</strong>
                         &nbsp;&bull;&nbsp; Sesi: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi' }}</strong>
                         &nbsp;&bull;&nbsp; No. Akaun: <strong class="text-white font-monospace">{{ $surau->no_akaun_bank ?: '-' }}</strong>
+                        @if($surau->tarikh_pembukaan_akaun)
+                            &nbsp;&bull;&nbsp; Dibuka: <strong class="text-white">{{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') }}</strong>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -203,9 +206,16 @@
             </div>
 
             <div class="d-flex align-items-center gap-2">
-                <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahun]) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold">
-                    <i class="fa-solid fa-file-pdf me-1"></i> Penyata AGM {{ $tahun }}
-                </a>
+                @if($penyataTahunan && $penyataTahunan->sudahLengkapDiaudit())
+                    <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahun]) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold">
+                        <i class="fa-solid fa-file-pdf me-1"></i> Penyata AGM {{ $tahun }}
+                    </a>
+                @else
+                    <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold opacity-75" disabled
+                            title="PDF Penyata AGM {{ $tahun }} hanya boleh dicetak selepas pengesahan Pengerusi serta perakuan Pemeriksa 1 &amp; 2 selesai">
+                        <i class="fa-solid fa-lock me-1"></i> Penyata AGM Terkunci
+                    </button>
+                @endif
             </div>
         </div>
 
@@ -246,7 +256,10 @@
                     @forelse($senaraiTransaksi as $t)
                         @php
                             $isMasuk = ($t->jenis === 'PENDAPATAN');
-                            $runningBalance = $isMasuk ? $runningBalance + $t->jumlah : $runningBalance - $t->jumlah;
+                            $isPindahan = ($t->jenis === 'PINDAHAN');
+                            if (!$isPindahan) {
+                                $runningBalance = $isMasuk ? $runningBalance + $t->jumlah : $runningBalance - $t->jumlah;
+                            }
                             $bulanTx = $t->tarikh ? $t->tarikh->format('Y-m') : null;
                             $tutupBulanItem = $bulanTx ? ($senaraiTutupBulan[$bulanTx] ?? null) : null;
                             $isTxTerkunci = ($tutupBulanItem && $tutupBulanItem->status === 'DISAHKAN');
@@ -256,7 +269,11 @@
                                 {{ $t->tarikh ? $t->tarikh->format('d/m/Y') : '-' }}
                             </td>
                             <td>
-                                @if($isMasuk)
+                                @if($isPindahan)
+                                    <span class="badge bg-info bg-opacity-10 text-info-emphasis border border-info-subtle rounded-pill px-2.5 py-1">
+                                        <i class="fa-solid fa-right-left me-1"></i>Pindahan
+                                    </span>
+                                @elseif($isMasuk)
                                     <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle rounded-pill px-2.5 py-1">
                                         <i class="fa-solid fa-arrow-down-left me-1"></i>Masuk
                                     </span>
@@ -285,8 +302,8 @@
                                     </a>
                                 @endif
                             </td>
-                            <td class="text-end fw-bold {{ $isMasuk ? 'text-success' : 'text-danger' }}">
-                                {{ $isMasuk ? '+' : '-' }} {{ number_format($t->jumlah, 2) }}
+                            <td class="text-end fw-bold {{ $isPindahan ? 'text-info-emphasis' : ($isMasuk ? 'text-success' : 'text-danger') }}">
+                                {{ $isPindahan ? '⇄' : ($isMasuk ? '+' : '-') }} {{ number_format($t->jumlah, 2) }}
                             </td>
                             <td class="text-end fw-bold text-dark">
                                 RM {{ number_format($runningBalance, 2) }}

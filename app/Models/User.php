@@ -126,6 +126,7 @@ class User extends Authenticatable
     {
         return $this->belongsToMany(Surau::class, 'surau_user')
             ->withPivot('jawatan', 'is_active')
+            ->wherePivot('is_active', true)
             ->withTimestamps();
     }
 
@@ -186,5 +187,69 @@ class User extends Authenticatable
         return $this->roles()
             ->whereIn('slug', $roleSlugs)
             ->exists();
+    }
+
+    /**
+     * Selaraskan peranan surau ('surau', 'pengerusi', 'bendahari', 'pemeriksa') dan status aktif akaun.
+     * Hanya peranan dalam $perananDisemak yang tidak lagi mempunyai keanggotaan aktif pada mana-mana surau akan ditarik balik.
+     * Jika tiada lagi sebarang peranan aktif dalam sistem, akaun akan dinyahaktifkan dan sesinya dipadam.
+     */
+    public function selaraskanAksesDanStatusAkaun(array $perananDisemak = ['surau', 'pengerusi', 'bendahari', 'pemeriksa']): bool
+    {
+        $adaPermohonanAktif = Application::withDrafts()
+            ->where('user_id', $this->id)
+            ->whereNotIn('status', ['APPROVED', 'REJECTED'])
+            ->exists();
+
+        $adaSerahTugasMenunggu = SurauPertukaranPentadbir::where('kepada_user_id', $this->id)
+            ->aktif()
+            ->exists();
+
+        $jawatanKewangan = [
+            'Pengerusi Surau',
+            'Bendahari Surau',
+            'Pemeriksa Kira-Kira 1',
+            'Pemeriksa Kira-Kira 2',
+            'Pemeriksa Kira-Kira',
+        ];
+
+        $kelayakanPeranan = [
+            'pengerusi' => $this->surauAnggota()->wherePivot('jawatan', 'Pengerusi Surau')->exists(),
+            'bendahari' => $this->surauAnggota()->wherePivot('jawatan', 'Bendahari Surau')->exists(),
+            'pemeriksa' => $this->surauAnggota()->wherePivotIn('jawatan', [
+                'Pemeriksa Kira-Kira 1',
+                'Pemeriksa Kira-Kira 2',
+                'Pemeriksa Kira-Kira',
+            ])->exists(),
+            'surau' => $this->suraus()->exists()
+                || $adaPermohonanAktif
+                || $this->surauAnggota()->wherePivotNotIn('jawatan', $jawatanKewangan)->exists(),
+        ];
+
+        $perananDitarik = false;
+        foreach ($perananDisemak as $slug) {
+            if (!array_key_exists($slug, $kelayakanPeranan)) {
+                continue;
+            }
+            if (!$kelayakanPeranan[$slug]) {
+                $roleId = Role::where('slug', $slug)->value('id');
+                if ($roleId && $this->roles()->where('roles.id', $roleId)->exists()) {
+                    $this->roles()->detach($roleId);
+                    $perananDitarik = true;
+                }
+            }
+        }
+
+        if (!$adaPermohonanAktif && !$adaSerahTugasMenunggu && $this->roles()->doesntExist() && $this->suraus()->doesntExist()) {
+            if ($this->is_active) {
+                $this->update(['is_active' => false]);
+            }
+            if (config('session.driver') === 'database' && \Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+                \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $this->id)->delete();
+            }
+            return true;
+        }
+
+        return $perananDitarik;
     }
 }

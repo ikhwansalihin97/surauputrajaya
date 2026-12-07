@@ -26,7 +26,13 @@
                     </div>
                     <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
                     <div class="small text-white-50 mt-0.5">
-                        <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi' }}</strong> 
+                        <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi' }}</strong>
+                        @if($surau->no_akaun_bank)
+                            &bull; No. Akaun: <strong class="text-white font-monospace">{{ $surau->no_akaun_bank }}</strong>
+                        @endif
+                        @if($surau->tarikh_pembukaan_akaun)
+                            &bull; Dibuka: <strong class="text-white">{{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') }}</strong>
+                        @endif
                         &bull; Papan Semakan Penyata &amp; Laporan Kewangan Mengikut Tahun Kewangan (Terkini di Atas)
                     </div>
                 </div>
@@ -163,8 +169,9 @@
                                                 </span>
                                             @endif
                                         </div>
+                                        @php $bilBulanAktif = $d['jumlah_bulan_aktif'] ?? 12; @endphp
                                         <div class="text-muted small d-flex align-items-center gap-1 flex-wrap" style="font-size: 11px;">
-                                            <span><i class="fa-solid fa-receipt me-1 text-secondary"></i>{{ $d['bilangan_transaksi'] }} transaksi &bull; {{ $d['bulan_disahkan'] }}/12 bln</span>
+                                            <span><i class="fa-solid fa-receipt me-1 text-secondary"></i>{{ $d['bilangan_transaksi'] }} transaksi &bull; {{ $d['bulan_disahkan'] }}/{{ $bilBulanAktif }} bln</span>
                                             @if(!empty($d['adakah_tahun_agm2']))
                                                 &bull; <span class="badge bg-warning bg-opacity-15 text-warning-emphasis border border-warning-subtle" style="font-size: 10px;">
                                                     <i class="fa-solid fa-award me-1"></i>Pelaporan AGM Bil. 2
@@ -215,13 +222,13 @@
                                     <span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning-subtle rounded-pill px-2.5 py-1 fw-semibold" style="font-size: 11px;">
                                         <i class="fa-solid fa-clock me-1"></i>Menunggu Pengerusi
                                     </span>
-                                @elseif($d['bulan_disahkan'] === 12)
+                                @elseif($d['bulan_disahkan'] >= $bilBulanAktif)
                                     <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle rounded-pill px-2.5 py-1 fw-semibold" style="font-size: 11px;">
-                                        <i class="fa-solid fa-flag-checkered me-1"></i>12 Bln Disahkan
+                                        <i class="fa-solid fa-flag-checkered me-1"></i>{{ $bilBulanAktif }} Bln Disahkan
                                     </span>
                                 @else
                                     <span class="badge bg-secondary-subtle text-secondary border rounded-pill px-2.5 py-1" style="font-size: 11px;">
-                                        Draf ({{ $d['bulan_disahkan'] }}/12 Bln)
+                                        Draf ({{ $d['bulan_disahkan'] }}/{{ $bilBulanAktif }} Bln)
                                     </span>
                                 @endif
                             </td>
@@ -236,13 +243,22 @@
                                         <i class="fa-solid fa-table-columns me-1.5"></i>
                                     </a>
 
-                                    {{-- REPORT (Direct Papar Fail Sedia Ada dari surau_agm_mesyuarat) --}}
-                                    <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $d['tahun']]) }}"
-                                       target="_blank"
-                                       class="btn btn-sm btn-outline-danger fw-semibold px-3 py-1.5 shadow-sm rounded-2 d-inline-flex align-items-center"
-                                       title="Cetak Penyata Tahunan">
-                                        <i class="fa-solid fa-file-pdf me-1.5"></i>
-                                    </a>
+                                    {{-- REPORT (Hanya dibuka selepas lengkap audit) --}}
+                                    @if($d['penyata'] && $d['penyata']->sudahLengkapDiaudit())
+                                        <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $d['tahun']]) }}"
+                                           target="_blank"
+                                           class="btn btn-sm btn-outline-danger fw-semibold px-3 py-1.5 shadow-sm rounded-2 d-inline-flex align-items-center"
+                                           title="Cetak Penyata Tahunan">
+                                            <i class="fa-solid fa-file-pdf me-1.5"></i>
+                                        </a>
+                                    @else
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary fw-semibold px-3 py-1.5 shadow-sm rounded-2 d-inline-flex align-items-center opacity-75"
+                                                disabled
+                                                title="PDF hanya boleh dicetak selepas disahkan Pengerusi dan diperakukan Pemeriksa 1 &amp; 2">
+                                            <i class="fa-solid fa-lock"></i>
+                                        </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

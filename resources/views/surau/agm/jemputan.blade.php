@@ -83,14 +83,24 @@
                     </span>
 
                     <div class="d-grid gap-2">
-                        @if((int)$mesyuarat->bilangan === 2)
+                        @if(($rujukanAjk['jenis'] ?? null) === 'BELUM_DITAULIAH')
+                            <button type="button" class="btn btn-outline-secondary btn-sm w-100 fw-semibold text-start d-flex justify-content-between align-items-center shadow-none py-2 opacity-75" disabled
+                                    title="{{ $rujukanAjk['keterangan'] }}">
+                                <span>
+                                    <i class="fa-solid fa-lock me-2"></i> {{ $rujukanAjk['label_butang'] }}
+                                </span>
+                                <span class="badge bg-warning text-dark small">Tunggu Sah Bil. 1</span>
+                            </button>
+                        @elseif(isset($rujukanAjk) && $rujukanAjk['calon']->isNotEmpty())
                             <form action="{{ route('surau.agm.jemputan.importAjk', $mesyuarat) }}" method="POST" id="formImportAjk">
                                 @csrf
                                 <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-semibold text-start d-flex justify-content-between align-items-center shadow-none py-2" id="btnImportAjk">
                                     <span>
-                                        <i class="fa-solid fa-users-gear me-2"></i> Tambah Senarai AJK Sesi
+                                        <i class="fa-solid fa-users-gear me-2"></i> {{ $rujukanAjk['label_butang'] }}
                                     </span>
-                                    <span class="badge bg-primary-subtle text-primary small">Sesi {{ $sesi->label }}</span>
+                                    <span class="badge bg-primary-subtle text-primary small">
+                                        {{ $rujukanAjk['sesi_rujukan'] ? 'Sesi ' . $rujukanAjk['sesi_rujukan'] : 'Penaja' }}
+                                    </span>
                                 </button>
                             </form>
                         @endif
@@ -293,13 +303,13 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     susun();
 
-    // ── Butang Import AJK Sesi (SweetAlert2) ──
+    // ── Butang Import AJK Rujukan (SweetAlert2) ──
     const btnImportAjk = document.getElementById('btnImportAjk');
     if (btnImportAjk) {
         btnImportAjk.addEventListener('click', function () {
             Swal.fire({
-                title: 'Tambah Senarai AJK Sesi?',
-                html: 'Adakah anda ingin memasukkan semua senarai AJK bagi <strong>Sesi {{ $sesi->label }}</strong> ke dalam senarai jemputan secara automatik?',
+                title: @json(($rujukanAjk['label_butang'] ?? 'Tambah Senarai AJK') . '?'),
+                html: 'Adakah anda ingin memasukkan semua senarai <strong>{{ e($rujukanAjk['label'] ?? 'AJK Sesi') }}</strong> ke dalam senarai jemputan secara automatik?',
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#2563eb',

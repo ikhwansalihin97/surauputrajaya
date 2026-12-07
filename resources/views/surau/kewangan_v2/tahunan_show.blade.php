@@ -93,10 +93,17 @@
             </div>
 
             <div class="d-flex flex-wrap align-items-center gap-2">
-                {{-- Pautan Cetak PDF Rasmi (Direct Papar Laporan Sedia Ada dari surau_agm_mesyuarat) --}}
-                <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahun]) }}" target="_blank" class="btn btn-outline-danger btn-sm shadow-sm fw-semibold">
-                    <i class="fa-solid fa-file-pdf me-1"></i> Cetak Report (PDF)
-                </a>
+                {{-- Pautan Cetak PDF Rasmi (Hanya dibuka selepas audit lengkap) --}}
+                @if($penyataTahunan->sudahLengkapDiaudit())
+                    <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahun]) }}" target="_blank" class="btn btn-outline-danger btn-sm shadow-sm fw-semibold">
+                        <i class="fa-solid fa-file-pdf me-1"></i> Cetak Report (PDF)
+                    </a>
+                @else
+                    <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm fw-semibold opacity-75" disabled
+                            title="Cetak Report PDF hanya dibuka selepas pengesahan Pengerusi serta perakuan Pemeriksa Kira-Kira 1 &amp; 2 selesai (Belum selesai: {{ implode(', ', $penyataTahunan->senaraiBelumSelesaiAudit()) }})">
+                        <i class="fa-solid fa-lock me-1"></i> PDF Terkunci
+                    </button>
+                @endif
                 {{-- REMARK DULU: Pilihan Jana Semula (Dinyahaktifkan buat sementara) --}}
                 {{--
                 <div class="btn-group">
@@ -132,8 +139,8 @@
                             </button>
                         </form>
                     @else
-                        <span class="badge bg-secondary-subtle text-secondary border py-2 px-2 small" title="Semua 12 bulan mesti disahkan oleh Pengerusi terlebih dahulu">
-                            <i class="fa-solid fa-lock me-1"></i> {{ $jumlahBulanDisahkan }}/12 Bulan Disahkan
+                        <span class="badge bg-secondary-subtle text-secondary border py-2 px-2 small" title="Semua {{ $jumlahBulanAktif ?? 12 }} bulan aktif mesti disahkan oleh Pengerusi terlebih dahulu">
+                            <i class="fa-solid fa-lock me-1"></i> {{ $jumlahBulanDisahkan }}/{{ $jumlahBulanAktif ?? 12 }} Bulan Disahkan
                         </span>
                     @endif
                 @endif
@@ -674,6 +681,11 @@
                                 @if($namaBankPaparan || $noAkaunPaparan)
                                     <span class="text-primary">[{{ $namaBankPaparan ?? 'Bank' }} - {{ $noAkaunPaparan ?? '-' }}]</span>
                                 @endif
+                                @if($surau->tarikh_pembukaan_akaun)
+                                    <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 11px;">
+                                        Dibuka: {{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') }}
+                                    </span>
+                                @endif
                                 (Tahun {{ $tahun }})
                             </h6>
                             <small class="text-muted">Semakan baki penyata bank, tarikh penyata dan fail dokumen PDF yang telah dimuat naik bagi setiap bulan penutupan.</small>
@@ -728,12 +740,22 @@
                                             {{ $tb && $tb->baki_penyata_bank !== null ? number_format($tb->baki_penyata_bank, 2) : '-' }}
                                         </td>
                                         <td class="text-end font-monospace text-primary fw-bold">
-                                            {{ $tb && $tb->baki_akhir_buku !== null ? number_format($tb->baki_akhir_buku, 2) : '-' }}
+                                            @if($tb && $tb->baki_akhir_buku !== null)
+                                                @php
+                                                    $bakiBankPaparan = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
+                                                    $bakiTunaiPaparan = (float) ($tb->baki_akhir_tunai ?? 0.0);
+                                                @endphp
+                                                <div>{{ number_format($bakiBankPaparan, 2) }}</div>
+                                                <div class="text-muted fw-normal" style="font-size: 10.5px;">Tunai: {{ number_format($bakiTunaiPaparan, 2) }}</div>
+                                            @else
+                                                -
+                                            @endif
                                         </td>
                                         <td class="text-center">
                                             @if($tb && $tb->baki_penyata_bank !== null)
                                                 @php
-                                                    $selisih = round(abs((float)$tb->baki_akhir_buku - (float)$tb->baki_penyata_bank), 2);
+                                                    $bakiBankSemak = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
+                                                    $selisih = round(abs($bakiBankSemak - (float)$tb->baki_penyata_bank), 2);
                                                 @endphp
                                                 @if($selisih == 0)
                                                     <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle font-sans-serif" style="font-size: 11px;">

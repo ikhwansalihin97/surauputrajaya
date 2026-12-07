@@ -46,7 +46,7 @@
                 <a href="{{ route('surau.kewangan_v2.index') }}" class="btn btn-light btn-sm fw-bold shadow-sm">
                     <i class="fa-solid fa-book-bookmark text-primary me-1"></i> Lejar Kewangan V2
                 </a>
-                @if($penyataTahunanV2 && in_array($penyataTahunanV2->status_keseluruhan, ['DISAHKAN', 'SELESAI', 'AUDIT_SELESAI', 'MENUNGGU_PEMERIKSA']))
+                @if($penyataTahunanV2 && $penyataTahunanV2->sudahLengkapDiaudit())
                     <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunV2]) }}" target="_blank" class="btn btn-light btn-sm fw-bold shadow-sm">
                         <i class="fa-solid fa-file-pdf text-danger me-1"></i> Penyata Tahunan PDF
                     </a>

@@ -45,7 +45,7 @@
             </div>
 
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <div class="bg-opacity-15 border border-white border-opacity-25 rounded-3 px-3 py-2 text-white">
+                <div class="border border-white border-opacity-25 rounded-3 px-3 py-2 text-white" style="background: rgba(255, 255, 255, 0.15);">
                     <div style="font-size: 10.5px; opacity: 0.85;">BAKI BUKU TUNAI SEMASA</div>
                     <div class="fw-bold fs-5 lh-1 mt-1">RM {{ number_format($bakiAkhirBuku, 2) }}</div>
                 </div>
@@ -54,30 +54,82 @@
     </div>
 
     {{-- ── 2. BAR SEBARIS: TINDAKAN & PINTASAN PEMERIKSA KIRA-KIRA ── --}}
-    <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white">
-        <div class="card-body p-2 px-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+    <div class="card border-0 shadow-sm rounded-3 mb-3 bg-white">
+        <div class="card-body p-2 px-3 d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <span class="fw-bold text-dark small ms-md-2">
-                    <i class="fa-solid fa-user-shield text-primary me-1"></i> Anda Bertindak Sebagai: <strong>Pemeriksa Kira-Kira {{ $pemeriksaNo }}</strong> (Tahun {{ $tahun }})
+                <a href="{{ route('pemeriksa.dashboard') }}" class="btn btn-light btn-sm fw-semibold border">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Dashboard
+                </a>
+                @if(isset($senaraiTahun) && $senaraiTahun->count() > 1)
+                    <div class="dropdown">
+                        <button class="btn btn-light border btn-sm dropdown-toggle fw-semibold" type="button" data-bs-toggle="dropdown">
+                            <i class="fa-regular fa-calendar me-1 text-primary"></i> Tahun: <strong>{{ $tahun }}</strong>
+                        </button>
+                        <ul class="dropdown-menu shadow border-0">
+                            @foreach($senaraiTahun as $thnOpt)
+                                <li>
+                                    <a class="dropdown-item {{ (int) $thnOpt === (int) $tahun ? 'active fw-bold' : '' }}"
+                                       href="{{ route('pemeriksa.audit_v2.show', $thnOpt) }}">
+                                        Tahun {{ $thnOpt }}
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+                <span class="fw-bold text-dark small ms-md-1">
+                    <i class="fa-solid fa-user-shield text-primary me-1"></i> Anda Bertindak Sebagai: <strong>Pemeriksa Kira-Kira {{ $pemeriksaNo }}</strong>
                 </span>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahun]) }}" target="_blank" class="btn btn-outline-danger btn-sm shadow-sm fw-semibold">
-                    <i class="fa-solid fa-file-pdf me-1"></i> Cetak / Salinan PDF Rasmi
-                </a>
-                @if($statusSaya !== 'DIPERAKUKAN')
+                @if($penyata->sudahLengkapDiaudit())
+                    <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahun]) }}" target="_blank" class="btn btn-outline-danger btn-sm shadow-sm fw-semibold">
+                        <i class="fa-solid fa-file-pdf me-1"></i> Cetak / Salinan PDF Rasmi
+                    </a>
+                @else
+                    <button type="button" class="btn btn-outline-secondary btn-sm shadow-sm fw-semibold opacity-75" disabled
+                            title="PDF Rasmi hanya boleh dicetak selepas pengesahan Pengerusi serta perakuan Pemeriksa Kira-Kira 1 &amp; 2 selesai (Belum selesai: {{ implode(', ', $penyata->senaraiBelumSelesaiAudit()) }})">
+                        <i class="fa-solid fa-lock me-1"></i> PDF Rasmi Terkunci
+                    </button>
+                @endif
+                @if(!empty($bolehTindakanAudit) && $statusSaya !== 'DIPERAKUKAN')
                     <button type="button" class="btn btn-outline-danger btn-sm shadow-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalKuiriAudit">
                         <i class="fa-solid fa-circle-exclamation me-1"></i> Kemukakan Kuiri Audit
                     </button>
                     <button type="button" class="btn btn-success btn-sm shadow-sm fw-bold" id="btnPerakuTop">
                         <i class="fa-solid fa-signature me-1"></i> Perakukan Lulus Audit (Pemeriksa {{ $pemeriksaNo }})
                     </button>
-                @else
+                @elseif($statusSaya === 'DIPERAKUKAN')
                     <span class="badge bg-success py-2 px-3 fw-bold"><i class="fa-solid fa-check-circle me-1"></i>Audit Selesai Diperakukan</span>
+                @else
+                    <button type="button" class="btn btn-secondary btn-sm opacity-75 shadow-sm fw-semibold" disabled title="Menunggu pengesahan Pengerusi Surau terlebih dahulu">
+                        <i class="fa-solid fa-lock me-1"></i> Menunggu Pengesahan Pengerusi
+                    </button>
                 @endif
             </div>
         </div>
     </div>
+
+    @if($penyata->status_pengerusi !== 'DISAHKAN')
+        <div class="alert alert-warning border-0 shadow-sm mb-3 small">
+            <i class="fa-solid fa-hourglass-half me-2"></i>
+            <strong>Mod Semakan Sahaja (Read-Only):</strong> Penyata Kewangan Tahunan <strong>{{ $tahun }}</strong> masih berstatus
+            <strong>{{ $penyata->status_keseluruhan === 'MENUNGGU_PENGERUSI' ? 'Menunggu Pengesahan Pengerusi' : ($penyata->status_pengerusi === 'KUIRI' ? 'Kuiri Pengerusi' : 'Draf Bendahari') }}</strong>.
+            Tindakan perakuan atau kuiri oleh Pemeriksa Kira-Kira hanya dibuka selepas Pengerusi Surau mengesahkan Penyata Tahunan ini.
+        </div>
+    @endif
+
+    @if($penyata->status_pemeriksa_1 === 'KUIRI' || $penyata->status_pemeriksa_2 === 'KUIRI')
+        <div class="alert alert-danger border-0 shadow-sm mb-3 small">
+            <div class="fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-1"></i> Catatan Kuiri Audit Semasa</div>
+            @if($penyata->status_pemeriksa_1 === 'KUIRI' && filled($penyata->catatan_pemeriksa_1))
+                <div><strong>Pemeriksa Kira-Kira 1:</strong> "{{ $penyata->catatan_pemeriksa_1 }}"</div>
+            @endif
+            @if($penyata->status_pemeriksa_2 === 'KUIRI' && filled($penyata->catatan_pemeriksa_2))
+                <div><strong>Pemeriksa Kira-Kira 2:</strong> "{{ $penyata->catatan_pemeriksa_2 }}"</div>
+            @endif
+        </div>
+    @endif
 
     @if(session('success'))
         <div class="alert alert-success border-0 shadow-sm mb-4 alert-dismissible fade show" role="alert">
@@ -89,6 +141,13 @@
     @if(session('warning'))
         <div class="alert alert-warning border-0 shadow-sm mb-4 alert-dismissible fade show" role="alert">
             <i class="fa-solid fa-triangle-exclamation me-2"></i> {{ session('warning') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert alert-danger border-0 shadow-sm mb-4 alert-dismissible fade show" role="alert">
+            <i class="fa-solid fa-circle-exclamation me-2"></i> {{ session('error') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif
@@ -119,7 +178,7 @@
             <div class="row g-2 mb-4 text-center">
                 <div class="col-6 col-md-3">
                     <div class="p-3 rounded-3 border bg-light h-100">
-                        <small class="text-muted text-uppercase fw-semibold d-block" style="font-size: 11px;">Baki Awal (1 Jan)</small>
+                        <small class="text-muted text-uppercase fw-semibold d-block" style="font-size: 11px;">Baki Awal ({{ $tetapan?->labelTarikhPembukaan() ?? '1 Jan ' . $tahun }})</small>
                         <h5 class="fw-bold text-dark mb-0 mt-1">RM {{ number_format($tetapan?->jumlah_baki_awal ?? $penyata->baki_awal_1jan, 2) }}</h5>
                     </div>
                 </div>
@@ -144,6 +203,42 @@
                     </div>
                 </div>
             </div>
+
+            {{-- RINGKASAN SEMAKAN & PENGECUALIAN AUDIT --}}
+            @if(!empty($statistikAudit))
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 mb-4 rounded-3 border bg-light-subtle small">
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <span>
+                            <i class="fa-regular fa-calendar-check text-primary me-1"></i>
+                            Pengesahan Bulanan: <strong>{{ $statistikAudit['bulan_aktif_disahkan'] }}/{{ $statistikAudit['jumlah_bulan_aktif'] }} bln</strong>
+                        </span>
+                        <span>
+                            <i class="fa-solid fa-receipt text-success me-1"></i>
+                            Pendapatan tanpa lampiran:
+                            <strong class="{{ $statistikAudit['pendapatan_tiada_lampiran'] > 0 ? 'text-warning-emphasis' : 'text-success' }}">
+                                {{ $statistikAudit['pendapatan_tiada_lampiran'] }}/{{ $statistikAudit['pendapatan_jumlah'] }}
+                            </strong>
+                        </span>
+                        <span>
+                            <i class="fa-solid fa-file-invoice text-danger me-1"></i>
+                            Perbelanjaan tanpa lampiran:
+                            <strong class="{{ $statistikAudit['perbelanjaan_tiada_lampiran'] > 0 ? 'text-danger' : 'text-success' }}">
+                                {{ $statistikAudit['perbelanjaan_tiada_lampiran'] }}/{{ $statistikAudit['perbelanjaan_jumlah'] }}
+                            </strong>
+                        </span>
+                        <span>
+                            <i class="fa-solid fa-building-columns text-primary me-1"></i>
+                            Varians Bank:
+                            @if($statistikAudit['bulan_bank_varians'] > 0)
+                                <strong class="text-danger">{{ $statistikAudit['bulan_bank_varians'] }} bln ada perbezaan</strong>
+                            @else
+                                <strong class="text-success">Seimbang</strong>
+                            @endif
+                        </span>
+                    </div>
+                    <span class="text-muted" style="font-size: 11px;">Ringkasan Pengecualian Audit</span>
+                </div>
+            @endif
 
             {{-- ── 3. NAV TABS HIGHLIGHT (KORPORAT, JELAS & INTERAKTIF) ── --}}
             <div class="p-2 mb-4 rounded-3 border bg-light shadow-xs">
@@ -210,11 +305,11 @@
                                 <span class="badge rounded-circle bg-info text-dark d-inline-flex align-items-center justify-content-center" style="width: 24px; height: 24px; font-size: 11px;">4</span>
                                 <div>
                                     <div class="fw-bold lh-1 text-truncate" style="font-size: 12.5px;">Penyata Bank</div>
-                                    <small class="opacity-75" style="font-size: 10.5px;">12 Bulan Penutupan</small>
+                                    <small class="opacity-75" style="font-size: 10.5px;">{{ $jumlahBulanAktif }} Bulan Aktif</small>
                                 </div>
                             </div>
                             <span class="badge bg-primary bg-opacity-25 text-primary fw-bold font-monospace" style="font-size: 11px;">
-                                12 Bln
+                                {{ $jumlahBulanAktif }} Bln
                             </span>
                         </button>
                     </li>
@@ -389,6 +484,14 @@
                                                 RM {{ number_format($bakiBuku, 2) }}
                                             </td>
                                         </tr>
+                                        <tr>
+                                            <td class="ps-4 py-1 text-muted small">↳ Pecahan Tunai di Tangan (31 Disember {{ $tahun }})</td>
+                                            <td class="text-end pe-3 py-1 font-monospace text-dark small">RM {{ number_format($bakiTunaiAkhirTahun ?? 0, 2) }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="ps-4 py-1 text-muted small">↳ Pecahan Baki Di Bank / Buku Bank (31 Disember {{ $tahun }})</td>
+                                            <td class="text-end pe-3 py-1 font-monospace text-dark small">RM {{ number_format($bakiBankAkhirTahun ?? 0, 2) }}</td>
+                                        </tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -400,200 +503,32 @@
                 {{-- TAB 2: SENARAI PENDAPATAN SEPANJANG TAHUN (ACCORDION KATEGORI) --}}
                 {{-- ============================================================== --}}
                 <div class="tab-pane fade" id="tab-pendapatan" role="tabpanel">
-                    <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="fw-bold text-dark mb-0"><i class="fa-solid fa-arrow-down-left text-success me-2"></i>Perincian Pendapatan Mengikut Kategori (Tahun {{ $tahun }})</h6>
-                            <small class="text-muted">Klik pada kategori untuk melihat senarai transaksi mengikut tarikh serta bukti resit/lampiran.</small>
-                        </div>
-                        <span class="badge bg-success fs-6 fw-bold px-3 py-2 font-monospace shadow-sm">
-                            Total: RM {{ number_format($totalPendapatan, 2) }}
-                        </span>
-                    </div>
-
-                    @if($transaksiPendapatanGrouped->isNotEmpty())
-                        <div class="accordion mb-4" id="accordionPendapatan">
-                            @php $iIn = 0; @endphp
-                            @foreach($transaksiPendapatanGrouped as $kategori => $items)
-                                @php
-                                    $iIn++;
-                                    $accIdIn = 'accIn_' . $iIn;
-                                    $subtotalIn = $items->sum('jumlah');
-                                @endphp
-                                <div class="accordion-item border rounded-3 mb-2 shadow-none overflow-hidden">
-                                    <h2 class="accordion-header" id="heading{{ $accIdIn }}">
-                                        <button class="accordion-button collapsed py-2 px-3 bg-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ $accIdIn }}">
-                                            <div class="d-flex justify-content-between align-items-center w-100 pe-3">
-                                                <span class="fw-bold text-dark">
-                                                    <i class="fa-regular fa-folder-open text-success me-2"></i> {{ $kategori }}
-                                                    <span class="badge bg-secondary-subtle text-secondary ms-2 small">{{ $items->count() }} transaksi</span>
-                                                </span>
-                                                <span class="fw-bold text-success font-monospace">
-                                                    RM {{ number_format($subtotalIn, 2) }}
-                                                </span>
-                                            </div>
-                                        </button>
-                                    </h2>
-                                    <div id="collapse{{ $accIdIn }}" class="accordion-collapse collapse" data-bs-parent="#accordionPendapatan">
-                                        <div class="accordion-body p-0">
-                                            <div class="table-responsive">
-                                                <table class="table table-sm table-hover align-middle mb-0" style="font-size: 13px;">
-                                                    <thead class="table-light text-secondary">
-                                                        <tr>
-                                                            <th class="ps-3" style="width: 110px;">Tarikh</th>
-                                                            <th style="width: 120px;">No. Resit</th>
-                                                            <th>Keterangan Transaksi</th>
-                                                            <th style="width: 140px;">Kaedah</th>
-                                                            <th class="text-end" style="width: 130px;">Jumlah (RM)</th>
-                                                            <th class="text-center pe-3" style="width: 110px;">Lampiran</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        @foreach($items as $tx)
-                                                            <tr>
-                                                                <td class="ps-3 font-monospace text-nowrap">
-                                                                    {{ $tx->tarikh ? $tx->tarikh->format('d/m/Y') : '-' }}
-                                                                </td>
-                                                                <td>
-                                                                    <span class="badge bg-light text-dark border font-monospace">{{ $tx->no_resit_baucar ?? '-' }}</span>
-                                                                </td>
-                                                                <td class="text-dark">
-                                                                    {{ $tx->keterangan ?? '-' }}
-                                                                </td>
-                                                                <td>
-                                                                    <span class="badge bg-secondary bg-opacity-10 text-secondary border font-sans-serif" style="font-size: 11px;">
-                                                                        {{ $tx->kaedah_bayaran ?? 'TUNAI' }}
-                                                                    </span>
-                                                                </td>
-                                                                <td class="text-end font-monospace fw-bold text-success">
-                                                                    + {{ number_format($tx->jumlah, 2) }}
-                                                                </td>
-                                                                <td class="text-center pe-3">
-                                                                    @if($tx->fail_resit_path)
-                                                                        <a href="{{ asset('storage/' . $tx->fail_resit_path) }}" target="_blank" class="btn btn-xs btn-outline-primary py-1 px-2" style="font-size: 11px;" title="Lihat Lampiran Resit">
-                                                                            <i class="fa-solid fa-paperclip me-1"></i> Resit
-                                                                        </a>
-                                                                    @else
-                                                                        <span class="text-muted small">-</span>
-                                                                    @endif
-                                                                </td>
-                                                            </tr>
-                                                        @endforeach
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @else
-                        <div class="text-center py-5 text-muted border rounded-3 bg-light">
-                            <i class="fa-regular fa-folder-open fa-2x mb-2 d-block opacity-50"></i>
-                            Tiada rekod transaksi pendapatan bagi tahun {{ $tahun }}.
-                        </div>
-                    @endif
+                    @include('pemeriksa.v2._tab_kategori_transaksi', [
+                        'jenis' => 'PENDAPATAN',
+                        'tajuk' => 'Perincian Pendapatan Mengikut Kategori',
+                        'subtajuk' => 'Klik pada kategori atau gunakan penapis untuk menyemak transaksi serta bukti resit/lampiran.',
+                        'tahun' => $tahun,
+                        'jumlahKeseluruhan' => $totalPendapatan,
+                        'grouped' => $transaksiPendapatanGrouped,
+                    ])
                 </div>
 
                 {{-- ============================================================== --}}
                 {{-- TAB 3: SENARAI PERBELANJAAN SEPANJANG TAHUN (ACCORDION KATEGORI)--}}
                 {{-- ============================================================== --}}
                 <div class="tab-pane fade" id="tab-perbelanjaan" role="tabpanel">
-                    <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="fw-bold text-dark mb-0"><i class="fa-solid fa-arrow-up-right text-danger me-2"></i>Perincian Perbelanjaan Mengikut Kategori (Tahun {{ $tahun }})</h6>
-                            <small class="text-muted">Klik pada kategori untuk melihat senarai pembayaran mengikut tarikh serta bukti baucar/resit lampiran.</small>
-                        </div>
-                        <span class="badge bg-danger fs-6 fw-bold px-3 py-2 font-monospace shadow-sm">
-                            Total: RM {{ number_format($totalPerbelanjaan, 2) }}
-                        </span>
-                    </div>
-
-                    @if($transaksiPerbelanjaanGrouped->isNotEmpty())
-                        <div class="accordion mb-4" id="accordionPerbelanjaan">
-                            @php $iOut = 0; @endphp
-                            @foreach($transaksiPerbelanjaanGrouped as $kategori => $items)
-                                @php
-                                    $iOut++;
-                                    $accIdOut = 'accOut_' . $iOut;
-                                    $subtotalOut = $items->sum('jumlah');
-                                @endphp
-                                <div class="accordion-item border rounded-3 mb-2 shadow-none overflow-hidden">
-                                    <h2 class="accordion-header" id="heading{{ $accIdOut }}">
-                                        <button class="accordion-button collapsed py-2 px-3 bg-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ $accIdOut }}">
-                                            <div class="d-flex justify-content-between align-items-center w-100 pe-3">
-                                                <span class="fw-bold text-dark">
-                                                    <i class="fa-regular fa-folder-open text-danger me-2"></i> {{ $kategori }}
-                                                    <span class="badge bg-secondary-subtle text-secondary ms-2 small">{{ $items->count() }} transaksi</span>
-                                                </span>
-                                                <span class="fw-bold text-danger font-monospace">
-                                                    RM {{ number_format($subtotalOut, 2) }}
-                                                </span>
-                                            </div>
-                                        </button>
-                                    </h2>
-                                    <div id="collapse{{ $accIdOut }}" class="accordion-collapse collapse" data-bs-parent="#accordionPerbelanjaan">
-                                        <div class="accordion-body p-0">
-                                            <div class="table-responsive">
-                                                <table class="table table-sm table-hover align-middle mb-0" style="font-size: 13px;">
-                                                    <thead class="table-light text-secondary">
-                                                        <tr>
-                                                            <th class="ps-3" style="width: 110px;">Tarikh</th>
-                                                            <th style="width: 120px;">No. Baucar/Cek</th>
-                                                            <th>Keterangan Bayaran</th>
-                                                            <th style="width: 140px;">Kaedah</th>
-                                                            <th class="text-end" style="width: 130px;">Jumlah (RM)</th>
-                                                            <th class="text-center pe-3" style="width: 110px;">Lampiran</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        @foreach($items as $tx)
-                                                            <tr>
-                                                                <td class="ps-3 font-monospace text-nowrap">
-                                                                    {{ $tx->tarikh ? $tx->tarikh->format('d/m/Y') : '-' }}
-                                                                </td>
-                                                                <td>
-                                                                    <span class="badge bg-light text-dark border font-monospace">{{ $tx->no_resit_baucar ?? '-' }}</span>
-                                                                </td>
-                                                                <td class="text-dark">
-                                                                    {{ $tx->keterangan ?? '-' }}
-                                                                </td>
-                                                                <td>
-                                                                    <span class="badge bg-secondary bg-opacity-10 text-secondary border font-sans-serif" style="font-size: 11px;">
-                                                                        {{ $tx->kaedah_bayaran ?? 'TUNAI' }}
-                                                                    </span>
-                                                                </td>
-                                                                <td class="text-end font-monospace fw-bold text-danger">
-                                                                    - {{ number_format($tx->jumlah, 2) }}
-                                                                </td>
-                                                                <td class="text-center pe-3">
-                                                                    @if($tx->fail_resit_path)
-                                                                        <a href="{{ asset('storage/' . $tx->fail_resit_path) }}" target="_blank" class="btn btn-xs btn-outline-danger py-1 px-2" style="font-size: 11px;" title="Lihat Lampiran Baucar">
-                                                                            <i class="fa-solid fa-paperclip me-1"></i> Resit
-                                                                        </a>
-                                                                    @else
-                                                                        <span class="text-muted small">-</span>
-                                                                    @endif
-                                                                </td>
-                                                            </tr>
-                                                        @endforeach
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @else
-                        <div class="text-center py-5 text-muted border rounded-3 bg-light">
-                            <i class="fa-regular fa-folder-open fa-2x mb-2 d-block opacity-50"></i>
-                            Tiada rekod transaksi perbelanjaan bagi tahun {{ $tahun }}.
-                        </div>
-                    @endif
+                    @include('pemeriksa.v2._tab_kategori_transaksi', [
+                        'jenis' => 'PERBELANJAAN',
+                        'tajuk' => 'Perincian Perbelanjaan Mengikut Kategori',
+                        'subtajuk' => 'Klik pada kategori atau gunakan penapis untuk menyemak pembayaran serta bukti baucar/resit lampiran.',
+                        'tahun' => $tahun,
+                        'jumlahKeseluruhan' => $totalPerbelanjaan,
+                        'grouped' => $transaksiPerbelanjaanGrouped,
+                    ])
                 </div>
 
                 {{-- ============================================================== --}}
-                {{-- TAB 4: PENYATA BANK (12 BULAN)                                 --}}
+                {{-- TAB 4: PENYATA BANK & PENGESAHAN BULANAN                       --}}
                 {{-- ============================================================== --}}
                 <div class="tab-pane fade" id="tab-penyata-bank" role="tabpanel">
                     @php
@@ -610,9 +545,14 @@
                                 @if($namaBankPaparan || $noAkaunPaparan)
                                     <span class="text-primary">[{{ $namaBankPaparan ?? 'Bank' }} - {{ $noAkaunPaparan ?? '-' }}]</span>
                                 @endif
+                                @if($surau->tarikh_pembukaan_akaun)
+                                    <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 11px;">
+                                        Dibuka: {{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') }}
+                                    </span>
+                                @endif
                                 (Tahun {{ $tahun }})
                             </h6>
-                            <small class="text-muted">Semakan baki penyata bank, tarikh penyata dan muat turun fail dokumen PDF yang dimuat naik oleh Bendahari.</small>
+                            <small class="text-muted">Semakan status pengesahan bulanan Pengerusi, baki penyata bank, tarikh penyata dan muat turun fail dokumen PDF yang dimuat naik oleh Bendahari.</small>
                         </div>
                     </div>
 
@@ -626,13 +566,14 @@
                             <thead class="table-light text-secondary">
                                 <tr>
                                     <th class="ps-3" style="width: 50px;">Bil.</th>
-                                    <th style="width: 140px;">Bulan</th>
-                                    <th style="width: 200px;">Nama Bank / No. Akaun</th>
-                                    <th class="text-center" style="width: 130px;">Tarikh Penyata</th>
-                                    <th class="text-end" style="width: 150px;">Baki Penyata (RM)</th>
-                                    <th class="text-end" style="width: 150px;">Baki Buku (RM)</th>
-                                    <th class="text-center" style="width: 140px;">Status Imbangan</th>
-                                    <th class="text-center pe-3" style="width: 140px;">Dokumen Penyata</th>
+                                    <th style="width: 135px;">Bulan</th>
+                                    <th class="text-center" style="width: 115px;">Status Bulan</th>
+                                    <th style="width: 190px;">Nama Bank / No. Akaun</th>
+                                    <th class="text-center" style="width: 115px;">Tarikh Penyata</th>
+                                    <th class="text-end" style="width: 135px;">Baki Penyata (RM)</th>
+                                    <th class="text-end" style="width: 135px;">Baki Buku (RM)</th>
+                                    <th class="text-center" style="width: 135px;">Status Imbangan</th>
+                                    <th class="text-center pe-3" style="width: 130px;">Dokumen Penyata</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -640,15 +581,34 @@
                                     @php
                                         $kodBln = sprintf('%04d-%02d', $tahun, $m);
                                         $tb = $tutupByKod->get($kodBln);
+                                        $isAktifBln = ($m >= ($bulanMula ?? 1));
+                                        $isBankAktifBln = $surau->adakahAkaunBankAktifPadaBulan($kodBln);
                                     @endphp
-                                    <tr>
+                                    <tr class="{{ !$isAktifBln ? 'table-light text-muted opacity-75' : '' }}">
                                         <td class="ps-3 text-muted">{{ $m }}</td>
                                         <td class="fw-bold text-dark">
                                             {{ $namaBulan[$m] }}
                                             <div class="text-muted fw-normal small" style="font-size: 11px;">{{ $kodBln }}</div>
                                         </td>
+                                        <td class="text-center">
+                                            @if(!$isAktifBln)
+                                                <span class="badge bg-light text-secondary border" style="font-size: 10.5px;">Sebelum Mula</span>
+                                            @elseif($tb?->status === 'DISAHKAN')
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 10.5px;">Disahkan</span>
+                                            @elseif($tb?->status === 'MENUNGGU')
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 10.5px;">Menunggu</span>
+                                            @elseif($tb?->status === 'KUIRI')
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 10.5px;">Kuiri</span>
+                                            @else
+                                                <span class="badge bg-light text-muted border" style="font-size: 10.5px;">Draf</span>
+                                            @endif
+                                        </td>
                                         <td>
-                                            @if($tb && $tb->nama_bank)
+                                            @if(!$isAktifBln)
+                                                <span class="text-muted">-</span>
+                                            @elseif(!$isBankAktifBln && (!$tb || !$tb->nama_bank))
+                                                <span class="text-muted small">Mod Tunai Sahaja</span>
+                                            @elseif($tb && $tb->nama_bank)
                                                 <div class="fw-semibold text-dark">{{ $tb->nama_bank }}</div>
                                                 <div class="text-muted font-monospace small" style="font-size: 11px;">{{ $tb->no_akaun_bank ?? '-' }}</div>
                                             @elseif($tetapan?->nama_bank)
@@ -659,18 +619,30 @@
                                             @endif
                                         </td>
                                         <td class="text-center">
-                                            {{ $tb?->tarikh_penyata ? $tb->tarikh_penyata->format('d/m/Y') : '-' }}
+                                            {{ $isAktifBln && $tb?->tarikh_penyata ? $tb->tarikh_penyata->format('d/m/Y') : '-' }}
                                         </td>
                                         <td class="text-end font-monospace fw-semibold text-dark">
-                                            {{ $tb && $tb->baki_penyata_bank !== null ? number_format($tb->baki_penyata_bank, 2) : '-' }}
+                                            {{ $isAktifBln && $tb && $tb->baki_penyata_bank !== null ? number_format($tb->baki_penyata_bank, 2) : '-' }}
                                         </td>
                                         <td class="text-end font-monospace text-primary fw-bold">
-                                            {{ $tb && $tb->baki_akhir_buku !== null ? number_format($tb->baki_akhir_buku, 2) : '-' }}
+                                            @if($isAktifBln && $tb && $tb->baki_akhir_buku !== null)
+                                                @php
+                                                    $bakiBankPaparan = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
+                                                    $bakiTunaiPaparan = (float) ($tb->baki_akhir_tunai ?? 0.0);
+                                                @endphp
+                                                <div>{{ number_format($bakiBankPaparan, 2) }}</div>
+                                                <div class="text-muted fw-normal" style="font-size: 10.5px;">Tunai: {{ number_format($bakiTunaiPaparan, 2) }}</div>
+                                            @else
+                                                -
+                                            @endif
                                         </td>
                                         <td class="text-center">
-                                            @if($tb && $tb->baki_penyata_bank !== null)
+                                            @if(!$isAktifBln)
+                                                <span class="text-muted">-</span>
+                                            @elseif($tb && $tb->baki_penyata_bank !== null)
                                                 @php
-                                                    $selisih = round(abs((float)$tb->baki_akhir_buku - (float)$tb->baki_penyata_bank), 2);
+                                                    $bakiBankSemak = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
+                                                    $selisih = round(abs($bakiBankSemak - (float)$tb->baki_penyata_bank), 2);
                                                 @endphp
                                                 @if($selisih == 0)
                                                     <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle font-sans-serif" style="font-size: 11px;">
@@ -681,15 +653,23 @@
                                                         <i class="fa-solid fa-triangle-exclamation me-1"></i>Beza: RM {{ number_format($selisih, 2) }}
                                                     </span>
                                                 @endif
+                                            @elseif(!$isBankAktifBln)
+                                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle font-sans-serif" style="font-size: 11px;">
+                                                    <i class="fa-solid fa-coins me-1"></i>Tunai Sahaja
+                                                </span>
                                             @else
                                                 <span class="badge bg-light text-muted border font-sans-serif" style="font-size: 11px;">Tiada Rekod</span>
                                             @endif
                                         </td>
                                         <td class="text-center pe-3">
-                                            @if($tb && $tb->fail_penyata_bank_path)
+                                            @if(!$isAktifBln)
+                                                <span class="text-muted">-</span>
+                                            @elseif($tb && $tb->fail_penyata_bank_path)
                                                 <a href="{{ asset('storage/' . $tb->fail_penyata_bank_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size: 11.5px;">
                                                     <i class="fa-solid fa-file-pdf me-1"></i> Fail Penyata
                                                 </a>
+                                            @elseif(!$isBankAktifBln)
+                                                <span class="text-muted small">Dikecualikan</span>
                                             @else
                                                 <span class="text-muted small">Tiada Fail</span>
                                             @endif
@@ -713,7 +693,7 @@
             @if($keduaPemeriksaSelesai)
                 <div class="mt-4 pt-3 border-top">
                     <h6 class="fw-bold text-dark mb-3 text-uppercase text-center small">
-                        PERAKUAN PEGAWAI &amp; PENGESAHAN AUDIT AGMEN SURAU
+                        PERAKUAN PEGAWAI &amp; PENGESAHAN AUDIT AGM SURAU
                     </h6>
 
                     <div class="row g-3">
@@ -898,6 +878,68 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const btnPerakuTop = document.getElementById('btnPerakuTop');
     if (btnPerakuTop) btnPerakuTop.addEventListener('click', handlePeraku);
+
+    // ── PENAPIS AUDITOR TAB 2 & TAB 3 ──
+    document.querySelectorAll('.audit-filter-bar').forEach((bar) => {
+        const accordion = document.getElementById(bar.dataset.accordion);
+        if (!accordion) return;
+
+        const inputSearch = bar.querySelector('.audit-search');
+        const selKaedah = bar.querySelector('.audit-filter-kaedah');
+        const selLampiran = bar.querySelector('.audit-filter-lampiran');
+        const btnReset = bar.querySelector('.audit-reset-btn');
+
+        const tapisJadualAudit = () => {
+            const q = (inputSearch?.value || '').trim().toLowerCase();
+            const kaedah = selKaedah?.value || '';
+            const lampiran = selLampiran?.value || '';
+            const sedangTapis = q !== '' || kaedah !== '' || lampiran !== '';
+
+            accordion.querySelectorAll('.audit-acc-item').forEach((item) => {
+                let padanCount = 0;
+                item.querySelectorAll('.audit-tx-row').forEach((row) => {
+                    const txt = row.dataset.search || '';
+                    const rowKaedah = row.dataset.kaedah || 'TUNAI';
+                    const rowLampiran = row.dataset.lampiran || 'tiada';
+
+                    const okSearch = q === '' || txt.includes(q);
+                    const okKaedah = kaedah === '' || (kaedah === 'TUNAI' ? rowKaedah === 'TUNAI' : rowKaedah !== 'TUNAI');
+                    const okLampiran = lampiran === '' || rowLampiran === lampiran;
+                    const match = okSearch && okKaedah && okLampiran;
+
+                    row.classList.toggle('d-none', !match);
+                    if (match) padanCount++;
+                });
+
+                item.classList.toggle('d-none', sedangTapis && padanCount === 0);
+                const collapseEl = item.querySelector('.accordion-collapse');
+                if (collapseEl && sedangTapis && padanCount > 0) {
+                    collapseEl.classList.add('show');
+                }
+            });
+        };
+
+        inputSearch?.addEventListener('input', tapisJadualAudit);
+        selKaedah?.addEventListener('change', tapisJadualAudit);
+        selLampiran?.addEventListener('change', tapisJadualAudit);
+        btnReset?.addEventListener('click', () => {
+            if (inputSearch) inputSearch.value = '';
+            if (selKaedah) selKaedah.value = '';
+            if (selLampiran) selLampiran.value = '';
+            tapisJadualAudit();
+        });
+    });
 });
 </script>
+
+@if(session('success'))
+<script>
+    Swal.fire({ icon: 'success', title: 'Berjaya!', text: {!! json_encode(session('success')) !!}, timer: 3500, confirmButtonColor: '#10b981' });
+</script>
+@endif
+@if(session('error'))
+<script>
+    Swal.fire({ icon: 'error', title: 'Sekatan Audit', text: {!! json_encode(session('error')) !!}, confirmButtonColor: '#ef4444' });
+</script>
+@endif
 @endsection

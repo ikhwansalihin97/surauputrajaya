@@ -29,7 +29,11 @@ class KehadiranAgmController extends Controller
             ->reject(fn ($j) => in_array($j->id, $hadirJemputanIds) || in_array(strtolower($j->email), $hadirEmel, true))
             ->values();
 
-        return view('surau.agm.kehadiran', compact('surau', 'mesyuarat', 'jemputanBelumHadir'));
+        $rujukanAjk = $mesyuarat->rujukanAjkMesyuarat();
+        $ajkPenajaSemua = $rujukanAjk['calon'];
+        $ajkPenajaBelumHadir = $this->tapisCalonBelumHadir($ajkPenajaSemua, $mesyuarat);
+
+        return view('surau.agm.kehadiran', compact('surau', 'mesyuarat', 'jemputanBelumHadir', 'rujukanAjk', 'ajkPenajaSemua', 'ajkPenajaBelumHadir'));
     }
 
     /** Tambah kehadiran secara manual */
@@ -127,6 +131,83 @@ class KehadiranAgmController extends Controller
             $senarai->isEmpty() ? 'error' : 'success',
             $senarai->isEmpty() ? 'Jemputan yang dipilih telah direkodkan hadir.' : "{$senarai->count()} jemputan telah direkodkan hadir."
         );
+    }
+
+    /** Tambah kehadiran daripada senarai AJK rujukan mesyuarat (AJK Ditauliahkan atau AJK Penaja) */
+    public function storeDariAjk(Request $request, SurauAgmMesyuarat $mesyuarat)
+    {
+        $surau = $this->authorizeMesyuarat($mesyuarat);
+        $rujukanAjk = $mesyuarat->rujukanAjkMesyuarat();
+        $labelAjk = $rujukanAjk['label'];
+
+        $request->validate([
+            'ajk_keys'   => ['required', 'array', 'min:1'],
+            'ajk_keys.*' => ['string'],
+        ], [
+            'ajk_keys.required' => "Sila pilih sekurang-kurangnya seorang {$labelAjk}.",
+        ]);
+
+        if ($rujukanAjk['jenis'] === 'BELUM_DITAULIAH') {
+            return redirect()->route('surau.agm.kehadiran.index', $mesyuarat)
+                ->with('error', $rujukanAjk['keterangan']);
+        }
+
+        $mesyuarat->load(['kehadiran', 'jemputan']);
+        $dipilih = collect($request->input('ajk_keys', []))->map(fn ($v) => (string) $v)->all();
+
+        $belumHadir = $this->tapisCalonBelumHadir($rujukanAjk['calon'], $mesyuarat)
+            ->filter(fn ($c) => in_array($c['key'], $dipilih, true))
+            ->values();
+
+        $jemputanByEmel = $mesyuarat->jemputan->keyBy(fn ($j) => strtolower(trim((string) $j->email)));
+        $emelBatch = [];
+        $ditambah = 0;
+
+        DB::transaction(function () use ($mesyuarat, $belumHadir, $jemputanByEmel, &$emelBatch, &$ditambah) {
+            foreach ($belumHadir as $calon) {
+                $emel = $calon['email'] !== '' ? strtolower($calon['email']) : null;
+                if ($emel !== null) {
+                    if (in_array($emel, $emelBatch, true)) {
+                        continue;
+                    }
+                    $emelBatch[] = $emel;
+                }
+
+                $mesyuarat->kehadiran()->create([
+                    'agm_jemputan_id' => $emel ? ($jemputanByEmel->get($emel)?->id) : null,
+                    'nama'            => $calon['nama'],
+                    'email'           => $emel,
+                    'created_by'      => Auth::id(),
+                ]);
+                $ditambah++;
+            }
+        });
+
+        $this->log($surau, $mesyuarat, "{$ditambah} {$labelAjk} direkodkan hadir");
+
+        return redirect()->route('surau.agm.kehadiran.index', $mesyuarat)->with(
+            $ditambah === 0 ? 'error' : 'success',
+            $ditambah === 0 ? "{$labelAjk} yang dipilih telah pun direkodkan hadir." : "{$ditambah} orang {$labelAjk} telah direkodkan hadir."
+        );
+    }
+
+    private function tapisCalonBelumHadir(\Illuminate\Support\Collection $calon, SurauAgmMesyuarat $mesyuarat): \Illuminate\Support\Collection
+    {
+        $hadirEmel = $mesyuarat->kehadiran->pluck('email')
+            ->filter()
+            ->map(fn ($e) => strtolower(trim((string) $e)))
+            ->all();
+        $hadirNama = $mesyuarat->kehadiran->pluck('nama')
+            ->filter()
+            ->map(fn ($n) => mb_strtolower(trim((string) $n)))
+            ->all();
+
+        return $calon->reject(function ($c) use ($hadirEmel, $hadirNama) {
+            if ($c['email'] !== '' && in_array($c['email'], $hadirEmel, true)) {
+                return true;
+            }
+            return in_array(mb_strtolower($c['nama']), $hadirNama, true);
+        })->values();
     }
 
     public function destroy(SurauAgmMesyuarat $mesyuarat, SurauAgmKehadiran $kehadiran)

@@ -19,8 +19,8 @@
                 <i class="fa-solid fa-user-shield fa-lg"></i>
             </div>
             <div>
-                <h4 class="fw-bold mb-0 text-white">Serah Tugas Pentadbir Surau</h4>
-                <small class="text-white-50">Terima atau tolak pelantikan sebagai Pentadbir Surau dalam Sistem e-Surau JAWI.</small>
+                <h4 class="fw-bold mb-0 text-white">Serah Tugas &amp; Pelantikan Jawatan Surau</h4>
+                <small class="text-white-50">Terima atau tolak pelantikan peranan sistem dalam Sistem e-Surau JAWI.</small>
             </div>
         </div>
     </div>
@@ -33,31 +33,40 @@
     @endif
 
     @forelse($menunggu as $p)
+        @php $peranan = $p->labelPerananSistem(); @endphp
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body p-4">
-                <p class="mb-3">
-                    Anda telah dipilih sebagai <strong>Pentadbir Surau</strong> bagi surau berikut, menggantikan
-                    <strong>{{ $p->dari?->name ?? 'pentadbir semasa' }}</strong>:
-                </p>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <p class="mb-0">
+                        Anda telah dilantik sebagai <strong>{{ $peranan }}</strong> bagi surau berikut{{ $p->dari ? ', menggantikan ' . $p->dari->name : '' }}:
+                    </p>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ $peranan }}</span>
+                </div>
                 <table class="table table-sm small mb-3">
                     <tr><td class="text-muted" style="width:35%;">Nama Surau</td><td class="fw-semibold">{{ $p->surau->nama_surau }}</td></tr>
                     <tr><td class="text-muted">Kariah Masjid</td><td>{{ $p->surau->masjid?->nama_masjid ?? '-' }}</td></tr>
+                    <tr><td class="text-muted">Peranan Sistem</td><td class="fw-semibold text-primary">{{ $peranan }}</td></tr>
                     <tr><td class="text-muted">Jawatan AJK</td><td>{{ $p->calon_jawatan ?? '-' }}</td></tr>
+                    <tr><td class="text-muted">Tanggungjawab Utama</td><td>{{ $p->tanggungjawabSistem() }}</td></tr>
                     <tr><td class="text-muted">Sah Sehingga</td><td>{{ $p->tamat_at?->locale('ms')->translatedFormat('j F Y, g:i A') ?? '-' }}</td></tr>
                 </table>
                 <p class="small text-muted mb-4">
-                    Selepas menerima, anda akan mentadbir surau ini dan akses pentadbir semasa kepada surau ini akan ditamatkan.
+                    @if($p->dari)
+                        Selepas menekan <strong>Setuju Terima</strong>, peranan <strong>{{ $peranan }}</strong> akan diaktifkan untuk anda dan akses penyandang terdahulu (<strong>{{ $p->dari->name }}</strong>) bagi jawatan ini akan dinyahaktif secara automatik.
+                    @else
+                        Selepas menekan <strong>Setuju Terima</strong>, peranan dan akses <strong>{{ $peranan }}</strong> bagi surau ini akan diaktifkan untuk akaun anda.
+                    @endif
                 </p>
                 <div class="d-flex flex-wrap gap-2 justify-content-end">
                     <form action="{{ route('pertukaran-pentadbir.tolak', $p) }}" method="POST" class="form-sahkan"
-                          data-tajuk="Tolak Serah Tugas?" data-teks="Anda akan menolak pelantikan sebagai Pentadbir Surau bagi {{ $p->surau->nama_surau }}." data-butang="Ya, Tolak" data-warna="#dc2626">
+                          data-tajuk="Tolak Pelantikan?" data-teks="Anda akan menolak pelantikan sebagai {{ $peranan }} bagi {{ $p->surau->nama_surau }}." data-butang="Ya, Tolak" data-warna="#dc2626">
                         @csrf
                         <button type="submit" class="btn btn-outline-danger fw-semibold px-4">Tolak</button>
                     </form>
                     <form action="{{ route('pertukaran-pentadbir.terima', $p) }}" method="POST" class="form-sahkan"
-                          data-tajuk="Terima Serah Tugas?" data-teks="Anda akan menjadi Pentadbir Surau bagi {{ $p->surau->nama_surau }}." data-butang="Ya, Terima" data-warna="#16a34a">
+                          data-tajuk="Setuju Terima Serah Tugas?" data-teks="Anda bersetuju menerima tanggungjawab sebagai {{ $peranan }} bagi {{ $p->surau->nama_surau }}." data-butang="Ya, Setuju Terima" data-warna="#16a34a">
                         @csrf
-                        <button type="submit" class="btn btn-success fw-bold px-4"><i class="fa-solid fa-check me-1"></i> Terima Serah Tugas</button>
+                        <button type="submit" class="btn btn-success fw-bold px-4"><i class="fa-solid fa-check me-1"></i> Setuju Terima</button>
                     </form>
                 </div>
             </div>
@@ -82,12 +91,13 @@
             <div class="card-header bg-white fw-semibold small">Rekod Terdahulu</div>
             <div class="table-responsive">
                 <table class="table table-sm small align-middle mb-0">
-                    <thead class="table-light"><tr><th class="ps-3">Surau</th><th>Status</th><th>Tarikh</th></tr></thead>
+                    <thead class="table-light"><tr><th class="ps-3">Surau</th><th>Peranan</th><th>Status</th><th>Tarikh</th></tr></thead>
                     <tbody>
                         @foreach($terdahulu as $p)
                             @php [$label, $kelas] = $statusLabel[$p->status] ?? [$p->status, 'bg-secondary']; @endphp
                             <tr>
                                 <td class="ps-3">{{ $p->surau?->nama_surau ?? '-' }}</td>
+                                <td>{{ $p->labelPerananSistem() }}</td>
                                 <td><span class="badge {{ $kelas }}">{{ $label }}</span></td>
                                 <td>{{ ($p->diputuskan_at ?? $p->tamat_at)?->format('d/m/Y g:i A') }}</td>
                             </tr>

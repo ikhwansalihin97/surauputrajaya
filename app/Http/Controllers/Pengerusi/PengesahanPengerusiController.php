@@ -134,11 +134,29 @@ class PengesahanPengerusiController extends Controller
         $sesi = $surau->sesiSemasa();
         $tahun = (int) $request->input('tahun', date('Y'));
 
-        // 1. Tetapan Baki Awal 1 Januari
-        $tetapan = SurauKewanganV2Tetapan::where('surau_id', $surau->id)
-            ->where('tahun', $tahun)
-            ->first();
-        $bakiAwalTahun = (float) ($tetapan?->jumlah_baki_awal ?? 0.0);
+        // Senarai tahun yang mempunyai rekod kewangan V2 (untuk penapis tahun)
+        $tahunDariTutup = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+            ->whereNotNull('bulan_tahun')
+            ->pluck('bulan_tahun')
+            ->map(fn ($bt) => (int) substr($bt, 0, 4));
+        $tahunDariTetapan = SurauKewanganV2Tetapan::where('surau_id', $surau->id)->pluck('tahun');
+        $tahunDariTransaksi = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
+            ->whereNotNull('tarikh')
+            ->selectRaw('YEAR(tarikh) as thn')
+            ->pluck('thn');
+
+        $senaraiTahun = collect([(int) date('Y'), $tahun])
+            ->merge($tahunDariTutup)
+            ->merge($tahunDariTetapan)
+            ->merge($tahunDariTransaksi)
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        // 1. Tetapan Baki Awal Tahun
+        $tetapan = SurauKewanganV2Tetapan::untukSurauDanTahun($surau, $tahun);
+        $bakiAwalTahun = (float) $tetapan->jumlah_baki_awal;
 
         // 2. Senarai Rekod Penutupan Bulanan yang dihantar Bendahari bagi Surau ini
         $namaBulanList = [
@@ -148,11 +166,14 @@ class PengesahanPengerusiController extends Controller
         ];
 
         // Format pembantu untuk memproses rekod tutup bulan
-        $formatLaporan = function ($t) use ($namaBulanList) {
+        $formatLaporan = function ($t) use ($namaBulanList, $surau) {
             $parts = explode('-', $t->bulan_tahun);
             $thn = (int) ($parts[0] ?? date('Y'));
             $bln = (int) ($parts[1] ?? 1);
             $namaBulan = ($namaBulanList[$bln] ?? 'Bulan ' . $bln) . ' ' . $thn;
+            $sekatan = $t->status === 'MENUNGGU'
+                ? SurauKewanganV2TutupBulan::semakSekatanTurutan($surau, $t->bulan_tahun)
+                : null;
 
             return [
                 'id' => $t->id,
@@ -162,8 +183,12 @@ class PengesahanPengerusiController extends Controller
                 'pendapatan' => (float) $t->jumlah_pendapatan,
                 'perbelanjaan' => (float) $t->jumlah_perbelanjaan,
                 'baki_buku' => (float) $t->baki_akhir_buku,
+                'baki_tunai' => (float) ($t->baki_akhir_tunai ?? 0.0),
+                'baki_bank' => (float) ($t->baki_akhir_bank ?? $t->baki_akhir_buku),
                 'penyata_bank' => $t->baki_penyata_bank !== null ? (float) $t->baki_penyata_bank : null,
                 'fail_penyata_bank_path' => $t->fail_penyata_bank_path,
+                'bank_aktif' => $surau->adakahAkaunBankAktifPadaBulan($t->bulan_tahun),
+                'sekatan' => $sekatan,
                 'status' => $t->status,
                 'tarikh_dihantar' => $t->tarikh_dihantar,
                 'tarikh_disahkan' => $t->tarikh_disahkan,
@@ -173,15 +198,17 @@ class PengesahanPengerusiController extends Controller
         };
 
         // 3. Laporan yang MEMERLUKAN TINDAKAN PENGERUSI (Status: MENUNGGU atau KUIRI)
+        // Disusun menaik (bulan paling awal di atas) selaras dengan pengesahan berurutan
         $rekodMenunggu = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
             ->whereIn('status', ['MENUNGGU', 'KUIRI'])
-            ->orderBy('bulan_tahun', 'desc')
+            ->orderBy('bulan_tahun', 'asc')
             ->get();
 
         $senaraiMenunggu = $rekodMenunggu->map($formatLaporan);
 
-        // 4. Laporan yang TELAH SELESAI DISAHKAN oleh Pengerusi (Sejarah / Arkib)
+        // 4. Laporan yang TELAH SELESAI DISAHKAN oleh Pengerusi bagi tahun dipilih (Sejarah / Arkib)
         $rekodSelesai = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+            ->where('bulan_tahun', 'like', "{$tahun}-%")
             ->where('status', 'DISAHKAN')
             ->orderBy('bulan_tahun', 'desc')
             ->get();
@@ -192,7 +219,12 @@ class PengesahanPengerusiController extends Controller
         $kuiriCount = $senaraiMenunggu->where('status', 'KUIRI')->count();
         $disahkanCount = $senaraiSelesai->count();
 
-        // 5. Baki Buku Tunai Semasa Lejar V2
+        // 5. Status Penyata Tahunan V2 bagi tahun dipilih
+        $penyataTahunan = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
+            ->where('tahun', $tahun)
+            ->first();
+
+        // 6. Baki Buku Tunai Semasa Lejar V2 bagi tahun dipilih
         $transaksiTahun = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
             ->whereYear('tarikh', $tahun)
             ->get();
@@ -204,6 +236,9 @@ class PengesahanPengerusiController extends Controller
             'surau',
             'sesi',
             'tahun',
+            'senaraiTahun',
+            'tetapan',
+            'penyataTahunan',
             'senaraiMenunggu',
             'senaraiSelesai',
             'bakiAwalTahun',

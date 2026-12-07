@@ -209,13 +209,19 @@
                 </div>
                 <div class="card-body p-4">
                     <div class="row g-3 mb-3">
-                        <div class="col-sm-6">
+                        <div class="col-sm-4">
                             <div class="small text-muted">Nama Bank</div>
                             <div class="fw-semibold text-primary">{{ $surau->nama_bank ?: '-' }}</div>
                         </div>
-                        <div class="col-sm-6">
+                        <div class="col-sm-4">
                             <div class="small text-muted">No. Akaun Bank</div>
                             <div class="fw-semibold font-monospace">{{ $surau->no_akaun_bank ?: '-' }}</div>
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="small text-muted">Tarikh Akaun Bank Dibuka</div>
+                            <div class="fw-semibold">
+                                {{ $surau->tarikh_pembukaan_akaun ? $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') : '-' }}
+                            </div>
                         </div>
                         <div class="col-12">
                             <div class="small text-muted">Alamat Cawangan Bank</div>

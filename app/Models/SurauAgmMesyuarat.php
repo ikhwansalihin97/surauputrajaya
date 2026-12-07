@@ -61,6 +61,144 @@ class SurauAgmMesyuarat extends Model
         return $this->bilangan === 1 && $this->status_pengesahan === 'DISAHKAN';
     }
 
+    /**
+     * Tentukan sumber senarai AJK yang dirujuk bagi jemputan & kehadiran mesyuarat ini:
+     * - Bil. 2: AJK sesi semasa yang telah disahkan/ditauliahkan oleh JAWI (AGM Bil. 1 DISAHKAN).
+     * - Bil. 1 (sesi seterusnya): AJK sesi terdahulu yang telah disahkan oleh JAWI.
+     * - Bil. 1 (kali pertama AGM): AJK Penaja daripada permohonan pendaftaran surau (atau AJK asas surau sedia ada).
+     *
+     * @return array{
+     *     jenis: string,
+     *     label: string,
+     *     label_butang: string,
+     *     keterangan: string,
+     *     sesi_rujukan: ?string,
+     *     calon: \Illuminate\Support\Collection<int, array{key: string, nama: string, jawatan: string, email: string}>
+     * }
+     */
+    public function rujukanAjkMesyuarat(): array
+    {
+        $this->loadMissing(['sesi.surau.application.committees']);
+        $sesi = $this->sesi;
+        $surau = $sesi?->surau;
+
+        $kumpul = function ($rekodList, string $prefix) {
+            $calon = collect();
+            $sudah = [];
+
+            foreach ($rekodList as $c) {
+                $namaBersih = trim((string) ($c->nama ?? ''));
+                if ($namaBersih === '') {
+                    continue;
+                }
+                $emelBersih = strtolower(trim((string) ($c->email ?? '')));
+                $kunciUnik = $emelBersih !== '' ? 'e:' . $emelBersih : 'n:' . mb_strtolower($namaBersih);
+                if (isset($sudah[$kunciUnik])) {
+                    continue;
+                }
+                $sudah[$kunciUnik] = true;
+
+                $calon->push([
+                    'key'     => $prefix . '_' . $c->id,
+                    'nama'    => $namaBersih,
+                    'jawatan' => trim((string) ($c->jawatan ?? '')) ?: 'AJK',
+                    'email'   => $emelBersih,
+                ]);
+            }
+
+            return $calon->values();
+        };
+
+        if (!$sesi || !$surau) {
+            return [
+                'jenis'        => 'TIADA',
+                'label'        => 'AJK Surau',
+                'label_butang' => 'Tambah Senarai AJK',
+                'keterangan'   => 'Rekod sesi atau surau tidak ditemui.',
+                'sesi_rujukan' => null,
+                'calon'        => collect(),
+            ];
+        }
+
+        // Kes 1: Mesyuarat AGM Bil. 2 -> Wajib rujuk AJK yang telah ditauliahkan bagi sesi tersebut
+        if ((int) $this->bilangan === 2) {
+            $bil1Semasa = self::where('agm_sesi_id', $sesi->id)
+                ->where('bilangan', 1)
+                ->first();
+
+            if (!$bil1Semasa || $bil1Semasa->status_pengesahan !== 'DISAHKAN') {
+                return [
+                    'jenis'        => 'BELUM_DITAULIAH',
+                    'label'        => "AJK Ditauliahkan (Sesi {$sesi->label})",
+                    'label_butang' => 'Tambah Senarai AJK Ditauliahkan',
+                    'keterangan'   => "Mesyuarat AGM Bil. 1 bagi sesi {$sesi->label} belum disahkan oleh JAWI. Senarai AJK rasmi hanya boleh dirujuk selepas ditauliahkan.",
+                    'sesi_rujukan' => $sesi->label,
+                    'calon'        => collect(),
+                ];
+            }
+
+            $rekod = SurauCommittee::where('agm_sesi_id', $sesi->id)
+                ->orderBy('id')
+                ->get();
+
+            return [
+                'jenis'        => 'DITAULIAH',
+                'label'        => "AJK Ditauliahkan (Sesi {$sesi->label})",
+                'label_butang' => 'Tambah Senarai AJK Ditauliahkan',
+                'keterangan'   => "Senarai AJK sesi {$sesi->label} yang telah disahkan dan ditauliahkan oleh JAWI.",
+                'sesi_rujukan' => $sesi->label,
+                'calon'        => $kumpul($rekod, 'comm'),
+            ];
+        }
+
+        // Kes 2: Mesyuarat AGM Bil. 1 (tahun/sesi seterusnya) -> Rujuk AJK sesi terdahulu yang telah disahkan JAWI
+        $sesiTerdahuluDisahkan = SurauAgmSesi::where('surau_id', $surau->id)
+            ->where('id', '!=', $sesi->id)
+            ->where('tahun_mula', '<=', $sesi->tahun_mula)
+            ->whereHas('mesyuarat', fn ($q) => $q->where('bilangan', 1)->where('status_pengesahan', 'DISAHKAN'))
+            ->orderByDesc('tahun_mula')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($sesiTerdahuluDisahkan) {
+            $rekodTerdahulu = SurauCommittee::where('agm_sesi_id', $sesiTerdahuluDisahkan->id)
+                ->orderBy('id')
+                ->get();
+
+            return [
+                'jenis'        => 'DITAULIAH_TERDAHULU',
+                'label'        => "AJK Ditauliahkan (Sesi {$sesiTerdahuluDisahkan->label})",
+                'label_butang' => 'Tambah Senarai AJK Ditauliahkan',
+                'keterangan'   => "Senarai AJK sesi {$sesiTerdahuluDisahkan->label} yang telah disahkan oleh JAWI (tahun seterusnya).",
+                'sesi_rujukan' => $sesiTerdahuluDisahkan->label,
+                'calon'        => $kumpul($rekodTerdahulu, 'comm'),
+            ];
+        }
+
+        // Kes 3: Kali pertama AGM Bil. 1 dilaksanakan -> Rujuk AJK Penaja (daripada permohonan pendaftaran surau)
+        $penaja = $surau->application?->committees ?? collect();
+        $prefix = 'app';
+        if ($penaja->isEmpty()) {
+            // Surau sedia ada yang didaftar terus oleh JAWI tanpa borang permohonan
+            $penaja = $surau->semuaCommittees()
+                ->where(function ($q) use ($sesi) {
+                    $q->whereNull('agm_sesi_id')->orWhere('agm_sesi_id', $sesi->id);
+                })
+                ->orderBy('id')
+                ->get();
+            $prefix = 'comm';
+        }
+
+        return [
+            'jenis'        => 'PENAJA',
+            'label'        => 'AJK Penaja',
+            'label_butang' => 'Tambah Senarai AJK Penaja',
+            'keterangan'   => 'Senarai AJK Penaja bagi pelaksanaan Mesyuarat Agung Tahunan kali pertama.',
+            'sesi_rujukan' => null,
+            'calon'        => $kumpul($penaja, $prefix),
+        ];
+    }
+
     public function pengesahan()
     {
         return $this->hasMany(SurauAgmPengesahan::class, 'agm_mesyuarat_id')->orderByDesc('pusingan');
@@ -82,27 +220,50 @@ class SurauAgmMesyuarat extends Model
     }
 
     /**
+     * Semak sama ada mesyuarat ini perlu melaporkan/membentangkan laporan kewangan.
+     * - Bil. 2: sentiasa perlu.
+     * - Bil. 1 kali pertama (tiada sesi terdahulu bagi surau ini): TIDAK perlu.
+     * - Bil. 1 sesi/tahun berikutnya: PERLU melaporkan kewangan tahun penuh sebelumnya.
+     */
+    public function perluLaporanKewangan(): bool
+    {
+        if ((int) $this->bilangan === 2) {
+            return true;
+        }
+
+        $this->loadMissing('sesi');
+        $sesi = $this->sesi;
+        if (!$sesi) {
+            return false;
+        }
+
+        return SurauAgmSesi::where('surau_id', $sesi->surau_id)
+            ->where('tahun_mula', '<', $sesi->tahun_mula)
+            ->exists();
+    }
+
+    /**
      * Tahun kewangan yang dibentangkan dalam mesyuarat ini.
-     * Untuk Mesyuarat Bil. 2 (diadakan pada tahun kedua pelantikan cth 2027),
-     * laporan kewangan yang dibentangkan adalah bagi tahun kewangan penuh sebelumnya (cth 2026 iaitu tahun mula sesi).
+     * - Bil. 2 (tahun kedua pelantikan cth. 2027): tahun kewangan penuh sebelumnya (cth. 2026 / tahun mula sesi).
+     * - Bil. 1 sesi berikutnya (cth. 2028 dalam sesi 2028/2030): tahun kewangan penuh sebelumnya (cth. 2027).
      */
     public function tahunKewangan(): int
     {
         $surauId = $this->sesi?->surau_id;
-        if ($this->bilangan === 2) {
-            $tahunMulaSesi = (int) ($this->sesi?->tahun_mula ?? ((int) $this->tahun - 1));
+        if ((int) $this->bilangan === 2 || $this->perluLaporanKewangan()) {
+            $tahunPenuhSebelum = (int) $this->bilangan === 2
+                ? (int) ($this->sesi?->tahun_mula ?? ((int) $this->tahun - 1))
+                : ((int) $this->tahun - 1);
 
-            // Jika ada rekod penyata V2 bagi tahun mula sesi, gunakan tahun berkenaan
-            if (SurauKewanganV2PenyataTahunan::where('surau_id', $surauId)->where('tahun', $tahunMulaSesi)->exists()) {
-                return $tahunMulaSesi;
+            if (SurauKewanganV2PenyataTahunan::where('surau_id', $surauId)->where('tahun', $tahunPenuhSebelum)->exists()) {
+                return $tahunPenuhSebelum;
             }
 
-            // Jika mesyuarat mempunyai rekod pada tahun mesyuarat itu sendiri
-            if (SurauKewanganV2PenyataTahunan::where('surau_id', $surauId)->where('tahun', $this->tahun)->exists()) {
+            if ((int) $this->bilangan === 2 && SurauKewanganV2PenyataTahunan::where('surau_id', $surauId)->where('tahun', $this->tahun)->exists()) {
                 return (int) $this->tahun;
             }
 
-            return $tahunMulaSesi;
+            return $tahunPenuhSebelum;
         }
 
         return (int) $this->tahun;
@@ -135,10 +296,32 @@ class SurauAgmMesyuarat extends Model
         return $this->hasMany(SurauPertukaranPentadbir::class, 'agm_mesyuarat_id')->latest('id');
     }
 
-    /** Item yang perlu disahkan JAWI: Bil. 1 = minit, AJK, pentadbir; Bil. 2 = minit, laporan kewangan */
+    public function pertukaranPentadbirTerkini()
+    {
+        return $this->hasOne(SurauPertukaranPentadbir::class, 'agm_mesyuarat_id')
+            ->where('surau_user_jawatan', 'Pentadbir Surau')
+            ->latestOfMany();
+    }
+
+    /** Item yang perlu disahkan JAWI:
+     * - Bil. 1 kali pertama: minit, ajk, pentadbir
+     * - Bil. 1 sesi seterusnya: minit, laporan_kewangan, ajk, pentadbir
+     * - Bil. 2: minit, laporan_kewangan
+     */
     public function itemPengesahan(): array
     {
-        return $this->bilangan === 1 ? ['minit', 'ajk', 'pentadbir'] : ['minit', 'laporan_kewangan'];
+        $item = ['minit'];
+
+        if ($this->perluLaporanKewangan()) {
+            $item[] = 'laporan_kewangan';
+        }
+
+        if ((int) $this->bilangan === 1) {
+            $item[] = 'ajk';
+            $item[] = 'pentadbir';
+        }
+
+        return $item;
     }
 
     /** Item masih boleh diubah oleh surau: belum dihantar, atau ditolak JAWI dalam pusingan terkini */
@@ -202,7 +385,7 @@ class SurauAgmMesyuarat extends Model
      */
     public function syncPentadbirDaripadaSetiausaha(): void
     {
-        if ($this->bilangan !== 1) {
+        if ($this->bilangan !== 1 || !$this->bolehUbah('pentadbir')) {
             return;
         }
 

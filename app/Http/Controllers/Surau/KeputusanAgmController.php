@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Surau;
 use App\Http\Controllers\Controller;
 use App\Models\Surau;
 use App\Models\SurauAgmMesyuarat;
+use App\Models\SurauAgmSesi;
 use App\Models\SurauCommittee;
 use App\Models\SurauKewanganV2PenyataTahunan;
 use App\Models\SurauKewanganV2Tetapan;
@@ -14,7 +15,9 @@ use App\Models\User;
 use App\Services\PengesahanAgmService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -41,8 +44,8 @@ class KeputusanAgmController extends Controller
                 ->with('error', 'Sila rekodkan kehadiran mesyuarat terlebih dahulu. Keputusan Mesyuarat dibuka selepas mesyuarat diadakan.');
         }
 
-        $mesyuarat->load(['sesi.surau.user', 'pengesahanTerkini']);
-        if ($mesyuarat->bilangan === 1) {
+        $mesyuarat->load(['sesi.surau.user', 'pengesahanTerkini', 'pertukaranPentadbirTerkini.dari', 'pertukaranPentadbirTerkini.kepada', 'pertukaranPentadbir.dari', 'pertukaranPentadbir.kepada']);
+        if ($mesyuarat->bilangan === 1 && $mesyuarat->bolehUbah('pentadbir')) {
             $mesyuarat->syncPentadbirDaripadaSetiausaha();
         }
         $sesiSemasa = $surau->sesiSemasa();
@@ -78,22 +81,30 @@ class KeputusanAgmController extends Controller
             $k->profil_email = trim((string) ($k->email ?: ($padanAjk?->email ?? $padanUser?->email ?? '')));
         });
 
-        return view('surau.agm.keputusan', compact('surau', 'mesyuarat', 'sesiAktif', 'bolehUbahAjk', 'ajkSesi', 'kekurangan', 'senaraiKehadiran'));
+        $ringkasanKewangan = $mesyuarat->perluLaporanKewangan()
+            ? $this->ringkasanKewanganUntukKeputusan($surau, $mesyuarat->tahunKewangan())
+            : null;
+
+        $peralihanPegawai = $mesyuarat->bilangan === 1
+            ? $this->peralihanPegawaiSistem($surau, $mesyuarat, $ajkSesi)
+            : [];
+
+        return view('surau.agm.keputusan', compact('surau', 'mesyuarat', 'sesiAktif', 'bolehUbahAjk', 'ajkSesi', 'kekurangan', 'senaraiKehadiran', 'ringkasanKewangan', 'peralihanPegawai'));
     }
 
-    /** Muat naik minit (Bil. 1 & 2) dan laporan kewangan (Bil. 2) */
+    /** Muat naik minit (Bil. 1 & 2) dan laporan kewangan (kecuali Bil. 1 kali pertama) */
     public function dokumen(Request $request, SurauAgmMesyuarat $mesyuarat)
     {
         $surau = $this->authorizeMesyuarat($mesyuarat);
-        $bil2  = $mesyuarat->bilangan === 2;
+        $perluKewangan = $mesyuarat->perluLaporanKewangan();
 
         $request->validate([
             'fail_minit'            => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
-            'fail_laporan_kewangan' => [$bil2 ? 'nullable' : 'prohibited', 'file', 'mimes:pdf', 'max:10240'],
+            'fail_laporan_kewangan' => [$perluKewangan ? 'nullable' : 'prohibited', 'file', 'mimes:pdf', 'max:10240'],
         ], [
             'mimes'      => ':attribute mestilah fail PDF.',
             'max'        => 'Saiz :attribute tidak boleh melebihi 10MB.',
-            'prohibited' => 'Laporan kewangan hanya bagi Mesyuarat Bil. 2.',
+            'prohibited' => 'Laporan kewangan tidak diperlukan bagi Mesyuarat Bil. 1 kali pertama.',
         ], [
             'fail_minit'            => 'Minit mesyuarat',
             'fail_laporan_kewangan' => 'Laporan kewangan',
@@ -188,8 +199,8 @@ class KeputusanAgmController extends Controller
         $surau = $this->authorizeMesyuarat($mesyuarat);
         $tahun = (int) $mesyuarat->tahunKewangan();
 
-        if ($mesyuarat->bilangan !== 2) {
-            return back()->with('error', 'Laporan kewangan diaudit hanya terpakai untuk Mesyuarat Agung Tahunan Bil. 2.');
+        if (!$mesyuarat->perluLaporanKewangan()) {
+            return back()->with('error', 'Laporan kewangan diaudit tidak diperlukan bagi Mesyuarat Agung Tahunan Bil. 1 kali pertama.');
         }
 
         if (!$mesyuarat->bolehUbah('laporan_kewangan')) {
@@ -329,6 +340,7 @@ class KeputusanAgmController extends Controller
         $pdf = Pdf::loadView('pdf.v2.laporan_kewangan_agm_diaudit', compact(
             'surau',
             'tahun',
+            'sesi',
             'mesyuarat',
             'penyata',
             'tetapan',
@@ -374,6 +386,281 @@ class KeputusanAgmController extends Controller
 
         return redirect()->route('surau.agm.keputusan.index', $mesyuarat)
             ->with('success', "Laporan Kewangan Diaudit bagi tahun {$tahun} lengkap dengan 4 tandatangan dan Lampiran 1, 2 & 3 telah berjaya dimuat naik secara automatik.");
+    }
+
+    private function ringkasanKewanganUntukKeputusan(Surau $surau, int $tahunKewangan): array
+    {
+        $penyataV2 = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
+            ->where('tahun', $tahunKewangan)
+            ->first();
+
+        $pengerusiLulus = $penyataV2 && $penyataV2->status_pengerusi === 'DISAHKAN';
+        $p1Lulus = $penyataV2 && in_array($penyataV2->status_pemeriksa_1, ['DIPERAKUKAN', 'DISAHKAN'], true);
+        $p2Lulus = $penyataV2 && in_array($penyataV2->status_pemeriksa_2, ['DIPERAKUKAN', 'DISAHKAN'], true);
+
+        $tetapan = SurauKewanganV2Tetapan::where('surau_id', $surau->id)
+            ->where('tahun', $tahunKewangan)
+            ->first();
+        $bulanMula = $tetapan ? $tetapan->bulanMulaEfektif() : 1;
+        $kodBulanMula = sprintf('%04d-%02d', $tahunKewangan, $bulanMula);
+
+        $senaraiTutupBulan = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+            ->where('bulan_tahun', 'like', "{$tahunKewangan}-%")
+            ->where('bulan_tahun', '>=', $kodBulanMula)
+            ->get();
+
+        $jumlahBulanWajibBank = 0;
+        for ($m = $bulanMula; $m <= 12; $m++) {
+            $kod = sprintf('%04d-%02d', $tahunKewangan, $m);
+            if ($surau->adakahAkaunBankAktifPadaBulan($kod)) {
+                $jumlahBulanWajibBank++;
+            }
+        }
+
+        $bilPenyataBankAktif = $senaraiTutupBulan
+            ->filter(fn ($tb) => !empty($tb->fail_penyata_bank_path) && $surau->adakahAkaunBankAktifPadaBulan($tb->bulan_tahun))
+            ->count();
+
+        $bilPenyataBankSemua = $senaraiTutupBulan
+            ->filter(fn ($tb) => !empty($tb->fail_penyata_bank_path))
+            ->count();
+
+        return [
+            'tahun_kewangan'          => $tahunKewangan,
+            'penyata_v2'              => $penyataV2,
+            'pengerusi_lulus'         => $pengerusiLulus,
+            'p1_lulus'                => $p1Lulus,
+            'p2_lulus'                => $p2Lulus,
+            'lengkap_audit'           => $pengerusiLulus && $p1Lulus && $p2Lulus,
+            'jumlah_bulan_wajib_bank' => $jumlahBulanWajibBank,
+            'bil_penyata_bank'        => $jumlahBulanWajibBank > 0 ? $bilPenyataBankAktif : $bilPenyataBankSemua,
+        ];
+    }
+
+    /**
+     * Bina ringkasan peralihan akses bagi 5 jawatan utama sistem (Setiausaha/Pentadbir Surau,
+     * Pengerusi, Bendahari, Pemeriksa Kira-Kira 1 & 2) bagi Mesyuarat Agung Bil. 1.
+     */
+    private function peralihanPegawaiSistem(Surau $surau, SurauAgmMesyuarat $mesyuarat, Collection $ajkSesi): array
+    {
+        $sesi = $mesyuarat->sesi;
+        $sesiTerdahulu = $sesi
+            ? SurauAgmSesi::where('surau_id', $surau->id)
+                ->where('tahun_mula', '<', $sesi->tahun_mula)
+                ->orderByDesc('tahun_mula')
+                ->first()
+            : null;
+
+        $ajkTerdahulu = $sesiTerdahulu
+            ? SurauCommittee::where('agm_sesi_id', $sesiTerdahulu->id)->orderBy('id')->get()
+            : collect();
+
+        $pentadbirSemasa = $surau->user;
+        $semuaPertukaran = $mesyuarat->pertukaranPentadbir;
+        $disahkan = $mesyuarat->status_pengesahan === 'DISAHKAN';
+        $ubahPentadbir = $mesyuarat->bolehUbah('pentadbir');
+
+        $samaIndividu = function (?string $namaA, ?string $emelA, ?string $namaB, ?string $emelB): bool {
+            $nA = mb_strtolower(trim((string) $namaA));
+            $eA = strtolower(trim((string) $emelA));
+            $nB = mb_strtolower(trim((string) $namaB));
+            $eB = strtolower(trim((string) $emelB));
+
+            return ($nA !== '' && $nB !== '' && $nA === $nB)
+                || ($eA !== '' && $eB !== '' && $eA === $eB);
+        };
+
+        $jawatanUtama = [
+            [
+                'kunci'              => 'setiausaha',
+                'jawatan'            => 'Setiausaha (Pentadbir Surau)',
+                'peranan'            => 'Pentadbir Surau',
+                'surau_user_jawatan' => 'Pentadbir Surau',
+                'match'              => ['Setiausaha'],
+                'pentadbir'          => true,
+            ],
+            [
+                'kunci'              => 'pengerusi',
+                'jawatan'            => 'Pengerusi',
+                'peranan'            => 'Pengesah Penyata',
+                'surau_user_jawatan' => 'Pengerusi Surau',
+                'match'              => ['Pengerusi'],
+                'pentadbir'          => false,
+            ],
+            [
+                'kunci'              => 'bendahari',
+                'jawatan'            => 'Bendahari',
+                'peranan'            => 'Pengurus Kewangan',
+                'surau_user_jawatan' => 'Bendahari Surau',
+                'match'              => ['Bendahari'],
+                'pentadbir'          => false,
+            ],
+            [
+                'kunci'              => 'pemeriksa_1',
+                'jawatan'            => 'Pemeriksa Kira-Kira 1',
+                'peranan'            => 'Juruaudit Dalam',
+                'surau_user_jawatan' => 'Pemeriksa Kira-Kira 1',
+                'match'              => ['Pemeriksa Kira-Kira 1', 'Pemeriksa Kira-Kira'],
+                'pentadbir'          => false,
+            ],
+            [
+                'kunci'              => 'pemeriksa_2',
+                'jawatan'            => 'Pemeriksa Kira-Kira 2',
+                'peranan'            => 'Juruaudit Dalam',
+                'surau_user_jawatan' => 'Pemeriksa Kira-Kira 2',
+                'match'              => ['Pemeriksa Kira-Kira 2'],
+                'pentadbir'          => false,
+            ],
+        ];
+
+        $senarai = [];
+
+        foreach ($jawatanUtama as $spec) {
+            $ajkBaru = $ajkSesi->first(fn ($c) => in_array($c->jawatan, $spec['match'], true));
+            $ajkLama = $ajkTerdahulu->first(fn ($c) => in_array($c->jawatan, $spec['match'], true));
+            $rekodPertukaran = $semuaPertukaran->firstWhere('surau_user_jawatan', $spec['surau_user_jawatan']);
+
+            if ($rekodPertukaran) {
+                $lamaNama = $rekodPertukaran->dari?->name ?? $ajkLama?->nama;
+                $lamaEmel = $rekodPertukaran->dari?->email ?? $ajkLama?->email;
+                $baharuNama = $rekodPertukaran->kepada?->name ?? $rekodPertukaran->calon_nama ?? $ajkBaru?->nama ?? '-';
+                $baharuEmel = $rekodPertukaran->kepada?->email ?? $rekodPertukaran->calon_email ?? $ajkBaru?->email ?? '';
+                $baharuTel = $ajkBaru?->no_tel ?? $rekodPertukaran->calon_no_tel ?? '';
+
+                if ($rekodPertukaran->status === 'DITERIMA') {
+                    $statusLabel = $rekodPertukaran->dari_user_id
+                        ? 'Serah Tugas Selesai (Akses Lama Dinyahaktif)'
+                        : 'Pelantikan Diterima (Akaun Aktif)';
+                    $statusKelas = 'bg-success-subtle text-success border-success-subtle';
+                    $statusIkon = 'fa-circle-check';
+                    $nota = $rekodPertukaran->diputuskan_at
+                        ? 'Diterima pada ' . $rekodPertukaran->diputuskan_at->format('d/m/Y, h:i A')
+                        : null;
+                } elseif ($rekodPertukaran->status === 'MENUNGGU') {
+                    $statusLabel = 'Menunggu Setuju Terima';
+                    $statusKelas = 'bg-warning-subtle text-warning-emphasis border-warning-subtle';
+                    $statusIkon = 'fa-hourglass-half';
+                    $nota = trim(
+                        ($rekodPertukaran->dari_user_id ? 'Pegawai lama kekal aktif sehingga diterima. ' : '')
+                        . ($rekodPertukaran->tamat_at ? 'Tamat tempoh: ' . $rekodPertukaran->tamat_at->format('d/m/Y') : '')
+                    ) ?: null;
+                } elseif ($rekodPertukaran->status === 'DITOLAK') {
+                    $statusLabel = 'Ditolak Oleh Calon';
+                    $statusKelas = 'bg-danger-subtle text-danger border-danger-subtle';
+                    $statusIkon = 'fa-circle-xmark';
+                    $nota = $rekodPertukaran->diputuskan_at
+                        ? 'Ditolak pada ' . $rekodPertukaran->diputuskan_at->format('d/m/Y, h:i A')
+                        : null;
+                } else {
+                    $statusLabel = 'Serah Tugas (' . $rekodPertukaran->status . ')';
+                    $statusKelas = 'bg-secondary-subtle text-secondary border-secondary-subtle';
+                    $statusIkon = 'fa-circle-info';
+                    $nota = null;
+                }
+            } elseif ($spec['pentadbir']) {
+                $calonRekod = is_array($mesyuarat->pentadbir_calon) ? $mesyuarat->pentadbir_calon : [];
+                $lamaNama = $ajkLama?->nama ?? $pentadbirSemasa?->name ?? null;
+                $lamaEmel = $ajkLama?->email ?? $pentadbirSemasa?->email ?? null;
+                $baharuNama = $ajkBaru?->nama ?? ($calonRekod['nama'] ?? null);
+                $baharuEmel = $ajkBaru?->email ?? ($calonRekod['email'] ?? null);
+                $baharuTel = $ajkBaru?->no_tel ?? ($calonRekod['no_tel'] ?? null);
+
+                $sama = $baharuNama !== null && (
+                    (!$ubahPentadbir && $mesyuarat->pentadbir_pilihan === 'KEKAL')
+                    || $samaIndividu($lamaNama, $lamaEmel, $baharuNama, $baharuEmel)
+                );
+
+                if (!$baharuNama) {
+                    $statusLabel = 'Belum Dilengkapkan';
+                    $statusKelas = 'bg-warning-subtle text-warning-emphasis border-warning-subtle';
+                    $statusIkon = 'fa-triangle-exclamation';
+                    $nota = 'Sila lengkapkan jawatan Setiausaha di Bahagian B.';
+                } elseif ($sama) {
+                    $statusLabel = $disahkan ? 'Kekal Aktif' : 'Kekal (Tiada Serah Tugas)';
+                    $statusKelas = 'bg-success-subtle text-success border-success-subtle';
+                    $statusIkon = 'fa-user-check';
+                    $nota = null;
+                } else {
+                    $statusLabel = $disahkan
+                        ? 'Perlu Serah Tugas'
+                        : 'Serah Tugas (Selepas Disahkan JAWI)';
+                    $statusKelas = 'bg-primary-subtle text-primary border-primary-subtle';
+                    $statusIkon = 'fa-arrows-rotate';
+                    $nota = 'Akses lama kekal sehingga calon baharu klik Setuju Terima.';
+                }
+            } else {
+                $lamaNama = $ajkLama?->nama;
+                $lamaEmel = $ajkLama?->email;
+                $baharuNama = $ajkBaru?->nama;
+                $baharuEmel = $ajkBaru?->email;
+                $baharuTel = $ajkBaru?->no_tel;
+                $sama = $ajkLama && $ajkBaru && $samaIndividu($lamaNama, $lamaEmel, $baharuNama, $baharuEmel);
+
+                if (!$baharuNama) {
+                    $statusLabel = 'Belum Dilengkapkan';
+                    $statusKelas = 'bg-warning-subtle text-warning-emphasis border-warning-subtle';
+                    $statusIkon = 'fa-triangle-exclamation';
+                    $nota = null;
+                } elseif ($disahkan) {
+                    if ($ajkLama && !$sama) {
+                        $statusLabel = 'Bertukar Selesai (Akaun Baharu Aktif & Akses Lama Dinyahaktif)';
+                        $statusKelas = 'bg-success-subtle text-success border-success-subtle';
+                        $statusIkon = 'fa-circle-check';
+                    } elseif ($sama) {
+                        $statusLabel = 'Kekal Aktif';
+                        $statusKelas = 'bg-success-subtle text-success border-success-subtle';
+                        $statusIkon = 'fa-user-check';
+                    } else {
+                        $statusLabel = 'Akaun Diaktifkan';
+                        $statusKelas = 'bg-success-subtle text-success border-success-subtle';
+                        $statusIkon = 'fa-circle-check';
+                    }
+                    $nota = null;
+                } else {
+                    if ($ajkLama && !$sama) {
+                        $statusLabel = 'Serah Tugas & Setuju Terima (Selepas Disahkan JAWI)';
+                        $statusKelas = 'bg-primary-subtle text-primary border-primary-subtle';
+                        $statusIkon = 'fa-arrows-rotate';
+                        $nota = 'Akses pegawai lama kekal sementara sehingga calon baharu klik Setuju Terima.';
+                    } elseif ($sama) {
+                        $statusLabel = 'Kekal (Tiada Pertukaran)';
+                        $statusKelas = 'bg-light text-secondary border';
+                        $statusIkon = 'fa-user-check';
+                        $nota = null;
+                    } else {
+                        $statusLabel = 'Perlu Setuju Terima (Selepas Disahkan JAWI)';
+                        $statusKelas = 'bg-primary-subtle text-primary border-primary-subtle';
+                        $statusIkon = 'fa-user-plus';
+                        $nota = 'Calon baharu akan menerima pautan untuk Setuju Terima pelantikan.';
+                    }
+                }
+            }
+
+            $senarai[] = [
+                'kunci'        => $spec['kunci'],
+                'jawatan'      => $spec['jawatan'],
+                'peranan'      => $spec['peranan'],
+                'lama_nama'    => $lamaNama,
+                'lama_emel'    => $lamaEmel,
+                'baharu_nama'  => $baharuNama,
+                'baharu_emel'  => $baharuEmel,
+                'baharu_tel'   => $baharuTel,
+                'status_label' => $statusLabel,
+                'status_kelas' => $statusKelas,
+                'status_ikon'  => $statusIkon,
+                'nota'         => $nota,
+            ];
+        }
+
+        $ajkTambahanSistem = $ajkSesi
+            ->filter(fn ($c) => $c->is_system_user && !in_array($c->jawatan, ['Pengerusi', 'Setiausaha', 'Bendahari', 'Pemeriksa Kira-Kira 1', 'Pemeriksa Kira-Kira 2', 'Pemeriksa Kira-Kira'], true))
+            ->values();
+
+        return [
+            'sesi_terdahulu'       => $sesiTerdahulu,
+            'senarai'              => $senarai,
+            'ajk_tambahan_sistem'  => $ajkTambahanSistem,
+        ];
     }
 
     private function authorizeMesyuarat(SurauAgmMesyuarat $mesyuarat): Surau

@@ -119,6 +119,79 @@
                 @endif
             </div>
 
+            {{-- Tambah daripada senarai AJK (AJK Ditauliahkan JAWI atau AJK Penaja bagi kali pertama) --}}
+            @php
+                $labelAjk = $rujukanAjk['label'] ?? 'AJK Penaja';
+                $keteranganAjk = $rujukanAjk['keterangan'] ?? 'Pilih AJK yang hadir ke mesyuarat.';
+                $jenisAjk = $rujukanAjk['jenis'] ?? 'PENAJA';
+            @endphp
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center gap-2" style="border-bottom:2px solid #eff6ff;">
+                    <div>
+                        <div class="fw-bold"><i class="fa-solid fa-users-line me-2 text-primary"></i>Daripada Senarai {{ $labelAjk }}</div>
+                        <div class="small text-muted fw-normal" style="font-size:0.75rem;">{{ $keteranganAjk }}</div>
+                    </div>
+                    @if($ajkPenajaBelumHadir->isNotEmpty())
+                        <button type="submit" form="formDariAjkPenaja" class="btn btn-sm btn-primary fw-bold flex-shrink-0" id="btnDariAjkPenaja" disabled>
+                            <i class="fa-solid fa-user-check me-1"></i> Tandakan Hadir (<span id="kiraanAjkPenaja">0</span>)
+                        </button>
+                    @endif
+                </div>
+                @if($jenisAjk === 'BELUM_DITAULIAH')
+                    <div class="card-body small text-warning-emphasis bg-warning-subtle rounded-bottom">
+                        <i class="fa-solid fa-lock me-1"></i> {{ $keteranganAjk }}
+                    </div>
+                @elseif($ajkPenajaSemua->isEmpty())
+                    <div class="card-body small text-muted">
+                        Tiada rekod {{ $labelAjk }} ditemui untuk surau ini.
+                    </div>
+                @elseif($ajkPenajaBelumHadir->isEmpty())
+                    <div class="card-body small text-success">
+                        <i class="fa-solid fa-circle-check me-1"></i> Semua {{ $labelAjk }} telah direkodkan hadir.
+                    </div>
+                @else
+                    <form action="{{ route('surau.agm.kehadiran.dariAjk', $mesyuarat) }}" method="POST" id="formDariAjkPenaja">
+                        @csrf
+                        <div class="table-responsive" style="max-height:360px;">
+                            <table class="table table-sm align-middle mb-0 small">
+                                <thead class="table-light sticky-top">
+                                    <tr>
+                                        <th class="ps-3" style="width:36px;"><input type="checkbox" class="form-check-input" id="pilihSemuaAjkPenaja" title="Pilih semua"></th>
+                                        <th>Nama &amp; Jawatan</th>
+                                        <th class="text-end pe-3"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($ajkPenajaBelumHadir as $ajk)
+                                        <tr>
+                                            <td class="ps-3"><input type="checkbox" class="form-check-input pilih-ajk-penaja" name="ajk_keys[]" value="{{ $ajk['key'] }}"></td>
+                                            <td>
+                                                <div class="fw-semibold">
+                                                    {{ $ajk['nama'] }}
+                                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle ms-1" style="font-size:0.68rem;">{{ $ajk['jawatan'] }}</span>
+                                                </div>
+                                                <div class="text-muted text-break" style="font-size:0.72rem;">{{ $ajk['email'] ?: 'Tiada e-mel' }}</div>
+                                            </td>
+                                            <td class="text-end pe-3">
+                                                <button type="submit" form="hadir-ajk-{{ $ajk['key'] }}" class="btn btn-sm btn-outline-primary text-nowrap" title="Tandakan hadir">
+                                                    <i class="fa-solid fa-user-check me-1"></i>Hadir
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </form>
+                    @foreach($ajkPenajaBelumHadir as $ajk)
+                        <form action="{{ route('surau.agm.kehadiran.dariAjk', $mesyuarat) }}" method="POST" id="hadir-ajk-{{ $ajk['key'] }}" class="d-none">
+                            @csrf
+                            <input type="hidden" name="ajk_keys[]" value="{{ $ajk['key'] }}">
+                        </form>
+                    @endforeach
+                @endif
+            </div>
+
             {{-- Tambah manual --}}
             <div class="card border-0 shadow-sm rounded-3 mb-4">
                 <div class="card-header bg-white py-3 fw-bold" style="border-bottom:2px solid #eff6ff;">
@@ -282,14 +355,17 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     susun();
 
-    // ── Pilih jemputan ──
-    const kotak = [...document.querySelectorAll('.pilih-jemputan')];
-    const pilihSemua = document.getElementById('pilihSemuaJemputan');
-    const btn = document.getElementById('btnDariJemputan');
-    if (pilihSemua && btn) {
+    // ── Pembantu pilih semua / kiraan bagi senarai jemputan & AJK Penaja ──
+    const initKumpulanPilihan = (pilihSemuaId, itemSelector, btnId, kiraanId) => {
+        const kotak = [...document.querySelectorAll(itemSelector)];
+        const pilihSemua = document.getElementById(pilihSemuaId);
+        const btn = document.getElementById(btnId);
+        const kiraanEl = document.getElementById(kiraanId);
+        if (!pilihSemua || !btn || !kiraanEl) return;
+
         const kemaskini = () => {
             const n = kotak.filter(k => k.checked).length;
-            document.getElementById('kiraanJemputan').textContent = n;
+            kiraanEl.textContent = n;
             btn.disabled = n === 0;
             pilihSemua.checked = n > 0 && n === kotak.length;
             pilihSemua.indeterminate = n > 0 && n < kotak.length;
@@ -297,7 +373,10 @@ document.addEventListener('DOMContentLoaded', function () {
         pilihSemua.addEventListener('change', () => { kotak.forEach(k => k.checked = pilihSemua.checked); kemaskini(); });
         kotak.forEach(k => k.addEventListener('change', kemaskini));
         kemaskini();
-    }
+    };
+
+    initKumpulanPilihan('pilihSemuaJemputan', '.pilih-jemputan', 'btnDariJemputan', 'kiraanJemputan');
+    initKumpulanPilihan('pilihSemuaAjkPenaja', '.pilih-ajk-penaja', 'btnDariAjkPenaja', 'kiraanAjkPenaja');
 
     // ── Sahkan buang ──
     const esc = (s) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

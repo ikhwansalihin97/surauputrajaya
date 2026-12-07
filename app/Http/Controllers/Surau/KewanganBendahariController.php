@@ -499,6 +499,45 @@ class KewanganBendahariController extends Controller
         if ($mesyuarat && $mesyuarat->exists) {
             abort_unless((int) $mesyuarat->sesi->surau_id === (int) $surau->id, 403);
             $tahun = (int) $mesyuarat->tahun;
+        } else {
+            $sesi = $surau->sesiBagiTahun($tahun) ?? $surau->sesiSemasa();
+            if ($sesi) {
+                $mesyuarat = SurauAgmMesyuarat::where('agm_sesi_id', $sesi->id)
+                    ->where('bilangan', 2)
+                    ->where('tahun', $tahun)
+                    ->first();
+            }
+        }
+
+        $belum = [];
+        $sahPengerusi = $mesyuarat ? SurauKewanganPengesahan::where('agm_mesyuarat_id', $mesyuarat->id)
+            ->where('jenis_laporan', 'PENYATA_TAHUNAN')
+            ->where('peranan_pengesah', 'PENGERUSI')
+            ->where('status', 'DISAHKAN')
+            ->exists() : false;
+        $sahP1 = $mesyuarat ? SurauKewanganPengesahan::where('agm_mesyuarat_id', $mesyuarat->id)
+            ->where('jenis_laporan', 'PENYATA_TAHUNAN')
+            ->where('peranan_pengesah', 'PEMERIKSA_1')
+            ->whereIn('status', ['DIPERAKUKAN', 'DISAHKAN'])
+            ->exists() : false;
+        $sahP2 = $mesyuarat ? SurauKewanganPengesahan::where('agm_mesyuarat_id', $mesyuarat->id)
+            ->where('jenis_laporan', 'PENYATA_TAHUNAN')
+            ->where('peranan_pengesah', 'PEMERIKSA_2')
+            ->whereIn('status', ['DIPERAKUKAN', 'DISAHKAN'])
+            ->exists() : false;
+
+        if (!$sahPengerusi) {
+            $belum[] = 'Pengerusi Surau';
+        }
+        if (!$sahP1) {
+            $belum[] = 'Pemeriksa Kira-Kira 1';
+        }
+        if (!$sahP2) {
+            $belum[] = 'Pemeriksa Kira-Kira 2';
+        }
+
+        if (!empty($belum)) {
+            abort(403, "Penyata Kewangan Tahunan {$tahun} belum boleh dicetak. Semua proses pengesahan dan perakuan audit mesti diselesaikan terlebih dahulu (Belum selesai: " . implode(', ', $belum) . ").");
         }
 
         $data = $this->sediakanDataPenyata($mesyuarat, $surau, $tahun);
@@ -517,6 +556,10 @@ class KewanganBendahariController extends Controller
             ->where('bulan_tahun', $bulan)
             ->where('peranan_pengesah', 'PENGERUSI')
             ->first();
+
+        if (!$pengesahan || $pengesahan->status !== 'DISAHKAN') {
+            abort(403, "Laporan Aliran Tunai bulan {$bulan} belum boleh dicetak. Ia hanya boleh dicetak selepas dihantar oleh Bendahari dan disahkan oleh Pengerusi Surau.");
+        }
 
         $transaksiList = $surau->transaksiKewangan()
             ->whereRaw("DATE_FORMAT(tarikh, '%Y-%m') = ?", [$bulan])

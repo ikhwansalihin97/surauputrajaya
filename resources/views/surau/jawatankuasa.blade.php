@@ -21,7 +21,13 @@
                 <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
                 <small class="text-white-50">
                     Sesi AGM <strong class="text-white">{{ ($sesiDilihat ?? $sesi)->label }}</strong>
-                    &bull; Perubahan disimpan terus dan direkodkan dalam log aktiviti.
+                    @if($sesiDilihat && $sesiDilihat->id === $sesi->id && ($bil1?->status_pengesahan === 'DISAHKAN'))
+                        &bull; Senarai AJK Rasmi Yang Ditauliahkan Oleh JAWI (Baca Sahaja).
+                    @elseif($sesiDilihat)
+                        &bull; Paparan Rekod Senarai AJK Surau (Baca Sahaja).
+                    @else
+                        &bull; Perubahan disimpan terus dan direkodkan dalam log aktiviti.
+                    @endif
                 </small>
             </div>
         </div>
@@ -66,9 +72,30 @@
     @endif
 
     @if($sesiDilihat)
-        <div class="alert alert-info border-0 shadow-sm small mb-3">
-            <i class="fa-solid fa-lock me-1"></i> Senarai AJK sesi terdahulu ({{ $sesiDilihat->label }}) untuk rujukan sahaja.
-        </div>
+        @if($sesiDilihat->id === $sesi->id && ($bil1?->status_pengesahan === 'DISAHKAN'))
+            <div class="alert alert-success border-0 shadow-sm small mb-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+                <div>
+                    <i class="fa-solid fa-stamp me-1"></i>
+                    <strong>Senarai AJK Rasmi Ditauliahkan JAWI:</strong> Pelantikan AJK sesi <strong>{{ $sesiDilihat->label }}</strong> telah disahkan oleh JAWI
+                    @if($bil1->surat_no_rujukan)
+                        (No. Rujukan Surat: <strong class="font-monospace">{{ $bil1->surat_no_rujukan }}</strong>)
+                    @endif
+                    dan dikunci untuk tujuan rekod rasmi.
+                </div>
+                <a href="{{ route('surau.agm.pengesahan.surat', $bil1) }}" target="_blank" class="btn btn-sm btn-success fw-bold text-nowrap shadow-sm">
+                    <i class="fa-solid fa-file-pdf me-1"></i> Cetak Surat Pentauliahan
+                </a>
+            </div>
+        @elseif($sesiDilihat->id === $sesi->id && ($bil1?->status_pengesahan === 'MENUNGGU'))
+            <div class="alert alert-warning border-0 shadow-sm small mb-3">
+                <i class="fa-solid fa-hourglass-half me-1"></i>
+                Senarai AJK sesi <strong>{{ $sesiDilihat->label }}</strong> sedang menunggu pengesahan rasmi JAWI dan dikunci sementara waktu.
+            </div>
+        @else
+            <div class="alert alert-info border-0 shadow-sm small mb-3">
+                <i class="fa-solid fa-lock me-1"></i> Senarai AJK sesi terdahulu ({{ $sesiDilihat->label }}) untuk rujukan sahaja.
+            </div>
+        @endif
         <div class="card border-0 shadow-sm rounded-3 mb-4">
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0 small">
@@ -91,9 +118,22 @@
                 </table>
             </div>
         </div>
-        <a href="{{ route('surau.jawatankuasa.edit') }}" class="btn btn-light border fw-semibold">
-            <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Sesi Semasa
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            @if($sesiDilihat->id !== $sesi->id)
+                <a href="{{ route('surau.jawatankuasa.edit') }}" class="btn btn-light border fw-semibold">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Sesi Semasa
+                </a>
+            @else
+                <a href="{{ route('dashboard') }}" class="btn btn-light border fw-semibold">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Dashboard
+                </a>
+                @if($bil1)
+                    <a href="{{ route('surau.agm.keputusan.index', $bil1) }}" class="btn btn-outline-primary fw-semibold">
+                        <i class="fa-solid fa-people-roof me-1"></i> Lihat Keputusan AGM Bil. 1
+                    </a>
+                @endif
+            @endif
+        </div>
     @else
         @include('surau._borang-ajk', [
             'kembaliUrl' => route('dashboard'),

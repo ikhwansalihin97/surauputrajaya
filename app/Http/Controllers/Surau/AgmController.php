@@ -52,7 +52,9 @@ class AgmController extends Controller
             'bilangan' => $bilangan,
         ]);
 
-        return view('surau.agm.form', compact('surau', 'mesyuarat', 'tahunMula', 'sesiSedia', 'sekatMasaHadapan'));
+        $bil1PerluKewangan = collect(array_keys($sesiSedia))->contains(fn ($thn) => (int) $thn < (int) $tahunMula);
+
+        return view('surau.agm.form', compact('surau', 'mesyuarat', 'tahunMula', 'sesiSedia', 'sekatMasaHadapan', 'bil1PerluKewangan'));
     }
 
     /**
@@ -162,8 +164,9 @@ class AgmController extends Controller
         $this->authorizeMesyuarat($surau, $mesyuarat);
         $tahunMula = $mesyuarat->sesi->tahun_mula;
         $sesiSedia = $this->sesiSedia($surau);
+        $bil1PerluKewangan = $mesyuarat->perluLaporanKewangan();
 
-        return view('surau.agm.form', compact('surau', 'mesyuarat', 'tahunMula', 'sesiSedia'));
+        return view('surau.agm.form', compact('surau', 'mesyuarat', 'tahunMula', 'sesiSedia', 'bil1PerluKewangan'));
     }
 
     public function update(Request $request, SurauAgmMesyuarat $mesyuarat)
@@ -201,6 +204,14 @@ class AgmController extends Controller
 
         $sesi  = $mesyuarat->sesi;
         $label = "Bil. {$mesyuarat->bilangan} ({$mesyuarat->tahun}) sesi {$sesi->label}";
+
+        if ($mesyuarat->dikunciPengesahan()) {
+            $sebab = $mesyuarat->status_pengesahan === 'DISAHKAN'
+                ? 'telah disahkan oleh JAWI'
+                : 'sedang menunggu pengesahan JAWI';
+            return redirect()->route('surau.agm.index')
+                ->with('error', "Mesyuarat {$label} tidak boleh dipadam kerana {$sebab}.");
+        }
 
         // Tentukan tahun-tahun kewangan yang terlibat dalam sesi ini (cth: 2020, 2021)
         $tahunMula = (int) $sesi->tahun_mula;
@@ -286,6 +297,11 @@ class AgmController extends Controller
     {
         $surau = $this->activeSurau();
         abort_unless((int) $sesi->surau_id === (int) $surau->id, 403, 'Sesi ini bukan milik surau anda.');
+
+        if ($sesi->mesyuarat()->whereIn('status_pengesahan', ['DISAHKAN', 'MENUNGGU'])->exists()) {
+            return redirect()->route('surau.agm.index')
+                ->with('error', "Sesi {$sesi->label} tidak boleh dipadam kerana mengandungi rekod mesyuarat yang telah disahkan atau sedang menunggu pengesahan JAWI.");
+        }
 
         // Tentukan tahun-tahun kewangan yang terlibat dalam sesi ini (cth: 2020, 2021)
         $tahunMula = (int) $sesi->tahun_mula;

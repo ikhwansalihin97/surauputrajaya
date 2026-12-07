@@ -62,6 +62,7 @@
                     </span>
                     @php
                         $bil1 = $sesi->mesyuarat->firstWhere('bilangan', 1);
+                        $sesiDikunciJawi = $sesi->mesyuarat->contains(fn ($mesy) => $mesy->dikunciPengesahan());
                     @endphp
                     @if($semasa)
                         @if($bil1 && $bil1->kehadiran_count > 0)
@@ -74,13 +75,15 @@
                             <i class="fa-solid fa-users me-1"></i> Lihat AJK
                         </a>
                     @endif
-                    <form action="{{ route('surau.agm.sesi.destroy', $sesi) }}" method="POST" class="form-padam-sesi d-inline" data-label="Sesi {{ $sesi->label }}">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold" title="Padam Sesi &amp; Bersihkan Draf Kewangan">
-                            <i class="fa-solid fa-trash-can me-1"></i> Padam Sesi
-                        </button>
-                    </form>
+                    @unless($sesiDikunciJawi)
+                        <form action="{{ route('surau.agm.sesi.destroy', $sesi) }}" method="POST" class="form-padam-sesi d-inline" data-label="Sesi {{ $sesi->label }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold" title="Padam Sesi &amp; Bersihkan Draf Kewangan">
+                                <i class="fa-solid fa-trash-can me-1"></i> Padam Sesi
+                            </button>
+                        </form>
+                    @endunless
                 </div>
             </div>
             <div class="card-body p-3 p-md-4">
@@ -99,11 +102,6 @@
                                             <a href="{{ route('surau.agm.pengesahan.index', $m) }}" class="badge {{ $cls }} text-decoration-none" title="Lihat status pengesahan JAWI">
                                                 <i class="fa-solid {{ $ikon }} me-1"></i>{{ $lbl }}
                                             </a>
-                                            <form action="{{ route('surau.agm.destroy', $m) }}" method="POST" class="form-padam-agm d-inline" data-label="Bil. {{ $bil }} ({{ $m->tahun }}) sesi {{ $sesi->label }}">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-outline-danger p-1 px-2" title="Padam Rekod Mesyuarat"><i class="fa-solid fa-trash"></i></button>
-                                            </form>
                                         </div>
                                     @elseif($m)
                                         <div class="d-flex gap-1">

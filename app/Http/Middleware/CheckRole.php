@@ -20,6 +20,19 @@ class CheckRole
             return redirect()->route('login');
         }
 
+        // Akaun yang telah dinyahaktifkan / ditarik balik akses tidak dibenarkan meneruskan sesi
+        if (!auth()->user()->is_active) {
+            auth()->logout();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
+            return redirect()->route('login')->withErrors([
+                'email' => 'Akaun anda telah dinyahaktifkan atau akses anda telah ditarik balik.',
+            ]);
+        }
+
         $activeRole = session('active_role') ?? auth()->user()->roles->first()?->slug;
         if ($activeRole && !session()->has('active_role')) {
             session(['active_role' => $activeRole]);

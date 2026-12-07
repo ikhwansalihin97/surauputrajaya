@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Surau;
 use App\Http\Controllers\Controller;
 use App\Models\Surau;
 use App\Models\SurauAgmMesyuarat;
+use App\Models\SurauPertukaranPentadbir;
 use App\Services\PengesahanAgmService;
 use App\Services\PertukaranPentadbirService;
 use App\Services\SuratPentauliahanService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -33,12 +35,13 @@ class PengesahanAgmController extends Controller
 
         $mesyuarat->load(['sesi', 'pengesahan.penghantar', 'pengesahan.penyemak']);
         $surau->load('user');
-        $pertukaran = $mesyuarat->bilangan === 1
-            ? $mesyuarat->pertukaranPentadbir()->with('kepada')->first()
-            : null;
+        $semuaPertukaran = $mesyuarat->bilangan === 1
+            ? $mesyuarat->pertukaranPentadbir()->with(['kepada', 'dari'])->orderBy('id')->get()
+            : collect();
+        $pertukaran = $semuaPertukaran->firstWhere('surau_user_jawatan', 'Pentadbir Surau');
         $bolehPilihSemula = $this->bolehPilihSemula($mesyuarat);
 
-        return view('surau.agm.pengesahan', compact('surau', 'mesyuarat', 'pertukaran', 'bolehPilihSemula'));
+        return view('surau.agm.pengesahan', compact('surau', 'mesyuarat', 'pertukaran', 'semuaPertukaran', 'bolehPilihSemula'));
     }
 
     public function hantar(SurauAgmMesyuarat $mesyuarat)
@@ -59,16 +62,24 @@ class PengesahanAgmController extends Controller
         return $surat->pdf($mesyuarat)->stream($surat->namaFail($mesyuarat));
     }
 
-    public function hantarSemulaSerahTugas(SurauAgmMesyuarat $mesyuarat)
+    public function hantarSemulaSerahTugas(Request $request, SurauAgmMesyuarat $mesyuarat)
     {
         $surau = $this->authorizeMesyuarat($mesyuarat);
-        $p = $surau->pertukaranMenunggu();
+        $pertukaranId = $request->input('pertukaran_id');
+        $p = $pertukaranId
+            ? SurauPertukaranPentadbir::where('id', $pertukaranId)
+                ->where('surau_id', $surau->id)
+                ->where('agm_mesyuarat_id', $mesyuarat->id)
+                ->where('status', 'MENUNGGU')
+                ->first()
+            : $surau->pertukaranMenunggu();
+
         abort_unless($p && (int) $p->agm_mesyuarat_id === (int) $mesyuarat->id, 404);
 
         $this->pertukaran->hantarSemula($p);
 
         return redirect()->route('surau.agm.pengesahan.index', $mesyuarat)
-            ->with('success', "Permintaan serah tugas telah dihantar semula ke {$p->calon_email}.");
+            ->with('success', "Permintaan serah tugas ({$p->labelPerananSistem()}) telah dihantar semula ke {$p->calon_email}.");
     }
 
     /** Batal serah tugas / pilih semula selepas serah tugas ditolak atau tamat tempoh */
@@ -77,7 +88,7 @@ class PengesahanAgmController extends Controller
         $this->authorizeMesyuarat($mesyuarat);
         abort_unless($this->bolehPilihSemula($mesyuarat), 409, 'Pilihan Pentadbir Surau tidak boleh dibuka semula.');
 
-        $p = $mesyuarat->pertukaranPentadbir()->first();
+        $p = $mesyuarat->pertukaranPentadbir()->where('surau_user_jawatan', 'Pentadbir Surau')->first();
         $sebab = match (true) {
             $p?->status === 'DITOLAK'                         => "Serah tugas ditolak oleh {$p->calon_nama}.",
             $p?->status === 'MENUNGGU' && $p->telahTamat()    => "Permintaan serah tugas kepada {$p->calon_nama} telah tamat tempoh.",
@@ -98,7 +109,7 @@ class PengesahanAgmController extends Controller
             || $mesyuarat->pengesahanTerkini?->pentadbir_pilihan !== 'BAHARU') {
             return false;
         }
-        $p = $mesyuarat->pertukaranPentadbir()->first();
+        $p = $mesyuarat->pertukaranPentadbir()->where('surau_user_jawatan', 'Pentadbir Surau')->first();
 
         return !$p || in_array($p->status, ['MENUNGGU', 'DITOLAK', 'DIBATALKAN'], true);
     }

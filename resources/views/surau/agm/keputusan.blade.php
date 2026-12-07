@@ -5,6 +5,7 @@
 @php
     $sesi  = $mesyuarat->sesi;
     $bil1  = $mesyuarat->bilangan === 1;
+    $perluKewangan = $mesyuarat->perluLaporanKewangan();
     $pentadbirSemasa = $surau->user;
     $emelSemasa = strtolower((string) $pentadbirSemasa?->email);
     // E-mel AJK yang sudah mempunyai akaun dalam sistem
@@ -130,13 +131,13 @@
         <div class="card-header bg-white py-3" style="border-bottom:2px solid #eff6ff;">
             <div class="fw-bold"><i class="fa-solid fa-file-pdf me-2 text-danger"></i>A. Dokumen Mesyuarat</div>
             <div class="small text-muted mt-1">
-                {{ $bil1 ? 'Minit Mesyuarat Agung Tahunan.' : 'Minit Mesyuarat Agung Tahunan dan Laporan Kewangan yang Telah Diaudit.' }}
+                {{ $perluKewangan ? 'Minit Mesyuarat Agung Tahunan dan Laporan Kewangan yang Telah Diaudit.' : 'Minit Mesyuarat Agung Tahunan (kali pertama tanpa laporan kewangan).' }}
             </div>
         </div>
         <div class="card-body p-4">
             <div class="row g-4">
                 {{-- 1. BAHAGIAN MINIT MESYUARAT (MUAT NAIK FAIL) --}}
-                <div class="{{ $bil1 ? 'col-12' : 'col-md-6' }}">
+                <div class="{{ $perluKewangan ? 'col-md-6' : 'col-12' }}">
                     <div class="card border rounded-3 h-100 shadow-sm bg-white overflow-hidden">
                         {{-- Header Kad --}}
                         <div class="card-header bg-white py-3 px-3 border-bottom d-flex justify-content-between align-items-center">
@@ -203,20 +204,16 @@
                     </div>
                 </div>
 
-                {{-- 2. BAHAGIAN LAPORAN KEWANGAN (KHAS UNTUK BIL. 2 - DIJANA & DIAUDIT DARI MODUL KEWANGAN V2) --}}
-                @if(!$bil1)
+                {{-- 2. BAHAGIAN LAPORAN KEWANGAN (UNTUK BIL. 2 DAN BIL. 1 SESI SETERUSNYA) --}}
+                @if($perluKewangan)
                     @php
-                        $tahunKewangan = $mesyuarat->tahunKewangan();
-                        $penyataV2 = \App\Models\SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)->where('tahun', $tahunKewangan)->first();
-                        $pengerusiLulus = $penyataV2 && $penyataV2->status_pengerusi === 'DISAHKAN';
-                        $p1Lulus = $penyataV2 && in_array($penyataV2->status_pemeriksa_1, ['DIPERAKUKAN', 'DISAHKAN']);
-                        $p2Lulus = $penyataV2 && in_array($penyataV2->status_pemeriksa_2, ['DIPERAKUKAN', 'DISAHKAN']);
-                        $lengkapAudit = $pengerusiLulus && $p1Lulus && $p2Lulus;
-                        $bilPenyataBankV2 = \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
-                            ->where('bulan_tahun', 'like', "{$tahunKewangan}-%")
-                            ->whereNotNull('fail_penyata_bank_path')
-                            ->count();
-                        $adaPenyataBank = $bilPenyataBankV2 > 0;
+                        $tahunKewangan = $ringkasanKewangan['tahun_kewangan'] ?? $mesyuarat->tahunKewangan();
+                        $pengerusiLulus = $ringkasanKewangan['pengerusi_lulus'] ?? false;
+                        $p1Lulus = $ringkasanKewangan['p1_lulus'] ?? false;
+                        $p2Lulus = $ringkasanKewangan['p2_lulus'] ?? false;
+                        $lengkapAudit = $ringkasanKewangan['lengkap_audit'] ?? false;
+                        $jumlahBulanWajibBank = $ringkasanKewangan['jumlah_bulan_wajib_bank'] ?? 12;
+                        $bilPenyataBankV2 = $ringkasanKewangan['bil_penyata_bank'] ?? 0;
                         $bolehUbahKew = $mesyuarat->bolehUbah('laporan_kewangan');
                     @endphp
 
@@ -278,15 +275,30 @@
                                         <div class="d-flex flex-column gap-2">
                                             <div class="d-flex justify-content-between align-items-center">
                                                 <span class="text-secondary">
-                                                    <i class="fa-solid fa-building-columns me-1.5 text-muted" style="width: 14px;"></i> Penyata Bank (12 Bulan)
+                                                    <i class="fa-solid fa-building-columns me-1.5 text-muted" style="width: 14px;"></i>
+                                                    Penyata Bank {{ $jumlahBulanWajibBank > 0 ? "({$jumlahBulanWajibBank} Bulan)" : '' }}
                                                 </span>
-                                                @if($adaPenyataBank)
+                                                @if($jumlahBulanWajibBank > 0)
+                                                    @if($bilPenyataBankV2 >= $jumlahBulanWajibBank)
+                                                        <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                                            <i class="fa-solid fa-check me-1"></i> {{ $bilPenyataBankV2 }}/{{ $jumlahBulanWajibBank }} Bulan
+                                                        </span>
+                                                    @elseif($bilPenyataBankV2 > 0)
+                                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                                            <i class="fa-solid fa-clock me-1"></i> {{ $bilPenyataBankV2 }}/{{ $jumlahBulanWajibBank }} Bulan
+                                                        </span>
+                                                    @else
+                                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                                            <i class="fa-solid fa-xmark me-1"></i> Belum Dimuat Naik
+                                                        </span>
+                                                    @endif
+                                                @elseif($bilPenyataBankV2 > 0)
                                                     <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                                        <i class="fa-solid fa-check me-1"></i> {{ $bilPenyataBankV2 }}/12 Bulan
+                                                        <i class="fa-solid fa-check me-1"></i> {{ $bilPenyataBankV2 }} Fail
                                                     </span>
                                                 @else
-                                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
-                                                        <i class="fa-solid fa-xmark me-1"></i> Belum Dimuat Naik
+                                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                                        <i class="fa-solid fa-minus me-1"></i> Tiada Akaun Bank Aktif
                                                     </span>
                                                 @endif
                                             </div>
@@ -391,7 +403,7 @@
                         <ul class="mb-0 ps-3 text-secondary">
                             <li><strong>Jawatan Wajib Sistem:</strong> Pengerusi, Setiausaha (Pentadbir Surau), Bendahari, dan Pemeriksa Kira-Kira 1 & 2 telah ditetapkan secara automatik sebagai pengguna sistem bagi membolehkan fungsi pentadbiran surau, rekod tunai, pengesahan digital, dan audit dwi-pemeriksa.</li>
                             <li><strong>Ahli Jawatankuasa Lain (Pilihan):</strong> Pentadbir surau boleh menanda kotak <em>"Daftar Sebagai Pengguna Berdaftar Sistem"</em> pada mana-mana AJK lain (seperti Setiausaha atau AJK) jika mereka memerlukan akses ke dalam sistem.</li>
-                            <li>Akaun dan e-mel pengaktifan akan dijana secara automatik selepas Mesyuarat Agung Bil. 1 ini disahkan oleh JAWI.</li>
+                            <li><strong>Penjanaan &amp; Penarikan Akses Automatik:</strong> Akaun dan e-mel pengaktifan bagi AJK baharu dijana secara automatik selepas Mesyuarat Agung Bil. 1 ini disahkan oleh JAWI, manakala akses pegawai sesi terdahulu yang digantikan (Pengerusi, Setiausaha, Bendahari, Pemeriksa Kira-Kira 1 &amp; 2, serta AJK sistem) akan dinyahaktif secara automatik selepas pengesahan atau serah tugas selesai.</li>
                         </ul>
                     </div>
                 </div>
@@ -415,8 +427,9 @@
             </div>
         @endif
 
-        {{-- ── D. PENTADBIR SURAU (AUTOMATIK KEPADA SETIAUSAHA) ── --}}
+        {{-- ── C. PERALIHAN AKSES & SERAH TUGAS PEGAWAI SISTEM (5 JAWATAN UTAMA) ── --}}
         @php
+            $pertukaran = $mesyuarat->pertukaranPentadbirTerkini;
             $setiausaha = $ajkSesi->firstWhere('jawatan', 'Setiausaha');
             $emelSetiausaha = strtolower(trim((string) ($setiausaha?->email ?? '')));
             $namaSetiausaha = strtolower(trim((string) ($setiausaha?->nama ?? '')));
@@ -426,79 +439,171 @@
             // Sama jika nama sama ATAU (e-mel sama jika kedua-duanya ada)
             $samaPentadbir = ($namaSetiausaha !== '' && $namaSetiausaha === $namaSemasa)
                           || ($emelSetiausaha !== '' && $emelSemasa !== '' && $emelSetiausaha === $emelSemasa);
+
+            $adalahBaharu = $ubahPentadbir
+                ? !$samaPentadbir
+                : ($mesyuarat->pentadbir_pilihan === 'BAHARU');
+
+            $calonRekod = is_array($mesyuarat->pentadbir_calon) ? $mesyuarat->pentadbir_calon : [];
+            $calonNama = $calonRekod['nama'] ?? $setiausaha?->nama ?? '-';
+            $calonEmel = $calonRekod['email'] ?? $setiausaha?->email ?? '';
+            $calonTel  = $calonRekod['no_tel'] ?? $setiausaha?->no_tel ?? '';
+
+            $senaraiPeralihan = $peralihanPegawai['senarai'] ?? [];
+            $sesiTerdahulu = $peralihanPegawai['sesi_terdahulu'] ?? null;
+            $ajkTambahanSistem = $peralihanPegawai['ajk_tambahan_sistem'] ?? collect();
         @endphp
         <div class="card border-0 shadow-sm rounded-3 mb-4" id="pentadbir">
             <div class="card-header bg-white py-3" style="border-bottom:2px solid #eff6ff;">
-                <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                     <div>
-                        <div class="fw-bold"><i class="fa-solid fa-user-shield me-2 text-primary"></i>D. Pentadbir Surau</div>
+                        <div class="fw-bold"><i class="fa-solid fa-user-shield me-2 text-primary"></i>C. Peralihan Akses &amp; Serah Tugas Pegawai Sistem</div>
                         <div class="small text-muted mt-1">
-                            Pentadbir Surau diselaraskan secara automatik kepada <strong>Setiausaha Surau</strong> yang dilantik dalam Mesyuarat Agung ini.
+                            Ringkasan pertukaran dan penyelarasan akses bagi kesemua <strong>5 jawatan utama sistem</strong> (Setiausaha sebagai Pentadbir Surau, Pengerusi, Bendahari, Pemeriksa Kira-Kira 1 &amp; 2).
                         </div>
                     </div>
                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                        <i class="fa-solid fa-robot me-1"></i>Automatik: Setiausaha
+                        <i class="fa-solid fa-users-gear me-1"></i>5 Jawatan Utama Sistem
                     </span>
                 </div>
             </div>
             <div class="card-body p-4">
                 @include('surau.agm._status-item', ['item' => 'pentadbir'])
 
-                @if(!$setiausaha)
-                    <div class="alert alert-warning border-0 small mb-0">
-                        <i class="fa-solid fa-triangle-exclamation me-1"></i> Maklumat Setiausaha belum direkodkan di Bahagian B. Sila lengkapkan dan simpan senarai AJK terlebih dahulu.
-                    </div>
-                @elseif($samaPentadbir)
-                    {{-- KES 1: Nama / Emel Setiausaha sama dengan Pentadbir Surau semasa -> KEKAL (Tiada serahan tugas) --}}
-                    <div class="p-3 bg-light rounded-3 border">
-                        <div class="d-flex align-items-center gap-3">
-                            <div class="text-success fs-3">
-                                <i class="fa-solid fa-circle-check"></i>
-                            </div>
-                            <div class="small">
-                                <div class="fw-bold text-success mb-1">
-                                    Kekalkan Pentadbir Surau Semasa (Tiada Penyerahan Tugas Diperlukan)
-                                </div>
+                {{-- 1. SOROTAN SERAH TUGAS PENTADBIR SURAU (SETIAUSAHA) --}}
+                @if($pertukaran && $pertukaran->status === 'DITERIMA')
+                    <div class="p-3 bg-success bg-opacity-10 border border-success-subtle rounded-3 mb-4">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="text-success fs-4 mt-0.5"><i class="fa-solid fa-circle-check"></i></div>
+                            <div class="small w-100">
+                                <div class="fw-bold text-success mb-1">Serah Tugas Pentadbir Surau (Setiausaha) Telah Selesai</div>
                                 <div class="text-secondary">
-                                    Pentadbir Surau semasa, <strong>{{ $pentadbirSemasa?->name }}</strong> ({{ $pentadbirSemasa?->email }}), telah dilantik semula sebagai <strong>Setiausaha Surau</strong> bagi sesi ini. Akses pentadbir surau sedia ada akan terus dikekalkan tanpa memerlukan sebarang proses serah tugas.
+                                    <strong>{{ $pertukaran->kepada?->name ?? $pertukaran->calon_nama }}</strong> telah menerima pelantikan daripada <strong>{{ $pertukaran->dari?->name ?? '-' }}</strong>
+                                    @if($pertukaran->diputuskan_at)
+                                        pada <strong>{{ $pertukaran->diputuskan_at->format('d/m/Y, h:i A') }}</strong>
+                                    @endif.
+                                    Akses pentadbir surau terdahulu telah dinyahaktif secara automatik.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @elseif($pertukaran && $pertukaran->status === 'MENUNGGU')
+                    <div class="p-3 bg-warning bg-opacity-10 border border-warning-subtle rounded-3 mb-4">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="text-warning-emphasis fs-4 mt-0.5"><i class="fa-solid fa-hourglass-half"></i></div>
+                            <div class="small w-100">
+                                <div class="fw-bold text-warning-emphasis mb-1">Menunggu Penerimaan Serah Tugas Pentadbir Surau (Setiausaha)</div>
+                                <div class="text-secondary">
+                                    Permintaan serah tugas telah dihantar kepada <strong>{{ $pertukaran->calon_nama }}</strong> ({{ $pertukaran->calon_email }})
+                                    @if($pertukaran->tamat_at)
+                                        dan perlu diterima sebelum <strong>{{ $pertukaran->tamat_at->format('d/m/Y') }}</strong>
+                                    @endif.
+                                    Pentadbir semasa (<strong>{{ $pertukaran->dari?->name ?? $pentadbirSemasa?->name ?? '-' }}</strong>) kekal mempunyai akses sehingga serah tugas diterima.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @elseif(!$setiausaha && !$adalahBaharu)
+                    <div class="alert alert-warning border-0 small mb-4">
+                        <i class="fa-solid fa-triangle-exclamation me-1"></i> Maklumat Setiausaha belum direkodkan di Bahagian B. Sila lengkapkan senarai AJK terlebih dahulu.
+                    </div>
+                @elseif(!$adalahBaharu)
+                    <div class="p-3 bg-light rounded-3 border mb-4">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="text-success fs-4"><i class="fa-solid fa-circle-check"></i></div>
+                            <div class="small">
+                                <div class="fw-bold text-success mb-1">Pentadbir Surau Semasa Dikekalkan (Setiausaha Sama)</div>
+                                <div class="text-secondary">
+                                    <strong>{{ $pentadbirSemasa?->name }}</strong> ({{ $pentadbirSemasa?->email }}) kekal sebagai Setiausaha &amp; Pentadbir Surau bagi sesi {{ $sesi->label }}. Tiada serah tugas diperlukan.
                                 </div>
                             </div>
                         </div>
                     </div>
                 @else
-                    {{-- KES 2: Nama / Emel Setiausaha berbeza dengan Pentadbir Surau semasa -> BAHARU (Serahan tugas berlaku) --}}
-                    <div class="p-3 bg-primary bg-opacity-10 border border-primary-subtle rounded-3">
+                    <div class="p-3 bg-primary bg-opacity-10 border border-primary-subtle rounded-3 mb-4">
                         <div class="d-flex align-items-start gap-3">
-                            <div class="text-primary fs-3 mt-1">
-                                <i class="fa-solid fa-arrows-rotate"></i>
-                            </div>
+                            <div class="text-primary fs-4 mt-0.5"><i class="fa-solid fa-arrows-rotate"></i></div>
                             <div class="small w-100">
-                                <div class="fw-bold text-primary mb-1">
-                                    Penyerahan Tugas Pentadbir Surau Baharu
-                                </div>
-                                <div class="text-secondary mb-3">
-                                    Setiausaha Surau yang dilantik (<strong>{{ $setiausaha->nama }}</strong>) berbeza daripada pentadbir surau semasa (<strong>{{ $pentadbirSemasa?->name }}</strong>). Oleh itu, penyerahan tugas pentadbir surau akan dilaksanakan secara automatik kepada Setiausaha.
-                                </div>
-                                <div class="row g-2 p-3 bg-white rounded-2 border mb-2">
-                                    <div class="col-sm-6">
-                                        <div class="text-muted small fw-semibold" style="font-size:0.75rem; letter-spacing:0.05em;">PENTADBIR SURAU SEMASA</div>
-                                        <div class="fw-bold mt-1">{{ $pentadbirSemasa?->name ?? '-' }}</div>
-                                        <div class="text-muted small">{{ $pentadbirSemasa?->email }}</div>
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <div class="text-primary small fw-semibold" style="font-size:0.75rem; letter-spacing:0.05em;">CALON PENTADBIR BAHARU (SETIAUSAHA)</div>
-                                        <div class="fw-bold text-primary mt-1">{{ $setiausaha->nama }} <span class="badge bg-primary-subtle text-primary border ms-1">Setiausaha</span></div>
-                                        <div class="text-muted small">{{ $setiausaha->email ?: 'Tiada e-mel' }} &bull; {{ $setiausaha->no_tel }}</div>
-                                    </div>
-                                </div>
-                                <div class="text-muted" style="font-size:0.8rem;">
-                                    <i class="fa-solid fa-circle-info me-1 text-primary"></i>
-                                    Permintaan serah tugas akaun pentadbir hanya akan dihantar kepada <strong>{{ $setiausaha->nama }}</strong> ({{ $setiausaha->email }}) selepas keputusan mesyuarat ini <strong>diluluskan oleh JAWI</strong>. Pentadbir semasa kekal mempunyai akses sehingga pentadbir baharu menerima serah tugas tersebut.
+                                <div class="fw-bold text-primary mb-1">Serah Tugas Pentadbir Surau Baharu Dijadualkan</div>
+                                <div class="text-secondary">
+                                    Pelantikan Setiausaha baharu (<strong>{{ $calonNama }}</strong>{{ $calonEmel ? ' — ' . $calonEmel : '' }}) berbeza daripada pentadbir semasa (<strong>{{ $pentadbirSemasa?->name ?? '-' }}</strong>). Permintaan serah tugas akan dihantar selepas mesyuarat ini <strong>disahkan oleh JAWI</strong>.
                                 </div>
                             </div>
                         </div>
                     </div>
                 @endif
+
+                {{-- 2. JADUAL PERALIHAN AKSES KESEMUA 5 JAWATAN UTAMA --}}
+                <div class="table-responsive border rounded-3">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light text-secondary">
+                            <tr>
+                                <th class="ps-3 py-2.5" style="min-width: 180px;">Jawatan Sistem</th>
+                                <th class="py-2.5" style="min-width: 210px;">
+                                    Pegawai Terdahulu
+                                    @if($sesiTerdahulu)
+                                        <span class="fw-normal text-muted">(Sesi {{ $sesiTerdahulu->label }})</span>
+                                    @endif
+                                </th>
+                                <th class="py-2.5" style="min-width: 210px;">Pegawai Baharu <span class="fw-normal text-muted">(Sesi {{ $sesi->label }})</span></th>
+                                <th class="pe-3 py-2.5" style="min-width: 230px;">Status Peralihan Akses</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($senaraiPeralihan as $row)
+                                <tr>
+                                    <td class="ps-3 py-3">
+                                        <div class="fw-bold text-dark">{{ $row['jawatan'] }}</div>
+                                        <div class="text-muted" style="font-size: 0.75rem;">{{ $row['peranan'] }}</div>
+                                    </td>
+                                    <td class="py-3">
+                                        @if(!empty($row['lama_nama']))
+                                            <div class="fw-semibold text-dark">{{ $row['lama_nama'] }}</div>
+                                            @if(!empty($row['lama_emel']))
+                                                <div class="text-muted" style="font-size: 0.75rem;">{{ $row['lama_emel'] }}</div>
+                                            @endif
+                                        @else
+                                            <span class="text-muted fst-italic">Tiada rekod terdahulu (Pelantikan pertama)</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-3">
+                                        @if(!empty($row['baharu_nama']))
+                                            <div class="fw-semibold text-dark">{{ $row['baharu_nama'] }}</div>
+                                            @if(!empty($row['baharu_emel']) || !empty($row['baharu_tel']))
+                                                <div class="text-muted" style="font-size: 0.75rem;">
+                                                    {{ $row['baharu_emel'] ?: 'Tiada e-mel' }}@if(!empty($row['baharu_tel'])) &bull; {{ $row['baharu_tel'] }}@endif
+                                                </div>
+                                            @endif
+                                        @else
+                                            <span class="text-danger fst-italic">Belum direkodkan di Bahagian B</span>
+                                        @endif
+                                    </td>
+                                    <td class="pe-3 py-3">
+                                        <span class="badge border {{ $row['status_kelas'] }} text-wrap text-start lh-sm py-1.5 px-2">
+                                            <i class="fa-solid {{ $row['status_ikon'] }} me-1"></i>{{ $row['status_label'] }}
+                                        </span>
+                                        @if(!empty($row['nota']))
+                                            <div class="text-muted mt-1" style="font-size: 0.73rem;">{{ $row['nota'] }}</div>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                @if($ajkTambahanSistem->isNotEmpty())
+                    <div class="mt-3 p-2.5 bg-light rounded-2 border small text-secondary">
+                        <i class="fa-solid fa-user-check text-primary me-1"></i>
+                        <strong>Pengguna Sistem Tambahan (AJK Pilihan):</strong>
+                        {{ $ajkTambahanSistem->map(fn ($a) => $a->nama . ' (' . $a->jawatan . ')')->implode(', ') }}.
+                    </div>
+                @endif
+
+                <div class="mt-3 text-muted" style="font-size: 0.78rem;">
+                    <i class="fa-solid fa-circle-info me-1 text-primary"></i>
+                    Bagi kesemua <strong>5 jawatan utama sistem</strong> (Setiausaha/Pentadbir Surau, Pengerusi, Bendahari, Pemeriksa Kira-Kira 1 &amp; 2) yang bertukar atau lantikan baharu, calon perlu log masuk dan klik <strong>Setuju Terima</strong> di halaman Serah Tugas selepas JAWI mengesahkan mesyuarat ini; akses penyandang terdahulu kekal sementara dan akan dinyahaktif secara automatik sebaik sahaja pelantikan diterima.
+                </div>
             </div>
         </div>
     @else
@@ -520,7 +625,11 @@
                         @if($mesyuarat->status_pengesahan === 'PERLU_PEMBETULAN')
                             Hanya item yang dibetulkan akan disemak semula oleh Pentadbir JAWI. Item yang telah diluluskan kekal diluluskan.
                         @else
-                            {{ $bil1 ? 'Minit mesyuarat, senarai AJK dan pilihan Pentadbir Surau' : 'Minit mesyuarat dan laporan kewangan' }}
+                            @if($bil1)
+                                {{ $perluKewangan ? 'Minit mesyuarat, laporan kewangan diaudit, senarai AJK dan pilihan Pentadbir Surau' : 'Minit mesyuarat, senarai AJK dan pilihan Pentadbir Surau' }}
+                            @else
+                                Minit mesyuarat dan laporan kewangan diaudit
+                            @endif
                             akan disemak oleh Pentadbir JAWI.
                         @endif
                         Maklumat tidak boleh diubah semasa disemak.
@@ -609,9 +718,9 @@ document.addEventListener('DOMContentLoaded', function () {
                   '<li><strong>Muka Surat Utama:</strong> Penyata Pendapatan &amp; Perbelanjaan berserta <strong>4 Tandatangan Pegawai</strong> (Baris 1: Bendahari &amp; Pengerusi; Baris 2: Pemeriksa 1 &amp; 2).</li>' +
                   '<li><strong>Lampiran 1:</strong> Senarai terperinci pendapatan mengikut kategori.</li>' +
                   '<li><strong>Lampiran 2:</strong> Senarai terperinci perbelanjaan mengikut kategori.</li>' +
-                  '<li><strong>Lampiran 3:</strong> Rekod penyata bank 12 bulan.</li>' +
+                  '<li><strong>Lampiran 3:</strong> Rekod penyata bank{{ ($ringkasanKewangan['jumlah_bulan_wajib_bank'] ?? 0) > 0 ? ' (' . $ringkasanKewangan['jumlah_bulan_wajib_bank'] . ' bulan aktif)' : '' }}.</li>' +
                   '</ul>' +
-                  '<span class="small text-muted">Fail ini akan disimpan secara automatik sebagai Laporan Kewangan Mesyuarat Agung Tahunan Bil. 2 surau anda.</span>',
+                  '<span class="small text-muted">Fail ini akan disimpan secara automatik sebagai Laporan Kewangan Mesyuarat Agung Tahunan Bil. {{ $mesyuarat->bilangan }} ({{ $mesyuarat->tahun }}) surau anda.</span>',
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#16a34a',

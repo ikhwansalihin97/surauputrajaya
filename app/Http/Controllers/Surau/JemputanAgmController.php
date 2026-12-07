@@ -27,8 +27,9 @@ class JemputanAgmController extends Controller
     {
         $surau = $this->authorizeMesyuarat($mesyuarat);
         $mesyuarat->load(['sesi', 'jemputan']);
+        $rujukanAjk = $mesyuarat->rujukanAjkMesyuarat();
 
-        return view('surau.agm.jemputan', compact('surau', 'mesyuarat'));
+        return view('surau.agm.jemputan', compact('surau', 'mesyuarat', 'rujukanAjk'));
     }
 
     public function store(Request $request, SurauAgmMesyuarat $mesyuarat)
@@ -86,7 +87,8 @@ class JemputanAgmController extends Controller
     }
 
     /**
-     * Masukkan semua senarai AJK bagi sesi AGM berkenaan ke dalam senarai jemputan secara automatik
+     * Masukkan senarai AJK rujukan mesyuarat (AJK Ditauliahkan JAWI atau AJK Penaja kali pertama)
+     * ke dalam senarai jemputan secara automatik.
      */
     public function importAjk(SurauAgmMesyuarat $mesyuarat)
     {
@@ -98,31 +100,33 @@ class JemputanAgmController extends Controller
                 ->with('error', 'Sesi mesyuarat tidak ditemui.');
         }
 
-        $ajkList = SurauCommittee::where('agm_sesi_id', $sesi->id)
-            ->whereNotNull('email')
-            ->where('email', '!=', '')
-            ->get();
+        $rujukanAjk = $mesyuarat->rujukanAjkMesyuarat();
+        if ($rujukanAjk['jenis'] === 'BELUM_DITAULIAH') {
+            return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
+                ->with('error', $rujukanAjk['keterangan']);
+        }
+
+        $ajkList = $rujukanAjk['calon']
+            ->filter(fn ($c) => !empty($c['email']) && filter_var($c['email'], FILTER_VALIDATE_EMAIL))
+            ->values();
 
         if ($ajkList->isEmpty()) {
             return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
-                ->with('error', 'Tiada rekod AJK berserta e-mel dijumpai bagi sesi ini.');
+                ->with('error', "Tiada rekod {$rujukanAjk['label']} berserta e-mel sah dijumpai.");
         }
 
-        $emelSedia = $mesyuarat->jemputan()->pluck('email')->map(fn($e) => strtolower(trim($e)))->all();
+        $emelSedia = $mesyuarat->jemputan()->pluck('email')->map(fn ($e) => strtolower(trim($e)))->all();
         $ditambah = 0;
 
         DB::transaction(function () use ($mesyuarat, $ajkList, $emelSedia, &$ditambah) {
             foreach ($ajkList as $ajk) {
-                $email = strtolower(trim($ajk->email));
-                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    continue;
-                }
+                $email = strtolower(trim($ajk['email']));
                 if (in_array($email, $emelSedia, true)) {
                     continue;
                 }
 
                 $mesyuarat->jemputan()->create([
-                    'nama' => trim($ajk->nama),
+                    'nama' => trim($ajk['nama']),
                     'email' => $email,
                     'created_by' => Auth::id(),
                 ]);
@@ -131,15 +135,15 @@ class JemputanAgmController extends Controller
             }
         });
 
-        $this->log($surau, $mesyuarat, "{$ditambah} AJK ditambah ke senarai jemputan");
+        $this->log($surau, $mesyuarat, "{$ditambah} {$rujukanAjk['label']} ditambah ke senarai jemputan");
 
         if ($ditambah === 0) {
             return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
-                ->with('warning', 'Semua AJK sesi ini telah pun berada dalam senarai jemputan.');
+                ->with('warning', "Semua {$rujukanAjk['label']} telah pun berada dalam senarai jemputan.");
         }
 
         return redirect()->route('surau.agm.jemputan.index', $mesyuarat)
-            ->with('success', "{$ditambah} orang AJK sesi {$sesi->label} telah berjaya dimasukkan ke dalam senarai jemputan.");
+            ->with('success', "{$ditambah} orang {$rujukanAjk['label']} telah berjaya dimasukkan ke dalam senarai jemputan.");
     }
 
     /**

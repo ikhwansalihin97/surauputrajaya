@@ -160,70 +160,83 @@
         </div>
     @endif
 
-    {{-- ── SERAH TUGAS PENTADBIR SURAU ── --}}
-    @if($bil1 && ($mesyuarat->status_pengesahan === 'DISAHKAN' || $pertukaran))
+    {{-- ── SERAH TUGAS & PELANTIKAN PEGAWAI SISTEM ── --}}
+    @if($bil1 && ($mesyuarat->status_pengesahan === 'DISAHKAN' || ($semuaPertukaran ?? collect())->isNotEmpty()))
         <div class="card border-0 shadow-sm rounded-3 mb-4">
             <div class="card-header bg-white py-3" style="border-bottom:2px solid #eff6ff;">
-                <div class="fw-bold"><i class="fa-solid fa-user-shield me-2 text-primary"></i>Serah Tugas Pentadbir Surau</div>
-                <div class="small text-muted mt-1">Permintaan serah tugas dihantar kepada calon selepas JAWI mengesahkan keputusan mesyuarat. Pentadbir semasa kekal mempunyai akses sehingga calon menerima.</div>
+                <div class="fw-bold"><i class="fa-solid fa-user-shield me-2 text-primary"></i>Serah Tugas &amp; Pelantikan Pegawai Sistem</div>
+                <div class="small text-muted mt-1">Permintaan serah tugas dihantar kepada pegawai baharu selepas JAWI mengesahkan keputusan mesyuarat. Pemegang jawatan semasa kekal mempunyai akses sehingga calon menekan <strong>Setuju Terima</strong>.</div>
             </div>
             <div class="card-body p-4 small">
-                @if($mesyuarat->status_pengesahan === 'DISAHKAN' && $pusingan->pentadbir_pilihan === 'KEKAL')
+                @if($mesyuarat->status_pengesahan === 'DISAHKAN' && $pusingan->pentadbir_pilihan === 'KEKAL' && ($semuaPertukaran ?? collect())->isEmpty())
                     <i class="fa-solid fa-circle-check text-success me-1"></i>
                     Pentadbir Surau semasa (<strong>{{ $surau->user?->name }}</strong>) dikekalkan.
-                @elseif($pertukaran)
-                    @php
-                        $tamat = $pertukaran->status === 'MENUNGGU' && $pertukaran->telahTamat();
-                        [$pl, $pc] = match (true) {
-                            $tamat                              => ['Tamat tempoh', 'bg-danger'],
-                            $pertukaran->status === 'MENUNGGU'  => ['Menunggu penerimaan calon', 'bg-warning text-dark'],
-                            $pertukaran->status === 'DITERIMA'  => ['Diterima', 'bg-success'],
-                            $pertukaran->status === 'DITOLAK'   => ['Ditolak oleh calon', 'bg-danger'],
-                            default                             => ['Dibatalkan', 'bg-secondary'],
-                        };
-                    @endphp
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                        <div>
-                            <div class="mb-1"><span class="badge {{ $pc }}">{{ $pl }}</span></div>
-                            <div><strong>{{ $pertukaran->calon_nama }}</strong> ({{ $pertukaran->calon_jawatan }}) &bull; {{ $pertukaran->calon_email }}</div>
-                            @if($pertukaran->status === 'MENUNGGU')
-                                <div class="text-muted">
-                                    @if(!$pertukaran->kepada)
-                                        <span class="text-danger">Akaun calon tidak ditemui</span>
-                                    @elseif(!$pertukaran->akaunDiaktifkan())
-                                        <i class="fa-solid fa-envelope me-1"></i>Akaun baharu &mdash; menunggu calon mengaktifkan akaun
-                                    @else
-                                        <i class="fa-solid fa-user-check me-1"></i>Akaun berdaftar &mdash; menunggu calon log masuk dan menerima
+                @elseif(($semuaPertukaran ?? collect())->isNotEmpty())
+                    <div class="d-flex flex-column gap-3">
+                        @foreach($semuaPertukaran as $itemPertukaran)
+                            @php
+                                $tamat = $itemPertukaran->status === 'MENUNGGU' && $itemPertukaran->telahTamat();
+                                [$pl, $pc] = match (true) {
+                                    $tamat                                  => ['Tamat tempoh', 'bg-danger'],
+                                    $itemPertukaran->status === 'MENUNGGU'  => ['Menunggu setuju terima calon', 'bg-warning text-dark'],
+                                    $itemPertukaran->status === 'DITERIMA'  => ['Setuju terima selesai', 'bg-success'],
+                                    $itemPertukaran->status === 'DITOLAK'   => ['Ditolak oleh calon', 'bg-danger'],
+                                    default                                 => ['Dibatalkan', 'bg-secondary'],
+                                };
+                            @endphp
+                            <div class="p-3 rounded-3 border bg-light bg-opacity-50 d-flex flex-wrap justify-content-between align-items-start gap-3">
+                                <div>
+                                    <div class="mb-1 d-flex flex-wrap align-items-center gap-2">
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ $itemPertukaran->labelPerananSistem() }}</span>
+                                        <span class="badge {{ $pc }}">{{ $pl }}</span>
+                                    </div>
+                                    <div>
+                                        <strong>{{ $itemPertukaran->calon_nama }}</strong> ({{ $itemPertukaran->calon_jawatan }}) &bull; {{ $itemPertukaran->calon_email }}
+                                        @if($itemPertukaran->dari)
+                                            <span class="text-muted">&bull; menggantikan {{ $itemPertukaran->dari->name }}</span>
+                                        @endif
+                                    </div>
+                                    @if($itemPertukaran->status === 'MENUNGGU')
+                                        <div class="text-muted">
+                                            @if(!$itemPertukaran->kepada)
+                                                <span class="text-danger">Akaun calon tidak ditemui</span>
+                                            @elseif(!$itemPertukaran->akaunDiaktifkan())
+                                                <i class="fa-solid fa-envelope me-1"></i>Akaun baharu &mdash; menunggu calon mengaktifkan akaun &amp; setuju terima
+                                            @else
+                                                <i class="fa-solid fa-user-check me-1"></i>Akaun berdaftar &mdash; menunggu calon log masuk dan klik Setuju Terima
+                                            @endif
+                                        </div>
+                                        <div class="text-muted">
+                                            Dihantar {{ $itemPertukaran->updated_at->format('d/m/Y g:i A') }} &bull;
+                                            @if($tamat)
+                                                <span class="text-danger fw-semibold">permintaan telah tamat tempoh</span>
+                                            @else
+                                                sah sehingga {{ $itemPertukaran->tamat_at?->format('d/m/Y g:i A') }}
+                                            @endif
+                                        </div>
+                                    @elseif($itemPertukaran->diputuskan_at)
+                                        <div class="text-muted">{{ $pl }} pada {{ $itemPertukaran->diputuskan_at->format('d/m/Y g:i A') }}</div>
                                     @endif
                                 </div>
-                                <div class="text-muted">
-                                    Dihantar {{ $pertukaran->updated_at->format('d/m/Y g:i A') }} &bull;
-                                    @if($tamat)
-                                        <span class="text-danger fw-semibold">permintaan telah tamat tempoh</span>
-                                    @else
-                                        sah sehingga {{ $pertukaran->tamat_at->format('d/m/Y g:i A') }}
+                                <div class="d-flex flex-wrap gap-2">
+                                    @if($itemPertukaran->status === 'MENUNGGU')
+                                        <form action="{{ route('surau.agm.pengesahan.hantarSemulaSerahTugas', $mesyuarat) }}" method="POST">
+                                            @csrf
+                                            <input type="hidden" name="pertukaran_id" value="{{ $itemPertukaran->id }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold"><i class="fa-solid fa-paper-plane me-1"></i> Hantar Semula E-mel</button>
+                                        </form>
+                                    @endif
+                                    @if($itemPertukaran->adakahPentadbirSurau() && $bolehPilihSemula)
+                                        <form action="{{ route('surau.agm.pengesahan.pilihSemula', $mesyuarat) }}" method="POST" class="form-sahkan"
+                                              data-tajuk="Pilih Semula Pentadbir Surau?"
+                                              data-teks="{{ $itemPertukaran->status === 'MENUNGGU' ? 'Permintaan serah tugas kepada ' . $itemPertukaran->calon_nama . ' akan dibatalkan. ' : '' }}Anda perlu memilih Pentadbir Surau semula dan menghantar untuk pengesahan JAWI.">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold"><i class="fa-solid fa-rotate-left me-1"></i> {{ $itemPertukaran->status === 'MENUNGGU' ? 'Batal & Pilih Semula' : 'Pilih Semula' }}</button>
+                                        </form>
                                     @endif
                                 </div>
-                            @elseif($pertukaran->diputuskan_at)
-                                <div class="text-muted">{{ $pl }} pada {{ $pertukaran->diputuskan_at->format('d/m/Y g:i A') }}</div>
-                            @endif
-                        </div>
-                        <div class="d-flex flex-wrap gap-2">
-                            @if($pertukaran->status === 'MENUNGGU')
-                                <form action="{{ route('surau.agm.pengesahan.hantarSemulaSerahTugas', $mesyuarat) }}" method="POST">
-                                    @csrf
-                                    <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold"><i class="fa-solid fa-paper-plane me-1"></i> Hantar Semula E-mel</button>
-                                </form>
-                            @endif
-                            @if($bolehPilihSemula)
-                                <form action="{{ route('surau.agm.pengesahan.pilihSemula', $mesyuarat) }}" method="POST" class="form-sahkan"
-                                      data-tajuk="Pilih Semula Pentadbir Surau?"
-                                      data-teks="{{ $pertukaran->status === 'MENUNGGU' ? 'Permintaan serah tugas kepada ' . $pertukaran->calon_nama . ' akan dibatalkan. ' : '' }}Anda perlu memilih Pentadbir Surau semula dan menghantar untuk pengesahan JAWI.">
-                                    @csrf
-                                    <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold"><i class="fa-solid fa-rotate-left me-1"></i> {{ $pertukaran->status === 'MENUNGGU' ? 'Batal & Pilih Semula' : 'Pilih Semula' }}</button>
-                                </form>
-                            @endif
-                        </div>
+                            </div>
+                        @endforeach
                     </div>
                 @elseif($bolehPilihSemula)
                     <div class="d-flex justify-content-between align-items-center gap-2">

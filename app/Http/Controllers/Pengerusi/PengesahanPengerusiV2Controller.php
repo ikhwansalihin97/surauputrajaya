@@ -46,23 +46,24 @@ class PengesahanPengerusiV2Controller extends Controller
 
         // Selaraskan baki terkini selagi bulan belum disahkan oleh Pengerusi
         if ($tutup->status !== 'DISAHKAN') {
-            $bakiBF = app(\App\Http\Controllers\Surau\KewanganPintarController::class)->kiraBakiBawaKeHadapan($surau, $bulan);
-            $pendapatan = (float) $transaksiList->where('jenis', 'PENDAPATAN')->sum('jumlah');
-            $perbelanjaan = (float) $transaksiList->where('jenis', 'PERBELANJAAN')->sum('jumlah');
-            $bakiAkhir = $bakiBF + $pendapatan - $perbelanjaan;
+            $pecahan = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, $bulan);
 
             $tutup->update([
-                'baki_bawa_kehadapan' => $bakiBF,
-                'jumlah_pendapatan' => $pendapatan,
-                'jumlah_perbelanjaan' => $perbelanjaan,
-                'baki_akhir_buku' => $bakiAkhir,
+                'baki_bawa_kehadapan' => $pecahan['bf_jumlah'],
+                'jumlah_pendapatan' => $pecahan['bulan_pendapatan'],
+                'jumlah_perbelanjaan' => $pecahan['bulan_perbelanjaan'],
+                'baki_akhir_buku' => $pecahan['akhir_jumlah'],
+                'baki_akhir_tunai' => $pecahan['akhir_tunai'],
+                'baki_akhir_bank' => $pecahan['akhir_bank'],
                 'perbezaan_rekod_bank' => $tutup->baki_penyata_bank !== null
-                    ? ($bakiAkhir - (float) $tutup->baki_penyata_bank)
+                    ? round($pecahan['akhir_bank'] - (float) $tutup->baki_penyata_bank, 2)
                     : 0.00,
             ]);
         }
 
         $namaBulanTahun = Carbon::createFromFormat('Y-m', $bulan)->locale('ms')->translatedFormat('F Y');
+        $sekatanTurutan = SurauKewanganV2TutupBulan::semakSekatanTurutan($surau, $bulan);
+        $adakahAkaunBankAktif = $surau->adakahAkaunBankAktifPadaBulan($bulan);
 
         return view('pengerusi.v2.semak_aliran_v2', compact(
             'surau',
@@ -70,7 +71,9 @@ class PengesahanPengerusiV2Controller extends Controller
             'bulan',
             'namaBulanTahun',
             'tutup',
-            'transaksiList'
+            'transaksiList',
+            'sekatanTurutan',
+            'adakahAkaunBankAktif'
         ));
     }
 
@@ -79,29 +82,26 @@ class PengesahanPengerusiV2Controller extends Controller
         $surau = $this->activeSurau();
         $catatan = $request->input('catatan');
 
+        if ($sekatan = SurauKewanganV2TutupBulan::semakSekatanTurutan($surau, $bulan)) {
+            return back()->with('error', SurauKewanganV2TutupBulan::mesejSekatanTurutan($sekatan, $bulan, 'sahkan'));
+        }
+
         $tutup = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
             ->where('bulan_tahun', $bulan)
             ->firstOrFail();
 
         // Kunci angka terkini daripada transaksi sebenar sebelum disahkan
-        $bakiBF = app(\App\Http\Controllers\Surau\KewanganPintarController::class)->kiraBakiBawaKeHadapan($surau, $bulan);
-        $pendapatan = (float) SurauKewanganV2Transaksi::where('surau_id', $surau->id)
-            ->where('bulan_tahun', $bulan)
-            ->where('jenis', 'PENDAPATAN')
-            ->sum('jumlah');
-        $perbelanjaan = (float) SurauKewanganV2Transaksi::where('surau_id', $surau->id)
-            ->where('bulan_tahun', $bulan)
-            ->where('jenis', 'PERBELANJAAN')
-            ->sum('jumlah');
-        $bakiAkhir = $bakiBF + $pendapatan - $perbelanjaan;
+        $pecahan = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, $bulan);
 
         $tutup->update([
-            'baki_bawa_kehadapan' => $bakiBF,
-            'jumlah_pendapatan' => $pendapatan,
-            'jumlah_perbelanjaan' => $perbelanjaan,
-            'baki_akhir_buku' => $bakiAkhir,
+            'baki_bawa_kehadapan' => $pecahan['bf_jumlah'],
+            'jumlah_pendapatan' => $pecahan['bulan_pendapatan'],
+            'jumlah_perbelanjaan' => $pecahan['bulan_perbelanjaan'],
+            'baki_akhir_buku' => $pecahan['akhir_jumlah'],
+            'baki_akhir_tunai' => $pecahan['akhir_tunai'],
+            'baki_akhir_bank' => $pecahan['akhir_bank'],
             'perbezaan_rekod_bank' => $tutup->baki_penyata_bank !== null
-                ? ($bakiAkhir - (float) $tutup->baki_penyata_bank)
+                ? round($pecahan['akhir_bank'] - (float) $tutup->baki_penyata_bank, 2)
                 : 0.00,
             'status' => 'DISAHKAN',
             'pengerusi_id' => Auth::id(),
@@ -136,13 +136,21 @@ class PengesahanPengerusiV2Controller extends Controller
             'tarikh_disahkan' => now(),
         ]);
 
+        // Cara 2: Buka semula bulan-bulan berikutnya yang berstatus MENUNGGU kepada DRAF
+        // supaya Bendahari menyemak semula baki bawa ke hadapan dan varians bank.
+        $bilDibukaSemula = SurauKewanganV2TutupBulan::bukaSemulaBulanBerikutnyaPadaKuiri($surau, $bulan);
+
         // Hantar emel keputusan KUIRI kepada Bendahari
         $this->hantarEmelKeputusanBendahari($surau, $tutup, $bulan, 'KUIRI', $catatan);
 
         $namaBulanTeks = Carbon::createFromFormat('Y-m', $bulan)->locale('ms')->translatedFormat('F Y');
+        $mesej = "Kuiri telah dikembalikan kepada Bendahari bagi bulan {$namaBulanTeks} berserta notifikasi e-mel.";
+        if ($bilDibukaSemula > 0) {
+            $mesej .= " ({$bilDibukaSemula} laporan bulan berikutnya yang masih Menunggu turut dibuka semula ke Draf untuk semakan semula baki.)";
+        }
 
         return redirect()->route('pengerusi.pengesahan.index')
-            ->with('warning', "Kuiri telah dikembalikan kepada Bendahari bagi bulan {$namaBulanTeks} berserta notifikasi e-mel.");
+            ->with('warning', $mesej);
     }
 
     /**

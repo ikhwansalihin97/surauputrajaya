@@ -36,6 +36,9 @@
                     <div class="small text-white-50">
                         Sesi Semasa: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</strong>
                         &nbsp;&bull;&nbsp; No. Akaun: <strong class="text-white font-monospace">{{ $surau->no_akaun_bank ?: '-' }}</strong>
+                        @if($surau->tarikh_pembukaan_akaun)
+                            &nbsp;&bull;&nbsp; Dibuka: <strong class="text-white">{{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') }}</strong>
+                        @endif
                         &nbsp;&bull;&nbsp; Tahun Kewangan: <strong class="text-white">{{ $tahunV2 }}</strong>
                     </div>
                 </div>

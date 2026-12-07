@@ -26,11 +26,12 @@ class PertukaranPentadbirMail extends Mailable
     public function envelope(): Envelope
     {
         $surau = $this->pertukaran->surau->nama_surau;
+        $peranan = $this->pertukaran->labelPerananSistem();
 
         return new Envelope(subject: match ($this->jenis) {
-            'DITERIMA' => "Serah Tugas Pentadbir Surau Diterima - {$surau}",
-            'DITOLAK'  => "Serah Tugas Pentadbir Surau Ditolak - {$surau}",
-            default    => "Permintaan Serah Tugas Pentadbir Surau - {$surau}",
+            'DITERIMA' => "Serah Tugas {$peranan} Diterima - {$surau}",
+            'DITOLAK'  => "Serah Tugas {$peranan} Ditolak - {$surau}",
+            default    => "Permintaan Serah Tugas {$peranan} - {$surau}",
         });
     }
 

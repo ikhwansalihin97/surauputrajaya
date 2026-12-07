@@ -2,14 +2,21 @@
 
 @section('content')
 
-@if(!$application && isset($surau) && $surau)
-    {{-- ── Surau Sedia Ada (didaftarkan oleh JAWI, tiada permohonan) ── --}}
+@if(isset($surau) && $surau && (!$application || $application->status === 'APPROVED'))
+    {{-- ── Surau Berdaftar (Didaftar JAWI atau Permohonan Diluluskan) ── --}}
     @php
         $surau->load('committees');
-        $wajib = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan', 'tahun_didirikan', 'nama_bank', 'no_akaun_bank'];
-        $maklumatLengkap = collect($wajib)->every(fn ($f) => filled($surau->{$f}));
+        $wajibProfil = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan', 'tahun_didirikan'];
+        $maklumatLengkap = collect($wajibProfil)->every(fn ($f) => filled($surau->{$f}));
+        $akaunBankLengkap = filled($surau->nama_bank) && filled($surau->no_akaun_bank);
         $ajkLengkap = $surau->committees->isNotEmpty();
-        $sesiSemasa = $surau->sesiSemasa();
+        $sesiSemasa = $sesiSemasa ?? $surau->sesiSemasa();
+        $tahunKew = $tahunKewanganV2 ?? (int) date('Y');
+        $bilAktifKew = $jumlahBulanAktifV2 ?? 12;
+        $bilSahKew = $jumlahBulanDisahkanV2 ?? 0;
+        $bilVariansKew = $bulanBankVariansV2 ?? 0;
+        $auditLengkapKew = $sudahLengkapAuditV2 ?? ($penyataTahunanV2?->sudahLengkapDiaudit() ?? false);
+        $statusKew = $penyataTahunanV2?->status_keseluruhan ?? 'DRAF';
     @endphp
 
     @include('surau._pemilih')
@@ -20,33 +27,154 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif
+    @if(session('error'))
+        <div class="alert alert-danger border-0 shadow-sm mb-4 alert-dismissible fade show">
+            <i class="fa-solid fa-circle-exclamation me-2"></i> {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
 
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
         <div class="hero-shape-1"></div>
         <div class="hero-shape-2"></div>
-        <div class="position-relative">
-            <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                <span class="badge bg-white bg-opacity-25 px-2.5 py-1 text-white fw-semibold" style="font-size:0.72rem; letter-spacing:0.04em;">
-                    <i class="fa-solid fa-kaaba me-1"></i> DASHBOARD PENTADBIR SURAU
-                </span>
-                <span class="badge bg-white text-success px-2.5 py-1 fw-bold" style="font-size:0.72rem;">
-                    <i class="fa-solid fa-circle-check me-1"></i> SURAU BERDAFTAR
-                </span>
-                @if(isset($tindakanPenting) && $tindakanPenting->isNotEmpty())
-                    <span class="badge bg-danger text-white px-2.5 py-1 fw-bold animate-pulse" style="font-size:0.72rem;">
-                        <i class="fa-solid fa-bell me-1"></i> {{ $tindakanPenting->count() }} TINDAKAN PERLU DISELESAIKAN
+        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                    <span class="badge bg-white bg-opacity-25 px-2.5 py-1 text-white fw-semibold" style="font-size:0.72rem; letter-spacing:0.04em;">
+                        <i class="fa-solid fa-kaaba me-1"></i> DASHBOARD SETIAUSAHA / PENTADBIR SURAU
                     </span>
-                @else
-                    <span class="badge bg-white bg-opacity-25 text-white px-2.5 py-1 fw-semibold" style="font-size:0.72rem;">
-                        <i class="fa-solid fa-check-double me-1"></i> TIADA TINDAKAN TERTUNGGAK
+                    <span class="badge bg-white text-success px-2.5 py-1 fw-bold" style="font-size:0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> SURAU BERDAFTAR
                     </span>
-                @endif
+                    @if(isset($tindakanPenting) && $tindakanPenting->isNotEmpty())
+                        <span class="badge bg-danger text-white px-2.5 py-1 fw-bold animate-pulse" style="font-size:0.72rem;">
+                            <i class="fa-solid fa-bell me-1"></i> {{ $tindakanPenting->count() }} TINDAKAN PERLU DISELESAIKAN
+                        </span>
+                    @else
+                        <span class="badge bg-white bg-opacity-25 text-white px-2.5 py-1 fw-semibold" style="font-size:0.72rem;">
+                            <i class="fa-solid fa-check-double me-1"></i> TIADA TINDAKAN TERTUNGGAK
+                        </span>
+                    @endif
+                </div>
+                <h4 class="fw-bold text-white mb-1">{{ $surau->nama_surau }}</h4>
+                <div class="text-white-50 small mt-1">
+                    No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                    &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                    &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+                </div>
             </div>
-            <h4 class="fw-bold text-white mb-1">{{ $surau->nama_surau }}</h4>
-            <div class="text-white-50 small mt-1">
-                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
-                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
-                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a href="{{ route('surau.agm.index') }}" class="btn btn-light btn-sm fw-bold shadow-sm">
+                    <i class="fa-solid fa-people-roof text-primary me-1"></i> Mesyuarat AGM
+                </a>
+                <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahunKew) }}" class="btn btn-light btn-sm fw-bold shadow-sm">
+                    <i class="fa-solid fa-file-invoice-dollar text-success me-1"></i> Penyata Kewangan {{ $tahunKew }}
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── KAD KPI RINGKAS PENTADBIRAN & KESEDIAAN KEWANGAN ── --}}
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left: 4px solid {{ $sesiSemasa ? '#16a34a' : '#f59e0b' }} !important;">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small fw-semibold">Sesi &amp; Jawatankuasa</span>
+                        <div class="rounded-circle p-2 bg-success bg-opacity-10 text-success">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                    </div>
+                    <h5 class="fw-bold mb-0 text-dark">
+                        {{ $sesiSemasa ? 'Sesi ' . $sesiSemasa->label : 'Tiada Sesi' }}
+                    </h5>
+                    <small class="text-muted">{{ $surau->committees->count() }} orang AJK direkodkan</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left: 4px solid #2563eb !important;">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small fw-semibold">Status Mesyuarat AGM</span>
+                        <div class="rounded-circle p-2 bg-primary bg-opacity-10 text-primary">
+                            <i class="fa-solid fa-people-roof"></i>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-column gap-1 mt-1" style="font-size: 0.78rem;">
+                        <div>
+                            <strong>Bil. 1:</strong>
+                            @if($mesyuaratBil1 ?? null)
+                                <span class="badge {{ $mesyuaratBil1->status_pengesahan === 'DISAHKAN' ? 'bg-success' : ($mesyuaratBil1->status_pengesahan === 'MENUNGGU' ? 'bg-warning text-dark' : ($mesyuaratBil1->status_pengesahan === 'PERLU_PEMBETULAN' ? 'bg-danger' : 'bg-secondary')) }}">
+                                    {{ $mesyuaratBil1->status_pengesahan ? str_replace('_', ' ', $mesyuaratBil1->status_pengesahan) : 'DRAF' }}
+                                </span>
+                            @else
+                                <span class="text-muted">Belum Direkod</span>
+                            @endif
+                        </div>
+                        <div>
+                            <strong>Bil. 2:</strong>
+                            @if($mesyuaratBil2 ?? null)
+                                <span class="badge {{ $mesyuaratBil2->status_pengesahan === 'DISAHKAN' ? 'bg-success' : ($mesyuaratBil2->status_pengesahan === 'MENUNGGU' ? 'bg-warning text-dark' : ($mesyuaratBil2->status_pengesahan === 'PERLU_PEMBETULAN' ? 'bg-danger' : 'bg-secondary')) }}">
+                                    {{ $mesyuaratBil2->status_pengesahan ? str_replace('_', ' ', $mesyuaratBil2->status_pengesahan) : 'DRAF' }}
+                                </span>
+                            @else
+                                <span class="text-muted">Belum Direkod</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left: 4px solid {{ $auditLengkapKew ? '#16a34a' : '#0284c7' }} !important;">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small fw-semibold">Audit Penyata ({{ $tahunKew }})</span>
+                        <div class="rounded-circle p-2 {{ $auditLengkapKew ? 'bg-success bg-opacity-10 text-success' : 'bg-info bg-opacity-10 text-info' }}">
+                            <i class="fa-solid fa-file-signature"></i>
+                        </div>
+                    </div>
+                    <h5 class="fw-bold mb-0 {{ $auditLengkapKew ? 'text-success' : 'text-primary' }}">
+                        @if($auditLengkapKew)
+                            Lengkap Diaudit
+                        @elseif($statusKew === 'MENUNGGU_AUDIT')
+                            Menunggu Audit
+                        @elseif($statusKew === 'MENUNGGU_PENGERUSI')
+                            Menunggu Pengerusi
+                        @elseif($statusKew === 'KUIRI')
+                            Ada Kuiri
+                        @else
+                            Dalam Penyediaan
+                        @endif
+                    </h5>
+                    <small class="text-muted">{{ $bilSahKew }}/{{ $bilAktifKew }} bln disahkan Pengerusi</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left: 4px solid {{ $bilVariansKew > 0 ? '#dc2626' : '#0f766e' }} !important;">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small fw-semibold">Baki Kewangan ({{ $tahunKew }})</span>
+                        <div class="rounded-circle p-2 bg-primary bg-opacity-10 text-primary">
+                            <i class="fa-solid fa-wallet"></i>
+                        </div>
+                    </div>
+                    <h5 class="fw-bold mb-0 text-dark">
+                        RM {{ number_format($bakiSemasaV2 ?? 0, 2) }}
+                    </h5>
+                    <div class="small text-muted" style="font-size: 0.75rem;">
+                        Tunai: <strong>RM {{ number_format($bakiTunaiV2 ?? 0, 2) }}</strong> &bull;
+                        Bank: <strong>RM {{ number_format($bakiBankV2 ?? 0, 2) }}</strong>
+                    </div>
+                    <small class="{{ $bilVariansKew > 0 ? 'text-danger fw-semibold' : 'text-success' }}" style="font-size: 0.72rem;">
+                        {{ $bilVariansKew > 0 ? "{$bilVariansKew} bln ada varians bank" : 'Rekod bank seimbang' }}
+                    </small>
+                </div>
             </div>
         </div>
     </div>
@@ -198,6 +326,115 @@
         </div>
     @endif
 
+    {{-- ── KAD STATUS PENYATA KEWANGAN & KESEDIAAN AGM BIL. 2 ── --}}
+    <div class="card border-0 shadow-sm rounded-3 mb-4" style="border-left: 4px solid {{ $auditLengkapKew ? '#16a34a' : '#2563eb' }} !important;">
+        <div class="card-header bg-white py-3 border-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="rounded-circle {{ $auditLengkapKew ? 'bg-success bg-opacity-10 text-success' : 'bg-primary bg-opacity-10 text-primary' }} d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;">
+                    <i class="fa-solid fa-file-invoice-dollar"></i>
+                </span>
+                <div>
+                    <h6 class="fw-bold text-dark mb-0">Status Penyata Kewangan {{ $tahunKew }} &amp; Kesediaan AGM Bil. 2</h6>
+                    <small class="text-muted">Penyata kewangan tahunan wajib disahkan Pengerusi dan diperakukan kedua-dua Pemeriksa Kira-Kira sebelum dibentangkan di AGM Bil. 2.</small>
+                </div>
+            </div>
+            <span class="badge {{ $auditLengkapKew ? 'bg-success' : ($statusKew === 'MENUNGGU_AUDIT' ? 'bg-info text-dark' : ($statusKew === 'MENUNGGU_PENGERUSI' ? 'bg-warning text-dark' : ($statusKew === 'KUIRI' ? 'bg-danger' : 'bg-secondary'))) }} px-2.5 py-1.5">
+                {{ str_replace('_', ' ', $statusKew) }}
+            </span>
+        </div>
+        <div class="card-body p-3 pt-0">
+            @php
+                $stPengerusi = $penyataTahunanV2?->status_pengerusi ?? 'DRAF';
+                $stP1 = $penyataTahunanV2?->status_pemeriksa_1 ?? 'DRAF';
+                $stP2 = $penyataTahunanV2?->status_pemeriksa_2 ?? 'DRAF';
+                $pengerusiOk = $stPengerusi === 'DISAHKAN';
+                $p1Ok = in_array($stP1, ['DIPERAKUKAN', 'DISAHKAN'], true);
+                $p2Ok = in_array($stP2, ['DIPERAKUKAN', 'DISAHKAN'], true);
+            @endphp
+            <div class="row g-2 p-3 bg-light rounded-3 mb-3 small">
+                <div class="col-md-3">
+                    <div class="text-muted fw-semibold">1. Penutupan Bulanan</div>
+                    <div class="mt-1">
+                        <span class="badge {{ $bilSahKew >= $bilAktifKew ? 'bg-success' : 'bg-primary' }}">
+                            {{ $bilSahKew }}/{{ $bilAktifKew }} Bulan Disahkan
+                        </span>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted fw-semibold">2. Pengesahan Pengerusi</div>
+                    <div class="mt-1">
+                        <span class="badge {{ $pengerusiOk ? 'bg-success' : ($stPengerusi === 'MENUNGGU' ? 'bg-warning text-dark' : ($stPengerusi === 'KUIRI' ? 'bg-danger' : 'bg-secondary')) }}">
+                            {{ $pengerusiOk ? 'Disahkan' : ($stPengerusi === 'MENUNGGU' ? 'Menunggu' : ($stPengerusi === 'KUIRI' ? 'Kuiri' : 'Belum Dihantar')) }}
+                        </span>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted fw-semibold">3. Perakuan Pemeriksa 1 &amp; 2</div>
+                    <div class="mt-1 d-flex flex-wrap gap-1">
+                        <span class="badge {{ $p1Ok ? 'bg-success' : ($stP1 === 'KUIRI' ? 'bg-danger' : 'bg-secondary') }}">
+                            P1: {{ $p1Ok ? 'Lulus' : ($stP1 === 'KUIRI' ? 'Kuiri' : 'Belum') }}
+                        </span>
+                        <span class="badge {{ $p2Ok ? 'bg-success' : ($stP2 === 'KUIRI' ? 'bg-danger' : 'bg-secondary') }}">
+                            P2: {{ $p2Ok ? 'Lulus' : ($stP2 === 'KUIRI' ? 'Kuiri' : 'Belum') }}
+                        </span>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-muted fw-semibold">4. Pembentangan AGM Bil. 2</div>
+                    <div class="mt-1">
+                        @if($auditLengkapKew)
+                            <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Sedia Dibentangkan</span>
+                        @else
+                            <span class="badge bg-secondary"><i class="fa-solid fa-lock me-1"></i>Menunggu Audit</span>
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                <div class="small">
+                    @if($auditLengkapKew)
+                        <span class="text-success fw-semibold">
+                            <i class="fa-solid fa-circle-check me-1"></i>Penyata kewangan {{ $tahunKew }} telah lengkap diaudit dan sedia untuk dibentangkan dalam Mesyuarat AGM Bil. 2.
+                        </span>
+                    @elseif($pengerusiOk)
+                        <span class="text-primary fw-semibold">
+                            <i class="fa-solid fa-hourglass-half me-1"></i>Menunggu perakuan Pemeriksa Kira-Kira ({{ ($p1Ok ? 1 : 0) + ($p2Ok ? 1 : 0) }}/2 selesai) sebelum boleh dibentangkan &amp; dicetak rasmi.
+                        </span>
+                    @elseif($stPengerusi === 'MENUNGGU')
+                        <span class="text-warning-emphasis fw-semibold">
+                            <i class="fa-solid fa-clock me-1"></i>Menunggu pengesahan Penyata Tahunan oleh Pengerusi Surau sebelum semakan Pemeriksa Kira-Kira.
+                        </span>
+                    @else
+                        <span class="text-muted">
+                            <i class="fa-solid fa-circle-info me-1"></i>Bendahari sedang melengkapkan penutupan bulanan sebelum penyata tahunan dihantar untuk pengesahan &amp; audit.
+                        </span>
+                    @endif
+                </div>
+                <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+                    <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahunKew) }}" class="btn btn-sm btn-outline-primary fw-semibold">
+                        <i class="fa-solid fa-eye me-1"></i> Semak Penyata {{ $tahunKew }}
+                    </a>
+                    @if($auditLengkapKew)
+                        <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunKew]) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold">
+                            <i class="fa-solid fa-file-pdf me-1"></i> Cetak PDF Diaudit
+                        </a>
+                        @if($mesyuaratBil2 ?? null)
+                            <a href="{{ route('surau.agm.keputusan.index', $mesyuaratBil2) }}" class="btn btn-sm btn-success fw-bold">
+                                <i class="fa-solid fa-people-roof me-1"></i> Urus AGM Bil. 2
+                            </a>
+                        @endif
+                    @else
+                        <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold opacity-75" disabled
+                                title="PDF Rasmi hanya dibuka selepas pengesahan Pengerusi serta perakuan Pemeriksa 1 &amp; 2 selesai">
+                            <i class="fa-solid fa-lock me-1"></i> PDF Rasmi Terkunci
+                        </button>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{-- ── KAD MODUL UTAMA SURAU ── --}}
     <div class="row g-4 mb-4">
         <div class="col-lg-4 col-md-6">
@@ -233,7 +470,13 @@
                             <div class="fw-bold"><i class="fa-solid fa-circle-info me-2 text-primary"></i>Maklumat Surau</div>
                             <span class="badge {{ $maklumatLengkap ? 'bg-success' : 'bg-warning text-dark' }}">{{ $maklumatLengkap ? 'LENGKAP' : 'BELUM LENGKAP' }}</span>
                         </div>
-                        <p class="small text-muted mb-3">Alamat, tapak &amp; bangunan, maklumat bank, sumber kewangan, penduduk dan aktiviti surau.</p>
+                        <p class="small text-muted mb-2">Alamat, tapak &amp; bangunan, maklumat bank, sumber kewangan, penduduk dan aktiviti surau.</p>
+                        <div class="small mb-3">
+                            <span class="badge {{ $akaunBankLengkap ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' }}">
+                                <i class="fa-solid fa-building-columns me-1"></i>
+                                {{ $akaunBankLengkap ? $surau->nama_bank : 'Akaun Bank Belum Diisi' }}
+                            </span>
+                        </div>
                     </div>
                     <div>
                         <a href="{{ route('surau.maklumat.edit') }}" class="btn btn-sm btn-primary fw-semibold">
@@ -254,6 +497,11 @@
                         <p class="small text-muted mb-3">Senarai Ahli Jawatankuasa surau: Pengerusi, Timbalan Pengerusi, Setiausaha, Bendahari dan AJK (sehingga 8 orang).</p>
                     </div>
                     <div>
+                        @if($sesiSemasa && ($mesyuaratBil1 ?? null))
+                            <a href="{{ route('surau.agm.keputusan.index', $mesyuaratBil1) }}" class="btn btn-sm btn-outline-primary fw-semibold mb-2">
+                                <i class="fa-solid fa-users-gear me-1"></i> Urus AJK (AGM Bil. 1)
+                            </a>
+                        @endif
                         <div class="p-2 rounded-2 bg-light border small text-muted">
                             <i class="fa-solid fa-lock me-1 text-secondary"></i>
                             @if($sesiSemasa)

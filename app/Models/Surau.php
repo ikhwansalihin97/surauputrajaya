@@ -34,13 +34,50 @@ class Surau extends Model
         'application_id',
         'user_id',
         'no_rujukan_jawi',
+        'tarikh_pembukaan_akaun',
         'created_by',
     ];
 
     protected $casts = [
         'sumber_kewangan' => 'array',
+        'tarikh_pembukaan_akaun' => 'date',
         'maklumat_dikemaskini_at' => 'datetime',
     ];
+
+    /**
+     * Semak sama ada akaun bank rasmi surau sudah dibuka / aktif pada bulan tertentu (YYYY-MM).
+     */
+    public function adakahAkaunBankAktifPadaBulan(string $bulanTahun): bool
+    {
+        if (blank($this->nama_bank) || blank($this->no_akaun_bank)) {
+            return false;
+        }
+
+        if ($this->tarikh_pembukaan_akaun !== null) {
+            return $bulanTahun >= $this->tarikh_pembukaan_akaun->format('Y-m');
+        }
+
+        return true;
+    }
+
+    /**
+     * Semak sama ada wujud transaksi kaedah bank sebelum bulan tarikh pembukaan akaun.
+     * Mengembalikan kod bulan (YYYY-MM) jika bercanggah, atau null jika selamat.
+     */
+    public function semakKonflikTarikhPembukaanAkaun(?string $tarikh): ?string
+    {
+        if (blank($tarikh)) {
+            return null;
+        }
+
+        $bulanBuka = \Carbon\Carbon::parse($tarikh)->format('Y-m');
+        $adaKonflik = SurauKewanganV2Transaksi::where('surau_id', $this->id)
+            ->where('bulan_tahun', '<', $bulanBuka)
+            ->where('kaedah_bayaran', '!=', 'TUNAI')
+            ->exists();
+
+        return $adaKonflik ? $bulanBuka : null;
+    }
 
     /**
      * Surau yang layak dipaparkan dalam Direktori Surau awam (telah dikemaskini sepenuhnya).
@@ -127,10 +164,14 @@ class Surau extends Model
         return $this->hasMany(SurauPertukaranPentadbir::class)->latest('id');
     }
 
-    /** Permintaan serah tugas yang masih menunggu (paling banyak satu) */
-    public function pertukaranMenunggu(): ?SurauPertukaranPentadbir
+    /** Permintaan serah tugas yang masih menunggu bagi jawatan tertentu (lalai: Pentadbir Surau) */
+    public function pertukaranMenunggu(?string $jawatan = 'Pentadbir Surau'): ?SurauPertukaranPentadbir
     {
-        return $this->pertukaranPentadbir()->menunggu()->with('kepada')->first();
+        return $this->pertukaranPentadbir()
+            ->menunggu()
+            ->when($jawatan !== null, fn ($q) => $q->where('surau_user_jawatan', $jawatan))
+            ->with('kepada')
+            ->first();
     }
 
     public function sesiSemasa(): ?SurauAgmSesi

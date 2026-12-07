@@ -30,6 +30,12 @@ class AuthController extends Controller
                 return back()->withErrors(['email' => 'Akaun anda belum diaktifkan. Sila aktifkan akaun melalui pautan pengaktifan yang dihantar ke e-mel anda.']);
             }
 
+            // Akaun telah dinyahaktifkan / akses ditarik balik (cth. selepas serah tugas)
+            if (!$user->is_active) {
+                Auth::logout();
+                return back()->withErrors(['email' => 'Akaun anda telah dinyahaktifkan atau akses pentadbiran anda telah ditarik balik.']);
+            }
+
             // Tetapkan peranan aktif default (peranan pertama pengguna)
             $firstRole = $user->roles()->first();
             session(['active_role' => $firstRole ? $firstRole->slug : 'user']);

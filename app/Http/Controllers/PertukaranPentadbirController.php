@@ -37,10 +37,11 @@ class PertukaranPentadbirController extends Controller
     {
         $this->service->terima($pertukaran, Auth::user());
 
-        session(['active_role' => 'surau', 'active_surau_id' => $pertukaran->surau_id]);
+        $roleSlug = $pertukaran->role_slug ?: 'surau';
+        session(['active_role' => $roleSlug, 'active_surau_id' => $pertukaran->surau_id]);
 
         return redirect()->route('dashboard')
-            ->with('success', "Serah tugas diterima. Anda kini Pentadbir Surau bagi {$pertukaran->surau->nama_surau}.");
+            ->with('success', "Serah tugas diterima. Anda kini {$pertukaran->labelPerananSistem()} bagi {$pertukaran->surau->nama_surau}.");
     }
 
     public function tolak(SurauPertukaranPentadbir $pertukaran)
@@ -48,6 +49,6 @@ class PertukaranPentadbirController extends Controller
         $this->service->tolak($pertukaran, Auth::user());
 
         return redirect()->route('pertukaran-pentadbir.index')
-            ->with('success', "Serah tugas bagi {$pertukaran->surau->nama_surau} telah ditolak. Pentadbir surau semasa telah dimaklumkan.");
+            ->with('success', "Serah tugas {$pertukaran->labelPerananSistem()} bagi {$pertukaran->surau->nama_surau} telah ditolak. Pentadbir surau semasa telah dimaklumkan.");
     }
 }

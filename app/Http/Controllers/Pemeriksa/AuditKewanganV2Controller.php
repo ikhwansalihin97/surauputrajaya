@@ -74,26 +74,79 @@ class AuditKewanganV2Controller extends Controller
         $pemeriksaNo = $this->perananPemeriksa($surau, $tahunAudit) ?? 1;
         $slotSaya = $pemeriksaNo === 2 ? 'PEMERIKSA_2' : 'PEMERIKSA_1';
 
-        // Ringkasan Buku Tunai V2 bagi tahun dipilih
+        // Ringkasan Buku Tunai & Pecahan Tunai/Bank V2 bagi tahun dipilih
         $tetapan = SurauKewanganV2Tetapan::where('surau_id', $surau->id)
             ->where('tahun', $tahunAudit)
             ->first();
+        $bulanMula = $tetapan ? $tetapan->bulanMulaEfektif() : 1;
+        $kodBulanMula = sprintf('%04d-%02d', $tahunAudit, $bulanMula);
+        $jumlahBulanAktif = 13 - $bulanMula;
         $bakiAwal = (float) ($tetapan?->jumlah_baki_awal ?? 0.0);
 
         $transaksiTahun = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
             ->whereYear('tarikh', $tahunAudit)
             ->get();
-        $totalPendapatan = (float) $transaksiTahun->where('jenis', 'PENDAPATAN')->sum('jumlah');
-        $totalPerbelanjaan = (float) $transaksiTahun->where('jenis', 'PERBELANJAAN')->sum('jumlah');
+        $transaksiPendapatan = $transaksiTahun->where('jenis', 'PENDAPATAN');
+        $transaksiPerbelanjaan = $transaksiTahun->where('jenis', 'PERBELANJAAN');
+        $totalPendapatan = (float) $transaksiPendapatan->sum('jumlah');
+        $totalPerbelanjaan = (float) $transaksiPerbelanjaan->sum('jumlah');
         $bakiSemasa = $bakiAwal + ($totalPendapatan - $totalPerbelanjaan);
 
-        // Status penutupan bulanan & fail penyata bank V2
+        $pecahanAkhirTahun = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, sprintf('%04d-12', $tahunAudit));
+        $bakiTunaiAkhirTahun = $pecahanAkhirTahun['akhir_tunai'];
+        $bakiBankAkhirTahun = $pecahanAkhirTahun['akhir_bank'];
+
+        // Status penutupan bulanan, wajib bank & fail penyata bank V2 (mengikut bulan aktif)
         $senaraiTutupBulan = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
             ->where('bulan_tahun', 'like', "{$tahunAudit}-%")
+            ->where('bulan_tahun', '>=', $kodBulanMula)
             ->orderBy('bulan_tahun')
             ->get();
-        $jumlahBulanDisahkan = $senaraiTutupBulan->where('status', 'DISAHKAN')->count();
-        $penyataBankList = $senaraiTutupBulan->filter(fn ($tb) => !empty($tb->fail_penyata_bank_path))->values();
+
+        $tutupByKod = $senaraiTutupBulan->keyBy('bulan_tahun');
+        $jumlahBulanDisahkan = 0;
+        $jumlahBulanWajibBank = 0;
+        $bulanBankVarians = 0;
+
+        for ($m = $bulanMula; $m <= 12; $m++) {
+            $kod = sprintf('%04d-%02d', $tahunAudit, $m);
+            $tb = $tutupByKod->get($kod);
+            if ($tb && $tb->status === 'DISAHKAN') {
+                $jumlahBulanDisahkan++;
+            }
+            if ($surau->adakahAkaunBankAktifPadaBulan($kod)) {
+                $jumlahBulanWajibBank++;
+                if ($tb && $tb->baki_penyata_bank !== null) {
+                    $bakiBankBulanIni = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
+                    if (abs($bakiBankBulanIni - (float) $tb->baki_penyata_bank) >= 0.01) {
+                        $bulanBankVarians++;
+                    }
+                }
+            }
+        }
+
+        $penyataBankList = $senaraiTutupBulan
+            ->filter(fn ($tb) => !empty($tb->fail_penyata_bank_path) && $surau->adakahAkaunBankAktifPadaBulan($tb->bulan_tahun))
+            ->values();
+
+        // Indikator risiko audit awal (resit hilang & varians bank)
+        $jumlahTransaksiAudit = $transaksiPendapatan->count() + $transaksiPerbelanjaan->count();
+        $jumlahTiadaResit = $transaksiPendapatan->filter(fn ($t) => empty($t->fail_resit_path))->count()
+            + $transaksiPerbelanjaan->filter(fn ($t) => empty($t->fail_resit_path))->count();
+
+        // Senarai tahun pilihan termasuk tahun semasa jika belum ada rekod penyata
+        $tahunSemasa = (int) date('Y');
+        $senaraiTahunPilihan = $senaraiPenyata->pluck('tahun')
+            ->push($tahunSemasa)
+            ->push($tahunAudit)
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        $namaPegawai = $this->ambilNamaPegawaiUtama($sesi);
+        $namaPengerusi = $penyataAktif?->pengerusi?->name ?? $namaPegawai['pengerusi'];
+        $namaPemeriksa1 = $penyataAktif?->pemeriksa1?->name ?? $namaPegawai['pemeriksa_1'];
+        $namaPemeriksa2 = $penyataAktif?->pemeriksa2?->name ?? $namaPegawai['pemeriksa_2'];
 
         // Status Pengesahan Pengerusi & Dwi-Pemeriksa V2
         $statusPengerusi = $penyataAktif?->status_pengerusi ?? 'DRAF';
@@ -112,15 +165,27 @@ class AuditKewanganV2Controller extends Controller
             'sesi',
             'tahunAudit',
             'senaraiPenyata',
+            'senaraiTahunPilihan',
             'penyataAktif',
             'pemeriksaNo',
             'slotSaya',
+            'bulanMula',
+            'jumlahBulanAktif',
+            'jumlahBulanWajibBank',
             'bakiAwal',
             'totalPendapatan',
             'totalPerbelanjaan',
             'bakiSemasa',
+            'bakiTunaiAkhirTahun',
+            'bakiBankAkhirTahun',
             'jumlahBulanDisahkan',
+            'bulanBankVarians',
+            'jumlahTransaksiAudit',
+            'jumlahTiadaResit',
             'penyataBankList',
+            'namaPengerusi',
+            'namaPemeriksa1',
+            'namaPemeriksa2',
             'statusPengerusi',
             'statusPemeriksa1',
             'statusPemeriksa2',
@@ -166,10 +231,17 @@ class AuditKewanganV2Controller extends Controller
 
         $penyata = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
             ->where('tahun', $tahun)
-            ->firstOrFail();
+            ->first();
 
-        $tetapan = SurauKewanganV2Tetapan::where('surau_id', $surau->id)->where('tahun', $tahun)->first();
-        $bakiAwal = (float) ($tetapan?->jumlah_baki_awal ?? 0.0);
+        if (!$penyata) {
+            return redirect()->route('pemeriksa.dashboard')
+                ->with('warning', "Belum ada rekod Penyata Kewangan Tahunan bagi tahun {$tahun} untuk diaudit pada masa ini.");
+        }
+
+        $tetapan = SurauKewanganV2Tetapan::untukSurauDanTahun($surau, $tahun);
+        $bulanMula = $tetapan->bulanMulaEfektif();
+        $jumlahBulanAktif = 13 - $bulanMula;
+        $bakiAwal = (float) $tetapan->jumlah_baki_awal;
         $transaksiTahun = SurauKewanganV2Transaksi::where('surau_id', $surau->id)->whereYear('tarikh', $tahun)->get();
 
         $totalPendapatan = (float) $transaksiTahun->where('jenis', 'PENDAPATAN')->sum('jumlah');
@@ -182,29 +254,63 @@ class AuditKewanganV2Controller extends Controller
         $perbelanjaanByKategori = $transaksiTahun->where('jenis', 'PERBELANJAAN')->groupBy('kategori')->map->sum('jumlah');
 
         // Kumpulan transaksi mengikut kategori dan disusun mengikut tarikh (Tab 2 & Tab 3)
-        $transaksiPendapatanGrouped = $transaksiTahun->where('jenis', 'PENDAPATAN')
-            ->sortBy('tarikh')
-            ->groupBy('kategori');
+        $transaksiPendapatan = $transaksiTahun->where('jenis', 'PENDAPATAN');
+        $transaksiPerbelanjaan = $transaksiTahun->where('jenis', 'PERBELANJAAN');
 
-        $transaksiPerbelanjaanGrouped = $transaksiTahun->where('jenis', 'PERBELANJAAN')
-            ->sortBy('tarikh')
-            ->groupBy('kategori');
+        $transaksiPendapatanGrouped = $transaksiPendapatan->sortBy('tarikh')->groupBy('kategori');
+        $transaksiPerbelanjaanGrouped = $transaksiPerbelanjaan->sortBy('tarikh')->groupBy('kategori');
 
         $senaraiTutupBulan = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
             ->where('bulan_tahun', 'like', "{$tahun}-%")
             ->orderBy('bulan_tahun')
             ->get();
 
-        $ajkList = $sesi ? SurauCommittee::where('agm_sesi_id', $sesi->id)->get() : collect();
+        $pecahanAkhirTahun = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, sprintf('%04d-12', $tahun));
+        $bakiTunaiAkhirTahun = $pecahanAkhirTahun['akhir_tunai'];
+        $bakiBankAkhirTahun = $pecahanAkhirTahun['akhir_bank'];
 
-        $namaBendahari = $ajkList->first(fn($c) => stripos($c->jawatan, 'bendahari') !== false)?->nama ?? 'Bendahari Surau';
-        $namaPengerusi = $ajkList->first(fn($c) => stripos($c->jawatan, 'pengerusi') !== false && stripos($c->jawatan, 'timbalan') === false && stripos($c->jawatan, 'naib') === false)?->nama ?? 'Pengerusi Surau';
-        $namaPemeriksa1 = $ajkList->first(fn($c) => stripos($c->jawatan, 'pemeriksa') !== false && (str_contains($c->jawatan, '1') || stripos($c->jawatan, 'satu') !== false))?->nama 
-            ?? $ajkList->filter(fn($c) => stripos($c->jawatan, 'pemeriksa') !== false || stripos($c->jawatan, 'kira-kira') !== false)->values()->get(0)?->nama 
-            ?? 'Pemeriksa Kira-Kira 1';
-        $namaPemeriksa2 = $ajkList->first(fn($c) => stripos($c->jawatan, 'pemeriksa') !== false && (str_contains($c->jawatan, '2') || stripos($c->jawatan, 'dua') !== false))?->nama 
-            ?? $ajkList->filter(fn($c) => stripos($c->jawatan, 'pemeriksa') !== false || stripos($c->jawatan, 'kira-kira') !== false)->values()->get(1)?->nama 
-            ?? 'Pemeriksa Kira-Kira 2';
+        $tutupByKod = $senaraiTutupBulan->keyBy('bulan_tahun');
+        $bulanDisahkanAktif = 0;
+        $bulanBankVarians = 0;
+        for ($m = $bulanMula; $m <= 12; $m++) {
+            $kod = sprintf('%04d-%02d', $tahun, $m);
+            $tb = $tutupByKod->get($kod);
+            if ($tb && $tb->status === 'DISAHKAN') {
+                $bulanDisahkanAktif++;
+            }
+            if ($tb && $tb->baki_penyata_bank !== null) {
+                $bakiBankBulanIni = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
+                if (abs($bakiBankBulanIni - (float) $tb->baki_penyata_bank) >= 0.01) {
+                    $bulanBankVarians++;
+                }
+            }
+        }
+
+        $statistikAudit = [
+            'bulan_aktif_disahkan' => $bulanDisahkanAktif,
+            'jumlah_bulan_aktif' => $jumlahBulanAktif,
+            'bulan_bank_varians' => $bulanBankVarians,
+            'pendapatan_jumlah' => $transaksiPendapatan->count(),
+            'pendapatan_tiada_lampiran' => $transaksiPendapatan->filter(fn ($t) => empty($t->fail_resit_path))->count(),
+            'perbelanjaan_jumlah' => $transaksiPerbelanjaan->count(),
+            'perbelanjaan_tiada_lampiran' => $transaksiPerbelanjaan->filter(fn ($t) => empty($t->fail_resit_path))->count(),
+        ];
+
+        $senaraiTahun = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
+            ->orderByDesc('tahun')
+            ->pluck('tahun')
+            ->push($tahun)
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        $bolehTindakanAudit = ($penyata->status_pengerusi === 'DISAHKAN' && $penyata->status_keseluruhan !== 'LENGKAP_AUDIT');
+
+        $namaPegawai = $this->ambilNamaPegawaiUtama($sesi);
+        $namaBendahari = $namaPegawai['bendahari'];
+        $namaPengerusi = $namaPegawai['pengerusi'];
+        $namaPemeriksa1 = $namaPegawai['pemeriksa_1'];
+        $namaPemeriksa2 = $namaPegawai['pemeriksa_2'];
 
         return view('pemeriksa.v2.semak_audit_v2', compact(
             'surau',
@@ -213,11 +319,18 @@ class AuditKewanganV2Controller extends Controller
             'pemeriksaNo',
             'penyata',
             'tetapan',
+            'bulanMula',
+            'jumlahBulanAktif',
+            'senaraiTahun',
+            'bolehTindakanAudit',
+            'statistikAudit',
             'totalPendapatan',
             'totalPerbelanjaan',
             'lebihan',
             'bakiBuku',
             'bakiAkhirBuku',
+            'bakiTunaiAkhirTahun',
+            'bakiBankAkhirTahun',
             'pendapatanByKategori',
             'perbelanjaanByKategori',
             'transaksiPendapatanGrouped',
@@ -230,6 +343,46 @@ class AuditKewanganV2Controller extends Controller
         ));
     }
 
+    /**
+     * Dapatkan nama pegawai utama (Bendahari, Pengerusi, Pemeriksa 1 & 2) bagi sesuatu sesi AGM.
+     */
+    private function ambilNamaPegawaiUtama(?\App\Models\SurauAgmSesi $sesi): array
+    {
+        $ajkList = $sesi ? SurauCommittee::where('agm_sesi_id', $sesi->id)->get() : collect();
+        $senaraiPemeriksa = $ajkList->filter(
+            fn ($c) => stripos($c->jawatan, 'pemeriksa') !== false || stripos($c->jawatan, 'kira-kira') !== false
+        )->values();
+
+        return [
+            'bendahari' => $ajkList->first(fn ($c) => stripos($c->jawatan, 'bendahari') !== false)?->nama ?? 'Bendahari Surau',
+            'pengerusi' => $ajkList->first(
+                fn ($c) => stripos($c->jawatan, 'pengerusi') !== false && stripos($c->jawatan, 'timbalan') === false && stripos($c->jawatan, 'naib') === false
+            )?->nama ?? 'Pengerusi Surau',
+            'pemeriksa_1' => $ajkList->first(
+                fn ($c) => stripos($c->jawatan, 'pemeriksa') !== false && (str_contains($c->jawatan, '1') || stripos($c->jawatan, 'satu') !== false)
+            )?->nama ?? $senaraiPemeriksa->get(0)?->nama ?? 'Pemeriksa Kira-Kira 1',
+            'pemeriksa_2' => $ajkList->first(
+                fn ($c) => stripos($c->jawatan, 'pemeriksa') !== false && (str_contains($c->jawatan, '2') || stripos($c->jawatan, 'dua') !== false)
+            )?->nama ?? $senaraiPemeriksa->get(1)?->nama ?? 'Pemeriksa Kira-Kira 2',
+        ];
+    }
+
+    /**
+     * Semak sama ada penyata tahunan layak menerima tindakan audit (wajib disahkan Pengerusi dahulu).
+     */
+    private function semakKelayakanTindakanAudit(SurauKewanganV2PenyataTahunan $penyata, int $tahun): ?string
+    {
+        if ($penyata->status_pengerusi !== 'DISAHKAN') {
+            return "Tindakan audit belum dibuka. Penyata Kewangan Tahunan {$tahun} mesti dihantar oleh Bendahari dan disahkan oleh Pengerusi Surau terlebih dahulu.";
+        }
+
+        if ($penyata->status_keseluruhan === 'LENGKAP_AUDIT') {
+            return "Penyata Kewangan Tahunan {$tahun} telah lengkap diaudit dan dimuktamadkan.";
+        }
+
+        return null;
+    }
+
     public function perakukan(Request $request, int $tahun)
     {
         $surau = $this->activeSurau();
@@ -238,6 +391,10 @@ class AuditKewanganV2Controller extends Controller
         $penyata = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
             ->where('tahun', $tahun)
             ->firstOrFail();
+
+        if ($ralat = $this->semakKelayakanTindakanAudit($penyata, $tahun)) {
+            return redirect()->route('pemeriksa.audit_v2.show', $tahun)->with('error', $ralat);
+        }
 
         $catatan = $request->input('catatan');
 
@@ -254,13 +411,9 @@ class AuditKewanganV2Controller extends Controller
         }
 
         // Semak sama ada kedua-dua pemeriksa telah perakukan
-        $lengkapKeduaDua = false;
-        if (
-            ($penyata->status_pemeriksa_1 === 'DIPERAKUKAN' || $pemeriksaNo === 1) &&
-            ($penyata->status_pemeriksa_2 === 'DIPERAKUKAN' || $pemeriksaNo === 2)
-        ) {
+        $lengkapKeduaDua = ($penyata->status_pemeriksa_1 === 'DIPERAKUKAN' && $penyata->status_pemeriksa_2 === 'DIPERAKUKAN');
+        if ($lengkapKeduaDua) {
             $penyata->status_keseluruhan = 'LENGKAP_AUDIT';
-            $lengkapKeduaDua = true;
         }
 
         $penyata->save();
@@ -268,8 +421,12 @@ class AuditKewanganV2Controller extends Controller
         // Hantar emel keputusan perakuan audit
         $this->hantarEmelKeputusanAudit($surau, $penyata, $tahun, $pemeriksaNo, 'DIPERAKUKAN', $lengkapKeduaDua, $catatan);
 
-        return redirect()->route('pemeriksa.audit_v2.index')
-            ->with('success', "Perakuan audit bagi tahun {$tahun} telah berjaya direkodkan oleh Pemeriksa Kira-Kira {$pemeriksaNo} dan e-mel notifikasi telah dihantar.");
+        $mesejBerjaya = $lengkapKeduaDua
+            ? "Perakuan audit bagi tahun {$tahun} telah lengkap (2/2) dan e-mel makluman sedia untuk dibentangkan dalam Mesyuarat AGM Bil. 2 telah dihantar kepada Bendahari, Setiausaha, Pengerusi & Pemeriksa Kira-Kira."
+            : "Perakuan audit bagi tahun {$tahun} telah berjaya direkodkan oleh Pemeriksa Kira-Kira {$pemeriksaNo} dan e-mel notifikasi telah dihantar.";
+
+        return redirect()->route('pemeriksa.audit_v2.show', $tahun)
+            ->with('success', $mesejBerjaya);
     }
 
     public function kuiri(Request $request, int $tahun)
@@ -284,6 +441,10 @@ class AuditKewanganV2Controller extends Controller
         $penyata = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
             ->where('tahun', $tahun)
             ->firstOrFail();
+
+        if ($ralat = $this->semakKelayakanTindakanAudit($penyata, $tahun)) {
+            return redirect()->route('pemeriksa.audit_v2.show', $tahun)->with('error', $ralat);
+        }
 
         if ($pemeriksaNo === 1) {
             $penyata->status_pemeriksa_1 = 'KUIRI';
@@ -303,7 +464,7 @@ class AuditKewanganV2Controller extends Controller
         // Hantar emel KUIRI: TO Bendahari, CC Pengerusi & 2 Pemeriksa
         $this->hantarEmelKeputusanAudit($surau, $penyata, $tahun, $pemeriksaNo, 'KUIRI', false, $catatan);
 
-        return redirect()->route('pemeriksa.audit_v2.index')
+        return redirect()->route('pemeriksa.audit_v2.show', $tahun)
             ->with('warning', "Kuiri audit telah dihantar kepada Bendahari (cc: Pengerusi & Pemeriksa Kira-Kira) bagi tahun {$tahun}.");
     }
 
@@ -318,7 +479,7 @@ class AuditKewanganV2Controller extends Controller
      *    CC: Bendahari & Pengerusi
      * 
      * 3. Jika DISAHKAN dan kedua-dua pemeriksa telah sahkan (lengkapKeduaDua = true):
-     *    TO: Bendahari Surau
+     *    TO: Bendahari Surau & Setiausaha Surau (makluman sedia dibentang di AGM Bil. 2)
      *    CC: Pengerusi & 2 Pemeriksa Kira-Kira
      */
     private function hantarEmelKeputusanAudit(
@@ -398,6 +559,32 @@ class AuditKewanganV2Controller extends Controller
             // Semua pemeriksa
             $semuaPemeriksaEmails = $p1Emails->merge($p2Emails)->unique()->filter()->values();
 
+            // 5. Dapatkan Emel Setiausaha Surau (pentadbir urusan AGM Bil. 2)
+            $setiausahaEmails = collect();
+            $setiausahaComms = $ajkList->filter(
+                fn ($c) => stripos($c->jawatan, 'setiausaha') !== false && stripos($c->jawatan, 'penolong') === false
+            );
+            foreach ($setiausahaComms as $c) {
+                if (!empty($c->email)) {
+                    $setiausahaEmails->push(trim($c->email));
+                }
+                if ($c->user_id && ($u = User::find($c->user_id)) && !empty($u->email)) {
+                    $setiausahaEmails->push(trim($u->email));
+                }
+            }
+            if ($setiausahaEmails->isEmpty()) {
+                $setiausahaUsers = User::whereHas('roles', fn ($q) => $q->whereIn('slug', ['setiausaha', 'surau'])->orWhereIn('name', ['setiausaha', 'surau']))->get();
+                foreach ($setiausahaUsers as $su) {
+                    if ($su->activeSurau()?->id === $surau->id && !empty($su->email)) {
+                        $setiausahaEmails->push(trim($su->email));
+                    }
+                }
+            }
+            if ($setiausahaEmails->isEmpty() && $surau->user?->email) {
+                $setiausahaEmails->push(trim($surau->user->email));
+            }
+            $setiausahaEmails = $setiausahaEmails->unique()->filter()->values();
+
             $mailable = new KeputusanAuditPenyataTahunanV2Mail(
                 surau: $surau,
                 penyata: $penyata,
@@ -434,8 +621,8 @@ class AuditKewanganV2Controller extends Controller
                     Log::info("Emel PERAKUAN SEBAHAGIAN AUDIT (Pemeriksa {$pemeriksaNo}) Tahun {$tahun} dihantar TO: " . $to->implode(', ') . " | CC: " . $cc->implode(', '));
                 }
             } else {
-                // KES 3: Jika DISAHKAN dan kedua-dua pemeriksa telah sahkan -> TO: Bendahari, CC: Pengerusi & 2 Pemeriksa
-                $to = $bendahariEmails;
+                // KES 3: Jika DISAHKAN dan kedua-dua pemeriksa telah sahkan -> TO: Bendahari & Setiausaha, CC: Pengerusi & 2 Pemeriksa
+                $to = $bendahariEmails->merge($setiausahaEmails)->unique()->filter()->values();
                 $cc = $pengerusiEmails->merge($semuaPemeriksaEmails)->unique()->reject(fn ($e) => $to->contains($e))->values();
 
                 if ($to->isNotEmpty()) {

@@ -36,15 +36,7 @@ class KewanganPintarController extends Controller
      */
     private function dapatkanTetapan(Surau $surau, int $tahun): SurauKewanganV2Tetapan
     {
-        return SurauKewanganV2Tetapan::firstOrCreate(
-            ['surau_id' => $surau->id, 'tahun' => $tahun],
-            [
-                'baki_awal_tunai' => 0.00,
-                'baki_awal_bank' => 0.00,
-                'nama_bank' => $surau->nama_bank,
-                'no_akaun_bank' => $surau->no_akaun_bank,
-            ]
-        );
+        return SurauKewanganV2Tetapan::untukSurauDanTahun($surau, $tahun);
     }
 
     /**
@@ -52,40 +44,7 @@ class KewanganPintarController extends Controller
      */
     public function kiraBakiBawaKeHadapan(Surau $surau, string $bulanTahun): float
     {
-        $tahun = (int) substr($bulanTahun, 0, 4);
-        $bulanAngka = (int) substr($bulanTahun, 5, 2);
-
-        $tetapan = $this->dapatkanTetapan($surau, $tahun);
-        $bakiTerkumpul = (float) $tetapan->jumlah_baki_awal;
-
-        if ($bulanAngka === 1) {
-            return $bakiTerkumpul;
-        }
-
-        // Semak rekod penutupan bulan-bulan sebelumnya dalam tahun yang sama
-        for ($b = 1; $b < $bulanAngka; $b++) {
-            $prevBulanStr = sprintf('%04d-%02d', $tahun, $b);
-            $tutup = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
-                ->where('bulan_tahun', $prevBulanStr)
-                ->first();
-
-            if ($tutup && $tutup->status === 'DISAHKAN') {
-                $bakiTerkumpul = (float) $tutup->baki_akhir_buku;
-            } else {
-                // Kiraan langsung dari transaksi jika belum disahkan
-                $masuk = (float) SurauKewanganV2Transaksi::where('surau_id', $surau->id)
-                    ->where('bulan_tahun', $prevBulanStr)
-                    ->where('jenis', 'PENDAPATAN')
-                    ->sum('jumlah');
-                $keluar = (float) SurauKewanganV2Transaksi::where('surau_id', $surau->id)
-                    ->where('bulan_tahun', $prevBulanStr)
-                    ->where('jenis', 'PERBELANJAAN')
-                    ->sum('jumlah');
-                $bakiTerkumpul += ($masuk - $keluar);
-            }
-        }
-
-        return $bakiTerkumpul;
+        return SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, $bulanTahun)['bf_jumlah'];
     }
 
     /**
@@ -97,14 +56,52 @@ class KewanganPintarController extends Controller
         $sesi = $surau->sesiSemasa();
         $viewAktif = $request->get('view', 'bulanan'); // harian, bulanan, tahunan
 
-        $bulanDipilih = $request->get('bulan', date('Y-m'));
         $tarikhDipilih = $request->get('tarikh', date('Y-m-d'));
-        $tahunDefault = ($viewAktif === 'bulanan' && preg_match('/^\d{4}-\d{2}$/', $bulanDipilih))
-            ? (int) substr($bulanDipilih, 0, 4)
+        $bulanInput = $request->get('bulan');
+        $tahunDefault = ($viewAktif === 'bulanan' && is_string($bulanInput) && preg_match('/^\d{4}-\d{2}$/', $bulanInput))
+            ? (int) substr($bulanInput, 0, 4)
             : (int) date('Y');
         $tahunSemasa = (int) $request->get('tahun', $tahunDefault);
 
         $tetapanTahun = $this->dapatkanTetapan($surau, $tahunSemasa);
+        $bulanMula = $tetapanTahun->bulanMulaEfektif();
+        $kodBulanMula = $tetapanTahun->kodBulanMula();
+
+        $senaraiTutupTahun = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+            ->where('bulan_tahun', 'like', "{$tahunSemasa}-%")
+            ->get()
+            ->keyBy('bulan_tahun');
+
+        // Jika tiada parameter ?bulan=, arahkan ke bulan aktif terawal tahun semasa yang masih DRAF/KUIRI
+        if (is_string($bulanInput) && preg_match('/^\d{4}-\d{2}$/', $bulanInput)) {
+            $bulanDipilih = $bulanInput;
+        } else {
+            $bulanTerawalTindakan = null;
+            $hadBulan = ($tahunSemasa === (int) date('Y')) ? max($bulanMula, (int) date('m')) : 12;
+            for ($b = $bulanMula; $b <= $hadBulan; $b++) {
+                $kod = sprintf('%04d-%02d', $tahunSemasa, $b);
+                $st = $senaraiTutupTahun->get($kod)?->status ?? 'DRAF';
+                if (in_array($st, ['DRAF', 'KUIRI'], true)) {
+                    $bulanTerawalTindakan = $kod;
+                    break;
+                }
+            }
+            $bulanDipilih = $bulanTerawalTindakan ?? sprintf('%04d-%02d', $tahunSemasa, max($bulanMula, (int) date('m')));
+        }
+
+        // Pastikan tetapan mengikut tahun bagi bulan yang dipilih
+        $tahunBulanDipilihInt = (int) substr($bulanDipilih, 0, 4);
+        $bulanDipilihAngka = (int) substr($bulanDipilih, 5, 2);
+        if ($tahunBulanDipilihInt !== $tahunSemasa && $viewAktif === 'bulanan') {
+            $tahunSemasa = $tahunBulanDipilihInt;
+            $tetapanTahun = $this->dapatkanTetapan($surau, $tahunSemasa);
+            $bulanMula = $tetapanTahun->bulanMulaEfektif();
+            $kodBulanMula = $tetapanTahun->kodBulanMula();
+            $senaraiTutupTahun = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+                ->where('bulan_tahun', 'like', "{$tahunSemasa}-%")
+                ->get()
+                ->keyBy('bulan_tahun');
+        }
 
         // -------------------------------------------------------------
         // 1. DATA PAPARAN HARIAN
@@ -137,29 +134,52 @@ class KewanganPintarController extends Controller
         $bulananPerbelanjaan = (float) $bulananTransaksi->where('jenis', 'PERBELANJAAN')->sum('jumlah');
         $bulananLebihan = $bulananPendapatan - $bulananPerbelanjaan;
 
-        $bakiBawaKeHadapan = $this->kiraBakiBawaKeHadapan($surau, $bulanDipilih);
-        $bakiAkhirBuku = $bakiBawaKeHadapan + $bulananLebihan;
+        $pecahanBaki = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, $bulanDipilih);
+        $bakiBawaKeHadapan = $pecahanBaki['bf_jumlah'];
+        $bakiAkhirBuku = $pecahanBaki['akhir_jumlah'];
+        $bfTunaiBulan = $pecahanBaki['bf_tunai'];
+        $bfBankBulan = $pecahanBaki['bf_bank'];
+        $bakiTunaiBulan = $pecahanBaki['akhir_tunai'];
+        $bakiBankBulan = $pecahanBaki['akhir_bank'];
 
-        $tutupBulan = SurauKewanganV2TutupBulan::firstOrCreate(
-            ['surau_id' => $surau->id, 'bulan_tahun' => $bulanDipilih],
-            [
-                'baki_bawa_kehadapan' => $bakiBawaKeHadapan,
+        $isBulanSebelumMula = ($bulanDipilihAngka < $bulanMula);
+
+        $tutupBulan = $isBulanSebelumMula
+            ? ($senaraiTutupTahun->get($bulanDipilih) ?? new SurauKewanganV2TutupBulan([
+                'surau_id' => $surau->id,
+                'bulan_tahun' => $bulanDipilih,
+                'baki_bawa_kehadapan' => 0.00,
                 'jumlah_pendapatan' => $bulananPendapatan,
                 'jumlah_perbelanjaan' => $bulananPerbelanjaan,
-                'baki_akhir_buku' => $bakiAkhirBuku,
+                'baki_akhir_buku' => $bulananLebihan,
+                'baki_akhir_tunai' => 0.00,
+                'baki_akhir_bank' => 0.00,
                 'status' => 'DRAF',
-            ]
-        );
+            ]))
+            : SurauKewanganV2TutupBulan::firstOrCreate(
+                ['surau_id' => $surau->id, 'bulan_tahun' => $bulanDipilih],
+                [
+                    'baki_bawa_kehadapan' => $bakiBawaKeHadapan,
+                    'jumlah_pendapatan' => $bulananPendapatan,
+                    'jumlah_perbelanjaan' => $bulananPerbelanjaan,
+                    'baki_akhir_buku' => $bakiAkhirBuku,
+                    'baki_akhir_tunai' => $bakiTunaiBulan,
+                    'baki_akhir_bank' => $bakiBankBulan,
+                    'status' => 'DRAF',
+                ]
+            );
 
-        // Kemaskini baki automatik selagi bulan belum disahkan oleh Pengerusi Surau
-        if ($tutupBulan->status !== 'DISAHKAN') {
+        // Kemaskini baki automatik selagi bulan aktif dan belum disahkan oleh Pengerusi Surau
+        if (!$isBulanSebelumMula && $tutupBulan->status !== 'DISAHKAN') {
             $tutupBulan->update([
                 'baki_bawa_kehadapan' => $bakiBawaKeHadapan,
                 'jumlah_pendapatan' => $bulananPendapatan,
                 'jumlah_perbelanjaan' => $bulananPerbelanjaan,
                 'baki_akhir_buku' => $bakiAkhirBuku,
-                'perbezaan_rekod_bank' => $tutupBulan->baki_penyata_bank !== null 
-                    ? ($bakiAkhirBuku - (float) $tutupBulan->baki_penyata_bank) 
+                'baki_akhir_tunai' => $bakiTunaiBulan,
+                'baki_akhir_bank' => $bakiBankBulan,
+                'perbezaan_rekod_bank' => $tutupBulan->baki_penyata_bank !== null
+                    ? round($bakiBankBulan - (float) $tutupBulan->baki_penyata_bank, 2)
                     : 0.00,
             ]);
         }
@@ -177,11 +197,6 @@ class KewanganPintarController extends Controller
         $pendapatanByKategori = $tahunanTransaksi->where('jenis', 'PENDAPATAN')->groupBy('kategori')->map->sum('jumlah');
         $perbelanjaanByKategori = $tahunanTransaksi->where('jenis', 'PERBELANJAAN')->groupBy('kategori')->map->sum('jumlah');
 
-        $senaraiTutupTahun = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
-            ->where('bulan_tahun', 'like', "{$tahunSemasa}-%")
-            ->get()
-            ->keyBy('bulan_tahun');
-
         $bulanMatriks = [];
         $namaBulanList = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Mac', 4 => 'April',
@@ -193,17 +208,23 @@ class KewanganPintarController extends Controller
             $keyBulan = sprintf('%04d-%02d', $tahunSemasa, $b);
             $txBulan = $tahunanTransaksi->filter(fn ($t) => $t->bulan_tahun === $keyBulan);
             $tutup = $senaraiTutupTahun->get($keyBulan);
+            $isAktif = ($b >= $bulanMula);
 
             $bulanMatriks[] = [
+                'bulan_angka' => $b,
                 'kod' => $keyBulan,
                 'nama' => $namaBulanList[$b],
+                'aktif' => $isAktif,
+                'bank_aktif' => $surau->adakahAkaunBankAktifPadaBulan($keyBulan),
                 'pendapatan' => (float) $txBulan->where('jenis', 'PENDAPATAN')->sum('jumlah'),
                 'perbelanjaan' => (float) $txBulan->where('jenis', 'PERBELANJAAN')->sum('jumlah'),
                 'baki_bawa_kehadapan' => $tutup ? $tutup->baki_bawa_kehadapan : 0.00,
                 'baki_akhir_buku' => $tutup ? $tutup->baki_akhir_buku : 0.00,
+                'baki_akhir_tunai' => $tutup ? (float) $tutup->baki_akhir_tunai : 0.00,
+                'baki_akhir_bank' => $tutup ? (float) $tutup->baki_akhir_bank : 0.00,
                 'baki_penyata_bank' => $tutup?->baki_penyata_bank,
                 'fail_penyata_bank_path' => $tutup?->fail_penyata_bank_path,
-                'status' => $tutup?->status ?? 'DRAF',
+                'status' => $isAktif ? ($tutup?->status ?? 'DRAF') : 'TIDAK_BERKENAAN',
                 'catatan_pengerusi' => $tutup?->catatan_pengerusi,
             ];
         }
@@ -238,24 +259,29 @@ class KewanganPintarController extends Controller
             ]);
         }
 
-        // Semak adakah semua 12 bulan telah disahkan pengerusi
-        $semuaBulanDisahkan = count($bulanMatriks) === 12 && collect($bulanMatriks)->every(fn ($bm) => $bm['status'] === 'DISAHKAN');
+        // Statistik Prasyarat & Penjejak Langkah AGM Tahunan (hanya kira bulan aktif bermula bulanMula)
+        $bulanAktifKoleksi = collect($bulanMatriks)->where('aktif', true);
+        $jumlahBulanAktif = $bulanAktifKoleksi->count();
+        $semuaBulanDisahkan = $jumlahBulanAktif > 0 && $bulanAktifKoleksi->every(fn ($bm) => $bm['status'] === 'DISAHKAN');
 
-        // Statistik Prasyarat & Penjejak Langkah AGM Tahunan
-        $bulanKoleksi = collect($bulanMatriks);
-        $jumlahBulanDisahkan = $bulanKoleksi->where('status', 'DISAHKAN')->count();
-        $jumlahBulanMenunggu = $bulanKoleksi->where('status', 'MENUNGGU')->count();
-        $jumlahBulanKuiri = $bulanKoleksi->where('status', 'KUIRI')->count();
-        $jumlahBulanDraf = $bulanKoleksi->where('status', 'DRAF')->count();
-        $peratusSelesaiBulan = (int) round(($jumlahBulanDisahkan / 12) * 100);
+        $jumlahBulanDisahkan = $bulanAktifKoleksi->where('status', 'DISAHKAN')->count();
+        $jumlahBulanMenunggu = $bulanAktifKoleksi->where('status', 'MENUNGGU')->count();
+        $jumlahBulanKuiri = $bulanAktifKoleksi->where('status', 'KUIRI')->count();
+        $jumlahBulanDraf = $bulanAktifKoleksi->where('status', 'DRAF')->count();
+        $peratusSelesaiBulan = $jumlahBulanAktif > 0 ? (int) round(($jumlahBulanDisahkan / $jumlahBulanAktif) * 100) : 0;
 
-        $bulanPerluTindakan = $bulanKoleksi->firstWhere('status', 'KUIRI')
-            ?? $bulanKoleksi->firstWhere('status', 'DRAF')
-            ?? $bulanKoleksi->firstWhere('status', 'MENUNGGU');
+        $bulanPerluTindakan = $bulanAktifKoleksi->firstWhere('status', 'KUIRI')
+            ?? $bulanAktifKoleksi->firstWhere('status', 'DRAF')
+            ?? $bulanAktifKoleksi->firstWhere('status', 'MENUNGGU');
 
         $isBakiAwalDitetapkan = ($tetapanTahun->jumlah_baki_awal > 0) || ($tetapanTahun->baki_awal_tunai > 0 || $tetapanTahun->baki_awal_bank > 0);
-        $tutupJanuariTahun = $senaraiTutupTahun->get(sprintf('%04d-01', $tahunSemasa));
-        $isBakiAwalTerkunci = $tutupJanuariTahun && $tutupJanuariTahun->status === 'DISAHKAN';
+        $isBakiAwalTerkunci = $senaraiTutupTahun->filter(fn ($t) => $t->status === 'DISAHKAN')->isNotEmpty();
+
+        $sekatanBulanDipilih = SurauKewanganV2TutupBulan::semakSekatanTurutan($surau, $bulanDipilih, $bulanMula, true);
+        $sekatanPengesahanPengerusi = SurauKewanganV2TutupBulan::semakSekatanTurutan($surau, $bulanDipilih, $bulanMula, false);
+        $adakahAkaunBankAktif = $surau->adakahAkaunBankAktifPadaBulan($bulanDipilih);
+        $adaAkaunBank = filled($surau->nama_bank) && filled($surau->no_akaun_bank);
+        $tarikhPembukaanAkaunKod = $surau->tarikh_pembukaan_akaun?->format('Y-m');
 
         return view('surau.kewangan_v2.index', compact(
             'surau',
@@ -265,6 +291,14 @@ class KewanganPintarController extends Controller
             'bulanDipilih',
             'tarikhDipilih',
             'tetapanTahun',
+            'bulanMula',
+            'kodBulanMula',
+            'isBulanSebelumMula',
+            'sekatanBulanDipilih',
+            'sekatanPengesahanPengerusi',
+            'adakahAkaunBankAktif',
+            'adaAkaunBank',
+            'tarikhPembukaanAkaunKod',
             'harianTransaksi',
             'harianPendapatan',
             'harianPerbelanjaan',
@@ -276,6 +310,10 @@ class KewanganPintarController extends Controller
             'bulananLebihan',
             'bakiBawaKeHadapan',
             'bakiAkhirBuku',
+            'bfTunaiBulan',
+            'bfBankBulan',
+            'bakiTunaiBulan',
+            'bakiBankBulan',
             'tutupBulan',
             'tahunanTransaksi',
             'tahunanPendapatan',
@@ -287,6 +325,7 @@ class KewanganPintarController extends Controller
             'senaraiBulanTerkunci',
             'penyataTahunan',
             'semuaBulanDisahkan',
+            'jumlahBulanAktif',
             'jumlahBulanDisahkan',
             'jumlahBulanMenunggu',
             'jumlahBulanKuiri',
@@ -356,8 +395,11 @@ class KewanganPintarController extends Controller
 
         // 2. Kumpulkan statistik & ringkasan kewangan bagi setiap tahun
         $dataTahunan = $senaraiTahun->map(function ($tahun) use ($surau, $sesi) {
-            $tetapan = SurauKewanganV2Tetapan::where('surau_id', $surau->id)->where('tahun', $tahun)->first();
-            $bakiAwal = (float) ($tetapan?->jumlah_baki_awal ?? 0.0);
+            $tetapan = $this->dapatkanTetapan($surau, (int) $tahun);
+            $bulanMula = $tetapan->bulanMulaEfektif();
+            $kodMula = $tetapan->kodBulanMula();
+            $jumlahBulanAktif = 13 - $bulanMula;
+            $bakiAwal = (float) $tetapan->jumlah_baki_awal;
 
             $transaksiTahun = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
                 ->whereYear('tarikh', $tahun)
@@ -369,9 +411,10 @@ class KewanganPintarController extends Controller
             $bakiBukuAkhir = $bakiAwal + $lebihanKurangan;
             $bilanganTransaksi = $transaksiTahun->count();
 
-            // Status 12 bulan tutup
+            // Status bulan aktif tutup (bermula bulanMula hingga Disember)
             $senaraiTutup = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
                 ->where('bulan_tahun', 'like', "{$tahun}-%")
+                ->where('bulan_tahun', '>=', $kodMula)
                 ->get();
 
             $bulanDisahkan = $senaraiTutup->where('status', 'DISAHKAN')->count();
@@ -389,6 +432,8 @@ class KewanganPintarController extends Controller
 
             return [
                 'tahun' => $tahun,
+                'bulan_mula' => $bulanMula,
+                'jumlah_bulan_aktif' => $jumlahBulanAktif,
                 'baki_awal' => $bakiAwal,
                 'total_pendapatan' => $totalPendapatan,
                 'total_perbelanjaan' => $totalPerbelanjaan,
@@ -434,6 +479,7 @@ class KewanganPintarController extends Controller
         $tabAktif = $request->get('tab', 'penyata'); // 'penyata' atau 'lejar' atau 'kategori'
 
         $tetapanTahun = $this->dapatkanTetapan($surau, $tahun);
+        $bulanMula = $tetapanTahun->bulanMulaEfektif();
         $bakiAwalTahun = (float) $tetapanTahun->jumlah_baki_awal;
 
         $tahunanTransaksi = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
@@ -466,26 +512,33 @@ class KewanganPintarController extends Controller
             $keyBulan = sprintf('%04d-%02d', $tahun, $b);
             $txBulan = $tahunanTransaksi->filter(fn ($t) => $t->bulan_tahun === $keyBulan);
             $tutup = $senaraiTutupTahun->get($keyBulan);
+            $isAktif = ($b >= $bulanMula);
 
             $bulanMatriks[] = [
+                'bulan_angka' => $b,
                 'kod' => $keyBulan,
                 'nama' => $namaBulanList[$b],
+                'aktif' => $isAktif,
+                'bank_aktif' => $surau->adakahAkaunBankAktifPadaBulan($keyBulan),
                 'pendapatan' => (float) $txBulan->where('jenis', 'PENDAPATAN')->sum('jumlah'),
                 'perbelanjaan' => (float) $txBulan->where('jenis', 'PERBELANJAAN')->sum('jumlah'),
                 'baki_bawa_kehadapan' => $tutup ? $tutup->baki_bawa_kehadapan : 0.00,
                 'baki_akhir_buku' => $tutup ? $tutup->baki_akhir_buku : 0.00,
+                'baki_akhir_tunai' => $tutup ? (float) $tutup->baki_akhir_tunai : 0.00,
+                'baki_akhir_bank' => $tutup ? (float) $tutup->baki_akhir_bank : 0.00,
                 'baki_penyata_bank' => $tutup?->baki_penyata_bank,
                 'fail_penyata_bank_path' => $tutup?->fail_penyata_bank_path,
-                'status' => $tutup?->status ?? 'DRAF',
+                'status' => $isAktif ? ($tutup?->status ?? 'DRAF') : 'TIDAK_BERKENAAN',
                 'catatan_pengerusi' => $tutup?->catatan_pengerusi,
             ];
         }
 
-        $bulanKoleksi = collect($bulanMatriks);
+        $bulanKoleksi = collect($bulanMatriks)->where('aktif', true);
+        $jumlahBulanAktif = $bulanKoleksi->count();
         $jumlahBulanDisahkan = $bulanKoleksi->where('status', 'DISAHKAN')->count();
         $jumlahBulanMenunggu = $bulanKoleksi->where('status', 'MENUNGGU')->count();
         $jumlahBulanKuiri = $bulanKoleksi->where('status', 'KUIRI')->count();
-        $semuaBulanDisahkan = ($jumlahBulanDisahkan === 12);
+        $semuaBulanDisahkan = ($jumlahBulanAktif > 0 && $jumlahBulanDisahkan === $jumlahBulanAktif);
 
         $penyataTahunan = SurauKewanganV2PenyataTahunan::firstOrCreate(
             ['surau_id' => $surau->id, 'tahun' => $tahun],
@@ -569,6 +622,8 @@ class KewanganPintarController extends Controller
             'sesi',
             'tahun',
             'tetapanTahun',
+            'bulanMula',
+            'jumlahBulanAktif',
             'bakiAwalTahun',
             'tahunanTransaksi',
             'filteredTransaksi',
@@ -618,6 +673,7 @@ class KewanganPintarController extends Controller
         $carian = trim((string) $request->get('carian'));
 
         $tetapanTahun = $this->dapatkanTetapan($surau, $tahun);
+        $bulanMula = $tetapanTahun->bulanMulaEfektif();
         $bakiAwalTahun = (float) $tetapanTahun->jumlah_baki_awal;
 
         // Ambil semua transaksi bagi tahun tersebut disusun mengikut kronologi tarikh
@@ -679,11 +735,16 @@ class KewanganPintarController extends Controller
             ->sortDesc()
             ->values();
 
+        $penyataTahunan = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
+            ->where('tahun', $tahun)
+            ->first();
+
         return view('surau.kewangan_v2.tahunan_lejar', compact(
             'surau',
             'sesi',
             'tahun',
             'tetapanTahun',
+            'penyataTahunan',
             'bakiAwalTahun',
             'senaraiTransaksi',
             'totalPendapatan',
@@ -708,38 +769,60 @@ class KewanganPintarController extends Controller
         $surau = $this->activeSurau();
         $data = $request->validate([
             'tahun' => ['required', 'integer', 'min:2020', 'max:2035'],
+            'bulan_mula' => ['nullable', 'integer', 'min:1', 'max:12'],
             'baki_awal_tunai' => ['required', 'numeric', 'min:0'],
             'baki_awal_bank' => ['required', 'numeric', 'min:0'],
             'nama_bank' => ['nullable', 'string', 'max:100'],
             'no_akaun_bank' => ['nullable', 'string', 'max:50'],
         ]);
 
-        $kodJanuari = sprintf('%04d-01', (int) $data['tahun']);
-        $tutupJan = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
-            ->where('bulan_tahun', $kodJanuari)
-            ->first();
+        $tahun = (int) $data['tahun'];
+        $tetapanSediaAda = $this->dapatkanTetapan($surau, $tahun);
+        $bulanMulaLama = $tetapanSediaAda->bulanMulaEfektif();
+        $bulanMulaBaru = (int) ($data['bulan_mula'] ?? $bulanMulaLama);
 
-        if ($tutupJan && $tutupJan->status === 'DISAHKAN') {
-            return back()->with('error', "Baki awal tahun {$data['tahun']} tidak boleh dikemaskini kerana akaun bulan Januari ({$kodJanuari}) telah disahkan oleh Pengerusi Surau.");
+        $adaBulanDisahkan = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+            ->where('bulan_tahun', 'like', "{$tahun}-%")
+            ->where('status', 'DISAHKAN')
+            ->exists();
+
+        if ($adaBulanDisahkan) {
+            return back()->with('error', "Tetapan awal tahun {$tahun} tidak boleh dikemaskini kerana terdapat akaun bulanan yang telah disahkan oleh Pengerusi Surau.");
         }
 
-        SurauKewanganV2Tetapan::updateOrCreate(
-            ['surau_id' => $surau->id, 'tahun' => $data['tahun']],
+        if ($bulanMulaBaru > $bulanMulaLama) {
+            $kodMulaBaru = sprintf('%04d-%02d', $tahun, $bulanMulaBaru);
+            $adaTxTerdahulu = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
+                ->whereYear('tarikh', $tahun)
+                ->where('bulan_tahun', '<', $kodMulaBaru)
+                ->exists();
+
+            if ($adaTxTerdahulu) {
+                $namaMulaBaru = Carbon::createFromFormat('Y-m', $kodMulaBaru)->locale('ms')->translatedFormat('F Y');
+                return back()->with('error', "Bulan Mula tidak boleh ditukar kepada {$namaMulaBaru} kerana terdapat transaksi yang telah direkodkan sebelum bulan tersebut.");
+            }
+        }
+
+        $data['bulan_mula'] = $bulanMulaBaru;
+        $tetapanBaharu = SurauKewanganV2Tetapan::updateOrCreate(
+            ['surau_id' => $surau->id, 'tahun' => $tahun],
             $data
         );
 
-        $this->selaraskanTutupBulan($surau, $kodJanuari);
+        $kodPenyelarasan = sprintf('%04d-%02d', $tahun, min($bulanMulaLama, $bulanMulaBaru));
+        $this->selaraskanTutupBulan($surau, $kodPenyelarasan);
 
+        $labelPembukaan = $tetapanBaharu->labelTarikhPembukaan();
         $redirectView = $request->input('redirect_view', 'tahunan');
         if ($redirectView === 'bulanan') {
-            $bulanKembali = $request->input('redirect_bulan', $kodJanuari);
+            $bulanKembali = $request->input('redirect_bulan', $tetapanBaharu->kodBulanMula());
             return redirect()->route('surau.kewangan_v2.index', [
                 'view' => 'bulanan',
                 'bulan' => $bulanKembali,
-            ])->with('success', 'Baki awal pembukaan (1 Jan ' . $data['tahun'] . ') berjaya dikemaskini.');
+            ])->with('success', "Baki awal pembukaan ({$labelPembukaan}) berjaya dikemaskini.");
         }
 
-        return redirect()->route('surau.kewangan_v2.index', ['view' => 'tahunan', 'tahun' => $data['tahun']])
+        return redirect()->route('surau.kewangan_v2.index', ['view' => 'tahunan', 'tahun' => $tahun])
             ->with('success', 'Baki pembukaan tahunan berjaya dikemaskini.');
     }
 
@@ -751,17 +834,25 @@ class KewanganPintarController extends Controller
         $surau = $this->activeSurau();
 
         $data = $request->validate([
-            'nama_bank'     => ['required', 'string', 'max:255'],
-            'no_akaun_bank' => ['required', 'regex:/^[0-9]+$/', 'max:30'],
-            'alamat_bank'   => ['nullable', 'string', 'max:1000'],
+            'nama_bank'               => ['required', 'string', 'max:255'],
+            'no_akaun_bank'           => ['required', 'regex:/^[0-9]+$/', 'max:30'],
+            'alamat_bank'             => ['nullable', 'string', 'max:1000'],
+            'tarikh_pembukaan_akaun'  => ['nullable', 'date', 'before_or_equal:today'],
         ], [
-            'nama_bank.required'     => 'Nama bank wajib diisi.',
-            'no_akaun_bank.required' => 'No. akaun bank wajib diisi.',
-            'no_akaun_bank.regex'    => 'No. akaun bank hanya boleh mengandungi nombor.',
+            'nama_bank.required'                   => 'Nama bank wajib diisi.',
+            'no_akaun_bank.required'               => 'No. akaun bank wajib diisi.',
+            'no_akaun_bank.regex'                  => 'No. akaun bank hanya boleh mengandungi nombor.',
+            'tarikh_pembukaan_akaun.before_or_equal' => 'Tarikh pembukaan akaun bank tidak boleh melebihi hari ini.',
         ]);
 
-        $surau->nama_bank     = trim($data['nama_bank']);
-        $surau->no_akaun_bank = trim($data['no_akaun_bank']);
+        if ($bulanKonflik = $surau->semakKonflikTarikhPembukaanAkaun($data['tarikh_pembukaan_akaun'] ?? null)) {
+            $namaBulanBuka = Carbon::createFromFormat('Y-m', $bulanKonflik)->locale('ms')->translatedFormat('F Y');
+            return back()->with('error', "Tarikh pembukaan akaun bank tidak boleh ditetapkan pada {$namaBulanBuka} kerana terdapat transaksi bank (Pindahan/QR/Cek) pada bulan terdahulu.");
+        }
+
+        $surau->nama_bank              = trim($data['nama_bank']);
+        $surau->no_akaun_bank          = trim($data['no_akaun_bank']);
+        $surau->tarikh_pembukaan_akaun = !empty($data['tarikh_pembukaan_akaun']) ? $data['tarikh_pembukaan_akaun'] : null;
         if (array_key_exists('alamat_bank', $data) && trim((string) $data['alamat_bank']) !== '') {
             $surau->alamat_bank = trim((string) $data['alamat_bank']);
         }
@@ -796,39 +887,35 @@ class KewanganPintarController extends Controller
     }
 
     /**
-     * Padam / Tetapkan Semula Baki Awal (1 Januari) kepada RM 0.00
-     * Hanya dibenarkan selagi bulan Januari belum disahkan oleh Pengerusi Surau.
+     * Padam / Tetapkan Semula Baki Awal kepada RM 0.00
+     * Hanya dibenarkan selagi tiada bulan dalam tahun tersebut disahkan oleh Pengerusi Surau.
      */
     public function padamTetapan(Request $request, int $tahun)
     {
         $surau = $this->activeSurau();
-        $kodJanuari = sprintf('%04d-01', $tahun);
+        $tetapan = $this->dapatkanTetapan($surau, $tahun);
+        $kodBulanMula = $tetapan->kodBulanMula();
 
-        $tutupJan = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
-            ->where('bulan_tahun', $kodJanuari)
-            ->first();
+        $adaBulanDisahkan = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+            ->where('bulan_tahun', 'like', "{$tahun}-%")
+            ->where('status', 'DISAHKAN')
+            ->exists();
 
-        if ($tutupJan && $tutupJan->status === 'DISAHKAN') {
-            return back()->with('error', "Baki awal tahun {$tahun} tidak boleh dipadam kerana akaun bulan Januari ({$kodJanuari}) telah disahkan oleh Pengerusi Surau.");
+        if ($adaBulanDisahkan) {
+            return back()->with('error', "Baki awal tahun {$tahun} tidak boleh dipadam kerana akaun bulanan bagi tahun tersebut telah mula disahkan oleh Pengerusi Surau.");
         }
 
-        $tetapan = SurauKewanganV2Tetapan::where('surau_id', $surau->id)
-            ->where('tahun', $tahun)
-            ->first();
+        $tetapan->update([
+            'baki_awal_tunai' => 0.00,
+            'baki_awal_bank' => 0.00,
+        ]);
 
-        if ($tetapan) {
-            $tetapan->update([
-                'baki_awal_tunai' => 0.00,
-                'baki_awal_bank' => 0.00,
-            ]);
-        }
-
-        $this->selaraskanTutupBulan($surau, $kodJanuari);
+        $this->selaraskanTutupBulan($surau, $kodBulanMula);
 
         return redirect()->route('surau.kewangan_v2.index', [
             'view' => 'bulanan',
-            'bulan' => $kodJanuari,
-        ])->with('success', "Baki awal pembukaan (1 Jan {$tahun}) telah dipadam (ditetapkan semula kepada RM 0.00).");
+            'bulan' => $kodBulanMula,
+        ])->with('success', "Baki awal pembukaan ({$tetapan->labelTarikhPembukaan()}) telah dipadam (ditetapkan semula kepada RM 0.00).");
     }
 
     /**
@@ -850,27 +937,59 @@ class KewanganPintarController extends Controller
                 continue;
             }
 
-            $bakiBF = $this->kiraBakiBawaKeHadapan($surau, $kodBulan);
-            $pendapatan = (float) SurauKewanganV2Transaksi::where('surau_id', $surau->id)
-                ->where('bulan_tahun', $kodBulan)
-                ->where('jenis', 'PENDAPATAN')
-                ->sum('jumlah');
-            $perbelanjaan = (float) SurauKewanganV2Transaksi::where('surau_id', $surau->id)
-                ->where('bulan_tahun', $kodBulan)
-                ->where('jenis', 'PERBELANJAAN')
-                ->sum('jumlah');
-            $bakiAkhir = $bakiBF + $pendapatan - $perbelanjaan;
+            $pecahan = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, $kodBulan);
 
             $tutup->update([
-                'baki_bawa_kehadapan' => $bakiBF,
-                'jumlah_pendapatan' => $pendapatan,
-                'jumlah_perbelanjaan' => $perbelanjaan,
-                'baki_akhir_buku' => $bakiAkhir,
+                'baki_bawa_kehadapan' => $pecahan['bf_jumlah'],
+                'jumlah_pendapatan' => $pecahan['bulan_pendapatan'],
+                'jumlah_perbelanjaan' => $pecahan['bulan_perbelanjaan'],
+                'baki_akhir_buku' => $pecahan['akhir_jumlah'],
+                'baki_akhir_tunai' => $pecahan['akhir_tunai'],
+                'baki_akhir_bank' => $pecahan['akhir_bank'],
                 'perbezaan_rekod_bank' => $tutup->baki_penyata_bank !== null
-                    ? ($bakiAkhir - (float) $tutup->baki_penyata_bank)
+                    ? round($pecahan['akhir_bank'] - (float) $tutup->baki_penyata_bank, 2)
                     : 0.00,
             ]);
         }
+    }
+
+    /**
+     * Semak sama ada transaksi pada bulan dan kaedah bayaran tertentu dibenarkan.
+     */
+    private function semakKelayakanBulanTransaksi(Surau $surau, string $bulanTahun, string $jenis, string $kaedah): ?string
+    {
+        $tahun = (int) substr($bulanTahun, 0, 4);
+        $bulanAngka = (int) substr($bulanTahun, 5, 2);
+        $tetapan = $this->dapatkanTetapan($surau, $tahun);
+
+        if ($bulanAngka < $tetapan->bulanMulaEfektif()) {
+            $namaMula = Carbon::createFromFormat('Y-m', $tetapan->kodBulanMula())->locale('ms')->translatedFormat('F Y');
+            return "Transaksi tidak boleh direkodkan sebelum Bulan Mula Kewangan ({$namaMula}). Sila selaraskan Bulan Mula dalam Tetapan Baki Awal jika perlu.";
+        }
+
+        $tutup = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+            ->where('bulan_tahun', $bulanTahun)
+            ->first();
+
+        if ($tutup && $tutup->status === 'DISAHKAN') {
+            return "Transaksi tidak dibenarkan kerana bulan {$bulanTahun} telah disahkan oleh Pengerusi Surau.";
+        }
+
+        if ($jenis === 'PINDAHAN') {
+            if (!in_array($kaedah, ['TUNAI_KE_BANK', 'BANK_KE_TUNAI'], true)) {
+                return 'Sila pilih arah pindahan yang sah (Tunai ke Bank atau Bank ke Tunai).';
+            }
+            if (!$surau->adakahAkaunBankAktifPadaBulan($bulanTahun)) {
+                return "Akaun bank surau belum dibuka pada bulan {$bulanTahun}. Pindahan Tunai ↔ Bank hanya dibenarkan selepas akaun bank dibuka.";
+            }
+            return null;
+        }
+
+        if ($kaedah !== 'TUNAI' && !$surau->adakahAkaunBankAktifPadaBulan($bulanTahun)) {
+            return "Akaun bank surau belum dibuka pada bulan {$bulanTahun}. Hanya transaksi kaedah Tunai dibenarkan sebelum akaun bank dibuka.";
+        }
+
+        return null;
     }
 
     /**
@@ -882,7 +1001,7 @@ class KewanganPintarController extends Controller
 
         $data = $request->validate([
             'tarikh' => ['required', 'date', 'before_or_equal:today'],
-            'jenis' => ['required', 'in:PENDAPATAN,PERBELANJAAN'],
+            'jenis' => ['required', 'in:PENDAPATAN,PERBELANJAAN,PINDAHAN'],
             'kategori' => ['required', 'string', 'max:100'],
             'kaedah_bayaran' => ['nullable', 'string', 'max:50'],
             'keterangan' => ['required', 'string', 'max:500'],
@@ -892,14 +1011,10 @@ class KewanganPintarController extends Controller
         ]);
 
         $bulanTahun = Carbon::parse($data['tarikh'])->format('Y-m');
+        $kaedah = $data['kaedah_bayaran'] ?? ($data['jenis'] === 'PINDAHAN' ? 'TUNAI_KE_BANK' : 'TUNAI');
 
-        // Sekatan: Hanya dikunci apabila bulan telah disahkan oleh Pengerusi Surau
-        $tutup = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
-            ->where('bulan_tahun', $bulanTahun)
-            ->first();
-
-        if ($tutup && $tutup->status === 'DISAHKAN') {
-            return back()->with('error', "Transaksi tidak boleh direkodkan kerana bulan {$bulanTahun} telah disahkan oleh Pengerusi Surau.");
+        if ($ralat = $this->semakKelayakanBulanTransaksi($surau, $bulanTahun, $data['jenis'], $kaedah)) {
+            return back()->with('error', $ralat);
         }
 
         $resitPath = null;
@@ -913,7 +1028,7 @@ class KewanganPintarController extends Controller
             'bulan_tahun' => $bulanTahun,
             'jenis' => $data['jenis'],
             'kategori' => $data['kategori'],
-            'kaedah_bayaran' => $data['kaedah_bayaran'] ?? 'BANK_TRANSFER',
+            'kaedah_bayaran' => $kaedah,
             'keterangan' => $data['keterangan'],
             'jumlah' => $data['jumlah'],
             'no_resit_baucar' => $data['no_resit_baucar'] ?? null,
@@ -947,7 +1062,7 @@ class KewanganPintarController extends Controller
 
         $data = $request->validate([
             'tarikh' => ['required', 'date', 'before_or_equal:today'],
-            'jenis' => ['required', 'in:PENDAPATAN,PERBELANJAAN'],
+            'jenis' => ['required', 'in:PENDAPATAN,PERBELANJAAN,PINDAHAN'],
             'kategori' => ['required', 'string', 'max:100'],
             'kaedah_bayaran' => ['nullable', 'string', 'max:50'],
             'keterangan' => ['required', 'string', 'max:500'],
@@ -958,8 +1073,9 @@ class KewanganPintarController extends Controller
 
         $bulanTahunAsal = $transaksi->bulan_tahun;
         $bulanTahunBaharu = Carbon::parse($data['tarikh'])->format('Y-m');
+        $kaedah = $data['kaedah_bayaran'] ?? ($data['jenis'] === 'PINDAHAN' ? 'TUNAI_KE_BANK' : 'TUNAI');
 
-        // Sekatan: Hanya dikunci apabila bulan asal atau bulan baharu telah disahkan oleh Pengerusi Surau
+        // Sekatan: Pastikan bulan asal belum disahkan dan bulan baharu layak direkodkan
         $tutupAsal = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
             ->where('bulan_tahun', $bulanTahunAsal)
             ->first();
@@ -968,13 +1084,8 @@ class KewanganPintarController extends Controller
             return back()->with('error', "Transaksi tidak boleh dikemaskini kerana bulan {$bulanTahunAsal} telah disahkan oleh Pengerusi Surau.");
         }
 
-        if ($bulanTahunBaharu !== $bulanTahunAsal) {
-            $tutupBaharu = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
-                ->where('bulan_tahun', $bulanTahunBaharu)
-                ->first();
-            if ($tutupBaharu && $tutupBaharu->status === 'DISAHKAN') {
-                return back()->with('error', "Transaksi tidak boleh dipindahkan ke bulan {$bulanTahunBaharu} kerana bulan tersebut telah disahkan oleh Pengerusi Surau.");
-            }
+        if ($ralat = $this->semakKelayakanBulanTransaksi($surau, $bulanTahunBaharu, $data['jenis'], $kaedah)) {
+            return back()->with('error', $ralat);
         }
 
         if ($request->hasFile('fail_resit')) {
@@ -988,7 +1099,7 @@ class KewanganPintarController extends Controller
         $transaksi->bulan_tahun = $bulanTahunBaharu;
         $transaksi->jenis = $data['jenis'];
         $transaksi->kategori = $data['kategori'];
-        $transaksi->kaedah_bayaran = $data['kaedah_bayaran'] ?? 'BANK_TRANSFER';
+        $transaksi->kaedah_bayaran = $kaedah;
         $transaksi->keterangan = $data['keterangan'];
         $transaksi->jumlah = $data['jumlah'];
         $transaksi->no_resit_baucar = $data['no_resit_baucar'] ?? null;
@@ -1046,6 +1157,18 @@ class KewanganPintarController extends Controller
             'fail_penyata' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
 
+        $tahunPenyata = (int) substr($data['bulan_tahun'], 0, 4);
+        $bulanPenyataAngka = (int) substr($data['bulan_tahun'], 5, 2);
+        $tetapanPenyata = $this->dapatkanTetapan($surau, $tahunPenyata);
+
+        if ($bulanPenyataAngka < $tetapanPenyata->bulanMulaEfektif()) {
+            return back()->with('error', 'Penyata bank tidak perlu dimuat naik bagi bulan sebelum Bulan Mula Kewangan surau.');
+        }
+
+        if (!$surau->adakahAkaunBankAktifPadaBulan($data['bulan_tahun'])) {
+            return back()->with('error', 'Akaun bank surau belum aktif pada bulan ini. Sila kemaskini maklumat akaun bank / tarikh pembukaan akaun bank terlebih dahulu.');
+        }
+
         $failPath = $request->file('fail_penyata')->store("kewangan_v2/{$surau->id}/penyata_bank", 'public');
 
         $tutup = SurauKewanganV2TutupBulan::firstOrNew([
@@ -1053,13 +1176,21 @@ class KewanganPintarController extends Controller
             'bulan_tahun' => $data['bulan_tahun'],
         ]);
 
+        $pecahanBank = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, $data['bulan_tahun']);
+
         // Sentiasa rujuk kepada maklumat bank daripada profil surau (table suraus)
+        $tutup->baki_bawa_kehadapan = $pecahanBank['bf_jumlah'];
+        $tutup->jumlah_pendapatan = $pecahanBank['bulan_pendapatan'];
+        $tutup->jumlah_perbelanjaan = $pecahanBank['bulan_perbelanjaan'];
+        $tutup->baki_akhir_buku = $pecahanBank['akhir_jumlah'];
+        $tutup->baki_akhir_tunai = $pecahanBank['akhir_tunai'];
+        $tutup->baki_akhir_bank = $pecahanBank['akhir_bank'];
         $tutup->nama_bank = $surau->nama_bank ?: ($data['nama_bank'] ?? 'Bank Islam');
         $tutup->no_akaun_bank = $surau->no_akaun_bank ?: ($data['no_akaun_bank'] ?? '-');
         $tutup->baki_penyata_bank = $data['baki_penyata_bank'];
         $tutup->tarikh_penyata = $data['tarikh_penyata'] ?? null;
         $tutup->fail_penyata_bank_path = $failPath;
-        $tutup->perbezaan_rekod_bank = $tutup->baki_akhir_buku - (float) $data['baki_penyata_bank'];
+        $tutup->perbezaan_rekod_bank = round($pecahanBank['akhir_bank'] - (float) $data['baki_penyata_bank'], 2);
         $tutup->save();
 
         return redirect()->route('surau.kewangan_v2.index', [
@@ -1113,40 +1244,40 @@ class KewanganPintarController extends Controller
             'bulan_tahun' => ['required', 'regex:/^\d{4}-\d{2}$/'],
         ])['bulan_tahun'];
 
-        // if ($bulan > date('Y-m')) {
-        //     return back()->with('error', 'Laporan bagi bulan masa hadapan belum boleh dihantar.');
-        // } tutup sekejap
+        // Semakan 1: Turutan bulan (bulan terdahulu mesti sekurang-kurangnya sudah dihantar: MENUNGGU / DISAHKAN)
+        $sekatan = SurauKewanganV2TutupBulan::semakSekatanTurutan($surau, $bulan, null, true);
+        if ($sekatan !== null) {
+            return back()->with('error', SurauKewanganV2TutupBulan::mesejSekatanTurutan($sekatan, $bulan, 'hantar'));
+        }
 
-        // Semakan Wajib: Salinan Penyata Bank mesti dimuat naik terlebih dahulu
+        // Semakan 2: Salinan Penyata Bank wajib dimuat naik bermula tarikh pembukaan akaun bank
+        $perluPenyataBank = $surau->adakahAkaunBankAktifPadaBulan($bulan);
         $tutupSemasa = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
             ->where('bulan_tahun', $bulan)
             ->first();
 
-        if (!$tutupSemasa || empty($tutupSemasa->fail_penyata_bank_path)) {
+        if ($perluPenyataBank && (!$tutupSemasa || empty($tutupSemasa->fail_penyata_bank_path))) {
             return back()->with('error', 'Sila muat naik Salinan Penyata Bank bagi bulan ini terlebih dahulu sebelum menutup akaun dan menghantar kepada Pengerusi.');
         }
 
-        $bakiBF = $this->kiraBakiBawaKeHadapan($surau, $bulan);
-        $pendapatan = (float) SurauKewanganV2Transaksi::where('surau_id', $surau->id)
-            ->where('bulan_tahun', $bulan)
-            ->where('jenis', 'PENDAPATAN')
-            ->sum('jumlah');
-        $perbelanjaan = (float) SurauKewanganV2Transaksi::where('surau_id', $surau->id)
-            ->where('bulan_tahun', $bulan)
-            ->where('jenis', 'PERBELANJAAN')
-            ->sum('jumlah');
-        $bakiAkhir = $bakiBF + $pendapatan - $perbelanjaan;
+        $pecahan = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, $bulan);
 
         $tutup = SurauKewanganV2TutupBulan::firstOrNew([
             'surau_id' => $surau->id,
             'bulan_tahun' => $bulan,
         ]);
 
-        $tutup->baki_bawa_kehadapan = $bakiBF;
-        $tutup->jumlah_pendapatan = $pendapatan;
-        $tutup->jumlah_perbelanjaan = $perbelanjaan;
-        $tutup->baki_akhir_buku = $bakiAkhir;
+        $tutup->baki_bawa_kehadapan = $pecahan['bf_jumlah'];
+        $tutup->jumlah_pendapatan = $pecahan['bulan_pendapatan'];
+        $tutup->jumlah_perbelanjaan = $pecahan['bulan_perbelanjaan'];
+        $tutup->baki_akhir_buku = $pecahan['akhir_jumlah'];
+        $tutup->baki_akhir_tunai = $pecahan['akhir_tunai'];
+        $tutup->baki_akhir_bank = $pecahan['akhir_bank'];
+        $tutup->perbezaan_rekod_bank = $tutup->baki_penyata_bank !== null
+            ? round($pecahan['akhir_bank'] - (float) $tutup->baki_penyata_bank, 2)
+            : 0.00;
         $tutup->status = 'MENUNGGU';
+        $tutup->catatan_pengerusi = null;
         $tutup->tarikh_dihantar = now();
         $tutup->save();
 
@@ -1235,6 +1366,11 @@ class KewanganPintarController extends Controller
             ->where('bulan_tahun', $bulan)
             ->first();
 
+        if (!$tutup || $tutup->status !== 'DISAHKAN') {
+            $namaBulanSekat = Carbon::createFromFormat('Y-m', $bulan)->locale('ms')->translatedFormat('F Y');
+            abort(403, "Laporan Aliran Bulanan {$namaBulanSekat} belum boleh dicetak. Ia hanya boleh dicetak selepas dihantar oleh Bendahari dan disahkan oleh Pengerusi Surau.");
+        }
+
         $transaksiList = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
             ->where('bulan_tahun', $bulan)
             ->orderBy('tarikh')
@@ -1286,15 +1422,30 @@ class KewanganPintarController extends Controller
         $tahun = (int) ($request->get('tahun') ?: date('Y'));
         $forceRegenerate = $request->boolean('regenerate');
 
+        // Wajib melepasi semua proses (Bendahari hantar -> Pengerusi sahkan -> Pemeriksa 1 & 2 perakukan) sebelum cetak PDF Rasmi
+        $penyataSemak = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
+            ->where('tahun', $tahun)
+            ->first();
+
+        if (!$penyataSemak || !$penyataSemak->sudahLengkapDiaudit()) {
+            $belum = $penyataSemak
+                ? $penyataSemak->senaraiBelumSelesaiAudit()
+                : ['Bendahari (Hantar Penyata)', 'Pengerusi Surau', 'Pemeriksa Kira-Kira 1', 'Pemeriksa Kira-Kira 2'];
+
+            abort(403, "Penyata Kewangan Tahunan {$tahun} belum boleh dicetak. Semua proses semakan dan perakuan audit mesti diselesaikan terlebih dahulu (Belum selesai: " . implode(', ', $belum) . ").");
+        }
+
         $sesi = $surau->sesiBagiTahun($tahun) ?? $surau->sesiSemasa();
-        
-        // Cari rekod mesyuarat AGM berkaitan (cth Bil. 2 bagi tahun tersebut)
-        $mesyuarat = null;
-        if ($sesi) {
+
+        // Cari rekod mesyuarat AGM berkaitan yang membentangkan kewangan tahun tersebut
+        // (termasuk Bil. 2 sesi semasa ATAU Bil. 1 sesi seterusnya bagi tahun penuh sebelumnya)
+        $mesyuarat = \App\Models\SurauAgmMesyuarat::with('sesi')
+            ->whereHas('sesi', fn ($q) => $q->where('surau_id', $surau->id))
+            ->get()
+            ->first(fn ($m) => $m->perluLaporanKewangan() && $m->tahunKewangan() === $tahun);
+
+        if (!$mesyuarat && $sesi) {
             $mesyuarat = \App\Models\SurauAgmMesyuarat::where('agm_sesi_id', $sesi->id)
-                ->get()
-                ->first(fn ($m) => $m->tahunKewangan() === $tahun || (int) $m->tahun === $tahun)
-                ?? \App\Models\SurauAgmMesyuarat::where('agm_sesi_id', $sesi->id)
                 ->where('bilangan', 2)
                 ->first();
         }
@@ -1425,6 +1576,7 @@ class KewanganPintarController extends Controller
         $pdf = Pdf::loadView('pdf.v2.laporan_kewangan_agm_diaudit', compact(
             'surau',
             'tahun',
+            'sesi',
             'mesyuarat',
             'penyata',
             'tetapan',
@@ -1480,14 +1632,19 @@ class KewanganPintarController extends Controller
         $surau = $this->activeSurau();
         $tahun = (int) $request->validate(['tahun' => 'required|integer'])['tahun'];
 
-        // Semak status penutupan 12 bulan
+        // Semak status penutupan semua bulan aktif (bermula bulan_mula hingga Disember)
+        $tetapan = $this->dapatkanTetapan($surau, $tahun);
+        $kodBulanMula = $tetapan->kodBulanMula();
+        $jumlahBulanAktif = 13 - $tetapan->bulanMulaEfektif();
+
         $senaraiTutup = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
-            ->where('bulan_tahun', 'like', "{$tahun}-%")
+            ->where('bulan_tahun', '>=', $kodBulanMula)
+            ->where('bulan_tahun', '<=', sprintf('%04d-12', $tahun))
             ->where('status', 'DISAHKAN')
             ->count();
 
-        if ($senaraiTutup < 12) {
-            return back()->with('error', "Penyata tahunan belum boleh dihantar kerana hanya {$senaraiTutup}/12 bulan yang telah disahkan oleh Pengerusi.");
+        if ($senaraiTutup < $jumlahBulanAktif) {
+            return back()->with('error', "Penyata tahunan belum boleh dihantar kerana hanya {$senaraiTutup}/{$jumlahBulanAktif} bulan aktif yang telah disahkan oleh Pengerusi.");
         }
 
         $penyata = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)->where('tahun', $tahun)->firstOrFail();

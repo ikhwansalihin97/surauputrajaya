@@ -77,17 +77,28 @@
             </div>
 
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <a href="{{ route('surau.kewangan_v2.aliran.pdf', $bulan) }}" target="_blank" class="btn btn-outline-danger btn-sm px-3 py-1.5 fw-semibold shadow-sm">
-                    <i class="fa-solid fa-file-pdf me-1"></i> Cetak / Papar PDF
-                </a>
+                @if($tutup->status === 'DISAHKAN')
+                    <a href="{{ route('surau.kewangan_v2.aliran.pdf', $bulan) }}" target="_blank" class="btn btn-outline-danger btn-sm px-3 py-1.5 fw-semibold shadow-sm">
+                        <i class="fa-solid fa-file-pdf me-1"></i> Cetak / Papar PDF
+                    </a>
+                @else
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3 py-1.5 fw-semibold shadow-sm opacity-75" disabled
+                            title="PDF Aliran Bulanan hanya boleh dicetak selepas disahkan oleh Pengerusi Surau.">
+                        <i class="fa-solid fa-lock me-1"></i> PDF Terkunci
+                    </button>
+                @endif
                 @if($tutup->status !== 'DISAHKAN')
                     <button type="button" class="btn btn-outline-danger btn-sm px-3 py-1.5 fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalKuiri">
                         <i class="fa-solid fa-circle-exclamation me-1"></i> Kemukakan Kuiri
                     </button>
                     <form action="{{ route('pengerusi.aliran_v2.sahkan', $bulan) }}" method="POST" id="formSahkanAliran" class="d-inline m-0">
                         @csrf
-                        <button type="button" class="btn btn-success btn-sm px-3 py-1.5 fw-bold shadow-sm" id="btnSahkanAliran" data-bulan="{{ $namaBulanTahun }}">
-                            <i class="fa-solid fa-check-circle me-1"></i> Sahkan Laporan Aliran Tunai
+                        <button type="button"
+                                class="btn {{ empty($sekatanTurutan) ? 'btn-success' : 'btn-secondary opacity-75' }} btn-sm px-3 py-1.5 fw-bold shadow-sm"
+                                id="btnSahkanAliran"
+                                data-bulan="{{ $namaBulanTahun }}"
+                                {{ !empty($sekatanTurutan) ? 'disabled' : '' }}>
+                            <i class="fa-solid {{ empty($sekatanTurutan) ? 'fa-check-circle' : 'fa-lock' }} me-1"></i> Sahkan Laporan Aliran Tunai
                         </button>
                     </form>
                 @else
@@ -98,6 +109,24 @@
             </div>
         </div>
     </div>
+
+    @if(!empty($sekatanTurutan) && $tutup->status !== 'DISAHKAN')
+        <div class="alert alert-warning border-0 shadow-sm mb-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+            <div class="small">
+                <i class="fa-solid fa-circle-info me-2"></i>
+                {{ \App\Models\SurauKewanganV2TutupBulan::mesejSekatanTurutan($sekatanTurutan, $bulan, 'sahkan') }}
+            </div>
+            <a href="{{ route('pengerusi.pengesahan.index') }}" class="btn btn-sm btn-warning fw-bold text-dark text-nowrap">
+                <i class="fa-solid fa-list-check me-1"></i> Semak Senarai Pengesahan
+            </a>
+        </div>
+    @endif
+
+    @if($tutup->status === 'KUIRI' && filled($tutup->catatan_pengerusi))
+        <div class="alert alert-danger border-0 shadow-sm mb-3 small">
+            <strong><i class="fa-solid fa-triangle-exclamation me-1"></i> Kuiri Semasa:</strong> {{ $tutup->catatan_pengerusi }}
+        </div>
+    @endif
 
     {{-- KPI 4 KAD --}}
     <div class="row g-2 mb-4 text-center">
@@ -124,6 +153,71 @@
                 <small class="text-primary d-block mb-1" style="font-size: 11px;">Baki Akhir Buku Tunai</small>
                 <h5 class="fw-bold text-primary mb-0">RM {{ number_format($tutup->baki_akhir_buku, 2) }}</h5>
             </div>
+        </div>
+    </div>
+
+    {{-- SEMAKAN PENYATA BANK & PERDAMAIAN BANK --}}
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="fw-bold mb-0 text-dark">
+                <i class="fa-solid fa-building-columns me-2 text-primary"></i>Semakan Penyata Bank &amp; Perdamaian Bank
+            </h6>
+            @if(!empty($tutup->fail_penyata_bank_path))
+                <a href="{{ asset('storage/' . $tutup->fail_penyata_bank_path) }}" target="_blank" class="btn btn-sm btn-outline-primary fw-semibold">
+                    <i class="fa-solid fa-file-lines me-1"></i> Lihat Salinan Penyata Bank
+                </a>
+            @endif
+        </div>
+        <div class="card-body p-3">
+            @if(empty($adakahAkaunBankAktif) && $tutup->baki_penyata_bank === null)
+                <div class="alert alert-info border-0 mb-0 small py-2 px-3">
+                    <i class="fa-solid fa-coins me-1"></i>
+                    <strong>Mod Tunai Sahaja:</strong> Akaun bank surau belum dibuka pada bulan <strong>{{ $namaBulanTahun }}</strong>; muat naik penyata bank dikecualikan bagi bulan ini.
+                </div>
+            @elseif($tutup->baki_penyata_bank !== null)
+                @php
+                    $bakiBankBukuSemasa = (float) ($tutup->baki_akhir_bank ?? $tutup->baki_akhir_buku);
+                    $bakiTunaiSemasa = (float) ($tutup->baki_akhir_tunai ?? 0.0);
+                    $bezaBank = round($bakiBankBukuSemasa - (float) $tutup->baki_penyata_bank, 2);
+                @endphp
+                <div class="row g-3 align-items-center small">
+                    <div class="col-md-4">
+                        <div class="text-muted">Akaun Bank</div>
+                        <div class="fw-bold text-dark">{{ $tutup->nama_bank ?? $surau->nama_bank ?? '-' }}</div>
+                        <div class="text-muted font-monospace" style="font-size: 12px;">{{ $tutup->no_akaun_bank ?? $surau->no_akaun_bank ?? '-' }}</div>
+                        @if($surau->tarikh_pembukaan_akaun)
+                            <div class="text-muted" style="font-size: 11px;">Dibuka: {{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') }}</div>
+                        @endif
+                        @if($tutup->tarikh_penyata)
+                            <div class="text-muted" style="font-size: 11px;">Tarikh Penyata: {{ $tutup->tarikh_penyata->format('d/m/Y') }}</div>
+                        @endif
+                    </div>
+                    <div class="col-6 col-md-2 text-md-end">
+                        <div class="text-muted">Baki Buku Bank</div>
+                        <div class="fw-bold text-primary fs-6 font-monospace">RM {{ number_format($bakiBankBukuSemasa, 2) }}</div>
+                        <div class="text-muted" style="font-size: 11px;">Tunai: RM {{ number_format($bakiTunaiSemasa, 2) }}</div>
+                    </div>
+                    <div class="col-6 col-md-3 text-md-end">
+                        <div class="text-muted">Baki Penyata Bank</div>
+                        <div class="fw-bold text-success fs-6 font-monospace">RM {{ number_format($tutup->baki_penyata_bank, 2) }}</div>
+                    </div>
+                    <div class="col-md-3 text-md-end">
+                        <div class="text-muted">Varians (Buku Bank - Penyata)</div>
+                        <div class="fw-bold fs-6 font-monospace {{ abs($bezaBank) < 0.01 ? 'text-success' : 'text-danger' }}">
+                            RM {{ number_format($bezaBank, 2) }}
+                        </div>
+                        @if(abs($bezaBank) < 0.01)
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">Seimbang</span>
+                        @else
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Ada Perbezaan</span>
+                        @endif
+                    </div>
+                </div>
+            @else
+                <div class="text-muted small">
+                    <i class="fa-solid fa-circle-exclamation text-warning me-1"></i> Tiada rekod penyata bank dimuat naik bagi bulan ini.
+                </div>
+            @endif
         </div>
     </div>
 
@@ -166,14 +260,21 @@
                     @forelse($transaksiList as $t)
                         @php
                             $isMasuk = $t->jenis === 'PENDAPATAN';
-                            $runningBalance = $isMasuk ? $runningBalance + $t->jumlah : $runningBalance - $t->jumlah;
+                            $isPindahan = $t->jenis === 'PINDAHAN';
+                            if (!$isPindahan) {
+                                $runningBalance = $isMasuk ? $runningBalance + $t->jumlah : $runningBalance - $t->jumlah;
+                            }
                         @endphp
                         <tr>
                             <td class="ps-3 text-nowrap">{{ $t->tarikh->format('d/m/Y') }}</td>
                             <td>
-                                <span class="badge {{ $isMasuk ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' }}">
-                                    {{ $isMasuk ? 'Masuk' : 'Keluar' }}
-                                </span>
+                                @if($isPindahan)
+                                    <span class="badge bg-info-subtle text-info-emphasis">Pindahan</span>
+                                @else
+                                    <span class="badge {{ $isMasuk ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' }}">
+                                        {{ $isMasuk ? 'Masuk' : 'Keluar' }}
+                                    </span>
+                                @endif
                             </td>
                             <td><span class="badge bg-light text-dark border">{{ $t->kategori }}</span></td>
                             <td>
@@ -192,8 +293,8 @@
                                     </a>
                                 @endif
                             </td>
-                            <td class="text-end fw-bold {{ $isMasuk ? 'text-success' : 'text-danger' }}">
-                                {{ $isMasuk ? '+' : '-' }} {{ number_format($t->jumlah, 2) }}
+                            <td class="text-end fw-bold {{ $isPindahan ? 'text-info-emphasis' : ($isMasuk ? 'text-success' : 'text-danger') }}">
+                                {{ $isPindahan ? '⇄' : ($isMasuk ? '+' : '-') }} {{ number_format($t->jumlah, 2) }}
                             </td>
                             <td class="text-end fw-bold text-dark">
                                 RM {{ number_format($runningBalance, 2) }}

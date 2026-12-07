@@ -271,7 +271,7 @@
     </div>
 </div>
 
-{{-- ── 4. EKOSISTEM PERANAN PENGGUNA ── --}}
+{{-- ── 4. EKOSISTEM PERANAN PENGGUNA (Disembunyikan) ──
 <div id="peranan" class="container py-5" style="scroll-margin-top: 72px;">
     <div class="text-center mb-4">
         <span class="badge bg-secondary bg-opacity-10 text-secondary px-3 py-1.5 mb-2 fw-semibold">
@@ -310,8 +310,11 @@
             </div>
         @endforeach
     </div>
+</div>
+--}}
 
-    {{-- ── 6. KOTAK TINDAKAN PANTAS ── --}}
+{{-- ── 6. KOTAK TINDAKAN PANTAS ── --}}
+<div class="container pb-4">
     <!-- <div class="card border-0 shadow-sm rounded-4 mt-5 overflow-hidden" style="background: linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%);">
         <div class="card-body p-4 p-md-5 text-white d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
             <div>

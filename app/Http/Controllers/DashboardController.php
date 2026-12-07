@@ -17,6 +17,18 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
+        if ($user && !$user->is_active) {
+            auth()->logout();
+            if (request()->hasSession()) {
+                request()->session()->invalidate();
+                request()->session()->regenerateToken();
+            }
+
+            return redirect()->route('login')->withErrors([
+                'email' => 'Akaun anda telah dinyahaktifkan atau akses anda telah ditarik balik.',
+            ]);
+        }
+
         // Serah tugas Pentadbir Surau yang menunggu: bawa calon ke halaman terima/tolak
         // (sentiasa jika tiada peranan; sekali bagi setiap sesi log masuk jika sudah ada peranan)
         $adaSerahTugas = \App\Models\SurauPertukaranPentadbir::where('kepada_user_id', $user->id)->aktif()->exists();
@@ -620,6 +632,21 @@ class DashboardController extends Controller
                         'agm_disahkan_count' => 0,
                     ];
 
+                    $sesiSemasa = null;
+                    $mesyuaratBil1 = null;
+                    $mesyuaratBil2 = null;
+                    $tahunKewanganV2 = (int) date('Y');
+                    $penyataTahunanV2 = null;
+                    $sudahLengkapAuditV2 = false;
+                    $jumlahBulanAktifV2 = 12;
+                    $jumlahBulanDisahkanV2 = 0;
+                    $jumlahBulanMenungguV2 = 0;
+                    $jumlahBulanKuiriV2 = 0;
+                    $bulanBankVariansV2 = 0;
+                    $bakiSemasaV2 = 0.0;
+                    $bakiTunaiV2 = 0.0;
+                    $bakiBankV2 = 0.0;
+
                     if ($surau) {
                         $wajib = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan', 'tahun_didirikan'];
                         $maklumatLengkap = collect($wajib)->every(fn ($f) => filled($surau->{$f}));
@@ -638,22 +665,30 @@ class DashboardController extends Controller
                             ]);
                         }
 
-                        // 2. Tindakan Surau: Serah Tugas Pentadbir yang Belum Diterima / Diproses
+                        // 2. Tindakan Surau: Serah Tugas Pegawai Sistem yang Belum Diterima / Diproses
                         $serahTugasMenunggu = \App\Models\SurauPertukaranPentadbir::where('surau_id', $surau->id)
+                            ->with('kepada')
                             ->aktif()
-                            ->first();
-                        if ($serahTugasMenunggu) {
-                            $isPenerima = (int) $serahTugasMenunggu->kepada_user_id === (int) $user->id;
+                            ->get();
+                        if ($serahTugasMenunggu->isNotEmpty()) {
+                            $untukSaya = $serahTugasMenunggu->contains(fn ($st) => (int) $st->kepada_user_id === (int) $user->id);
+                            $ringkasanCalon = $serahTugasMenunggu
+                                ->map(fn ($st) => $st->labelPerananSistem() . ' (' . ($st->kepada?->name ?? $st->calon_nama) . ')')
+                                ->implode(', ');
+                            $mesyuaratTerkini = $surau->sesiSemasa()?->mesyuarat()->where('bilangan', 1)->first();
+
                             $tindakanPenting->push([
                                 'kategori' => 'TADBIR',
                                 'tahap' => 'warning',
                                 'ikon' => 'fa-user-shield',
-                                'tajuk' => $isPenerima ? 'Serah Tugas Pentadbir Menunggu Penerimaan Anda' : 'Proses Serah Tugas Pentadbir Sedang Berjalan',
-                                'penerangan' => $isPenerima 
-                                    ? 'Anda telah dinamakan sebagai Pentadbir Surau baharu. Sila buat pengesahan penerimaan tugas.'
-                                    : 'Permohonan serah tugas kepada pentadbir baharu (' . ($serahTugasMenunggu->kepadaUser?->name ?? 'Calon') . ') sedang menunggu tindakan.',
-                                'pautan' => route('pertukaran-pentadbir.index'),
-                                'label_butang' => 'Semak Serah Tugas',
+                                'tajuk' => $untukSaya ? 'Serah Tugas Jawatan Menunggu Penerimaan Anda' : 'Proses Serah Tugas Pegawai Sedang Berjalan',
+                                'penerangan' => $untukSaya
+                                    ? 'Anda telah dinamakan bagi jawatan sistem surau. Sila buat pengesahan setuju terima tugas.'
+                                    : 'Permintaan serah tugas masih menunggu penerimaan: ' . $ringkasanCalon . '.',
+                                'pautan' => $untukSaya
+                                    ? route('pertukaran-pentadbir.index')
+                                    : ($mesyuaratTerkini && $mesyuaratTerkini->status_pengesahan ? route('surau.agm.pengesahan.index', $mesyuaratTerkini) : route('surau.agm.index')),
+                                'label_butang' => $untukSaya ? 'Semak & Setuju Terima' : 'Semak Status AGM',
                             ]);
                         }
 
@@ -673,6 +708,8 @@ class DashboardController extends Controller
                             ]);
                         } else {
                             $sesiSemasa->load(['mesyuarat.pengesahanTerkini']);
+                            $mesyuaratBil1 = $sesiSemasa->mesyuarat->firstWhere('bilangan', 1);
+                            $mesyuaratBil2 = $sesiSemasa->mesyuarat->firstWhere('bilangan', 2);
                             $ajkCount = \App\Models\SurauCommittee::where('agm_sesi_id', $sesiSemasa->id)->count();
                             $statistikSurau['ajk_count'] = $ajkCount;
 
@@ -790,11 +827,69 @@ class DashboardController extends Controller
                                 'label_butang' => 'Semak Status',
                             ]);
                         }
+
+                        // 4. Ringkasan Status Kewangan V2 & Kesediaan Pembentangan AGM
+                        $mesyuaratKewangan = $mesyuaratBil2
+                            ?? ($mesyuaratBil1 && $mesyuaratBil1->perluLaporanKewangan() ? $mesyuaratBil1 : null);
+                        $tahunKewanganV2 = (int) ($mesyuaratKewangan?->tahunKewangan() ?: date('Y'));
+                        $tetapanV2 = \App\Models\SurauKewanganV2Tetapan::where('surau_id', $surau->id)
+                            ->where('tahun', $tahunKewanganV2)
+                            ->first();
+                        $bulanMulaV2 = $tetapanV2 ? $tetapanV2->bulanMulaEfektif() : 1;
+                        $kodBulanMulaV2 = sprintf('%04d-%02d', $tahunKewanganV2, $bulanMulaV2);
+                        $jumlahBulanAktifV2 = 13 - $bulanMulaV2;
+
+                        $tutupBulanV2 = \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+                            ->where('bulan_tahun', 'like', "{$tahunKewanganV2}-%")
+                            ->where('bulan_tahun', '>=', $kodBulanMulaV2)
+                            ->get();
+
+                        $jumlahBulanDisahkanV2 = $tutupBulanV2->where('status', 'DISAHKAN')->count();
+                        $jumlahBulanMenungguV2 = $tutupBulanV2->where('status', 'MENUNGGU')->count();
+                        $jumlahBulanKuiriV2 = $tutupBulanV2->where('status', 'KUIRI')->count();
+                        $bulanBankVariansV2 = $tutupBulanV2->filter(function ($tb) {
+                            if ($tb->baki_penyata_bank === null) {
+                                return false;
+                            }
+                            $bakiBank = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
+                            return abs($bakiBank - (float) $tb->baki_penyata_bank) >= 0.01;
+                        })->count();
+
+                        $pecahanV2 = \App\Models\SurauKewanganV2TutupBulan::kiraPecahanBakiTahun(
+                            $surau,
+                            sprintf('%04d-12', $tahunKewanganV2)
+                        );
+                        $bakiTunaiV2 = $pecahanV2['akhir_tunai'];
+                        $bakiBankV2 = $pecahanV2['akhir_bank'];
+                        $bakiSemasaV2 = $pecahanV2['akhir_jumlah'];
+
+                        $penyataTahunanV2 = \App\Models\SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)
+                            ->where('tahun', $tahunKewanganV2)
+                            ->first();
+                        $sudahLengkapAuditV2 = $penyataTahunanV2?->sudahLengkapDiaudit() ?? false;
+
+                        if ($sudahLengkapAuditV2 && $mesyuaratKewangan && in_array($mesyuaratKewangan->status_pengesahan, [null, 'PERLU_PEMBETULAN'], true)) {
+                            $labelMesyKew = 'AGM Bil. ' . $mesyuaratKewangan->bilangan;
+                            $tindakanPenting->push([
+                                'kategori' => 'AGM_KEWANGAN',
+                                'tahap' => 'primary',
+                                'ikon' => 'fa-file-invoice-dollar',
+                                'tajuk' => "Penyata Kewangan {$tahunKewanganV2} Lengkap Diaudit — Sedia Untuk {$labelMesyKew}",
+                                'penerangan' => "Kedua-dua Pemeriksa Kira-Kira telah memperakukan penyata kewangan tahunan. Sila muat naik / jana Laporan Kewangan Diaudit di Keputusan Mesyuarat {$labelMesyKew} untuk pembentangan dan pengesahan JAWI.",
+                                'pautan' => route('surau.agm.keputusan.index', $mesyuaratKewangan),
+                                'label_butang' => "Urus {$labelMesyKew}",
+                            ]);
+                        }
                     }
 
                     return view('dashboard.surau', compact(
                         'application', 'applications', 'minitList', 'revision', 'surau',
-                        'tindakanPenting', 'tindakanJawi', 'statistikSurau'
+                        'tindakanPenting', 'tindakanJawi', 'statistikSurau',
+                        'sesiSemasa', 'mesyuaratBil1', 'mesyuaratBil2',
+                        'tahunKewanganV2', 'penyataTahunanV2', 'sudahLengkapAuditV2',
+                        'jumlahBulanAktifV2', 'jumlahBulanDisahkanV2', 'jumlahBulanMenungguV2',
+                        'jumlahBulanKuiriV2', 'bulanBankVariansV2',
+                        'bakiSemasaV2', 'bakiTunaiV2', 'bakiBankV2'
                     ));
                 };
 
@@ -983,8 +1078,8 @@ class DashboardController extends Controller
                         'ikon' => 'fa-file-invoice',
                         'tajuk' => 'Sediakan Dokumen Sokongan Fizikal bagi Pemeriksa Kira-Kira',
                         'penerangan' => 'Pengerusi telah mengesahkan penyata tahunan. Status perakuan audit semasa: ' . $statusAuditCount . '/2 Pemeriksa. Sila serahkan fail lejar, resit dan baucar kepada Pemeriksa 1 & 2 untuk semakan fizikal.',
-                        'pautan' => route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunV2]),
-                        'label_butang' => 'Cetak Fail Audit PDF',
+                        'pautan' => route('surau.kewangan_v2.tahunan.show', $tahunV2),
+                        'label_butang' => 'Lihat Penyata & Lampiran',
                     ]);
                 }
 

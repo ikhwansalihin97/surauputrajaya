@@ -22,11 +22,16 @@
                         </span>
                         @if($menungguCount > 0)
                             <span class="badge bg-warning text-dark fw-bold" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-bell me-1"></i> {{ $menungguCount }} Laporan Memerlukan Tindakan
+                                <i class="fa-solid fa-bell me-1"></i> {{ $menungguCount }} Menunggu Pengesahan
                             </span>
                         @else
-                            <span class="badge bg-white bg-opacity-20 text-white" style="font-size:0.70rem;">
+                            <span class="badge bg-white bg-opacity-25 text-white" style="font-size:0.70rem;">
                                 <i class="fa-solid fa-check me-1"></i> Tiada Tindakan Tertunggak
+                            </span>
+                        @endif
+                        @if($kuiriCount > 0)
+                            <span class="badge bg-danger text-white fw-bold" style="font-size:0.70rem;">
+                                <i class="fa-solid fa-triangle-exclamation me-1"></i> {{ $kuiriCount }} Dalam Kuiri
                             </span>
                         @endif
                     </div>
@@ -38,30 +43,58 @@
             </div>
 
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <div class="bg-opacity-15 border border-white border-opacity-25 rounded-3 px-3 py-2 text-white">
-                    <div style="font-size: 10.5px; opacity: 0.85;">BAKI BUKU TUNAI SEMASA</div>
+                <div class="border border-white border-opacity-25 rounded-3 px-3 py-2 text-white" style="background: rgba(255, 255, 255, 0.15);">
+                    <div style="font-size: 10.5px; opacity: 0.85;">BAKI BUKU TUNAI ({{ $tahun }})</div>
                     <div class="fw-bold fs-5 lh-1 mt-1">RM {{ number_format($bakiAkhirBuku, 2) }}</div>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- ── 2. BAR SEBARIS: TINDAKAN & PINTASAN PENGERUSI ── --}}
+    {{-- ── 2. BAR SEBARIS: PENAPIS TAHUN, STATUS PENYATA TAHUNAN & PINTASAN PENGERUSI ── --}}
     <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white">
-        <div class="card-body p-2 px-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+        <div class="card-body p-2 px-3 d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <span class="fw-bold text-dark small"><i class="fa-solid fa-inbox text-primary me-1"></i> Peti Masuk Pengesahan Transaksi</span>
+                @if(isset($senaraiTahun) && $senaraiTahun->count() > 1)
+                    <form action="{{ route('pengerusi.pengesahan.index') }}" method="GET" class="d-inline-flex align-items-center gap-1 m-0">
+                        <select name="tahun" class="form-select form-select-sm" onchange="this.form.submit()">
+                            @foreach($senaraiTahun as $thnOpt)
+                                <option value="{{ $thnOpt }}" {{ (int) $tahun === (int) $thnOpt ? 'selected' : '' }}>Tahun {{ $thnOpt }}</option>
+                            @endforeach
+                        </select>
+                    </form>
+                @else
+                    <span class="badge bg-light text-dark border">Tahun {{ $tahun }}</span>
+                @endif
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <a href="{{ route('pengerusi.dashboard') }}" class="btn btn-light btn-sm fw-semibold shadow-sm">
                     <i class="fa-solid fa-gauge-high me-1"></i> Dashboard Pengerusi
                 </a>
-                <a href="{{ route('pengerusi.penyata_v2.show', $tahun) }}" class="btn btn-outline-primary btn-sm fw-semibold shadow-sm">
-                    <i class="fa-solid fa-file-signature me-1"></i> Pengesahan Penyata Tahunan
+                <a href="{{ route('pengerusi.penyata_v2.show', $tahun) }}" class="btn {{ ($penyataTahunan?->status_pengerusi ?? 'DRAF') === 'MENUNGGU' ? 'btn-warning text-dark fw-bold' : 'btn-outline-primary fw-semibold' }} btn-sm shadow-sm">
+                    <i class="fa-solid fa-file-signature me-1"></i> Pengesahan Penyata Tahunan ({{ $tahun }})
+                    @if(($penyataTahunan?->status_pengerusi ?? 'DRAF') === 'MENUNGGU')
+                        <span class="badge bg-dark text-white ms-1" style="font-size: 10px;">Menunggu</span>
+                    @elseif(($penyataTahunan?->status_pengerusi ?? 'DRAF') === 'DISAHKAN')
+                        <span class="badge bg-success text-white ms-1" style="font-size: 10px;">Disahkan</span>
+                    @endif
                 </a>
-                <a href="{{ route('surau.kewangan_v2.index') }}" class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm">
-                    <i class="fa-solid fa-book-bookmark me-1"></i> Lejar Kewangan V2
-                </a>
+                @if($penyataTahunan && $penyataTahunan->sudahLengkapDiaudit())
+                    <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahun]) }}" target="_blank" class="btn btn-outline-danger btn-sm fw-semibold shadow-sm">
+                        <i class="fa-solid fa-file-pdf me-1"></i> PDF Tahunan
+                    </a>
+                @else
+                    <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm opacity-75" disabled
+                            title="PDF Tahunan hanya boleh dicetak selepas disahkan Pengerusi serta diperakukan Pemeriksa Kira-Kira 1 &amp; 2">
+                        <i class="fa-solid fa-lock me-1"></i> PDF Tahunan Terkunci
+                    </button>
+                @endif
+                @if(Auth::user()->hasAnyRole(['surau', 'bendahari']))
+                    <a href="{{ route('surau.kewangan_v2.index') }}" class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm">
+                        <i class="fa-solid fa-book-bookmark me-1"></i> Lejar Kewangan V2
+                    </a>
+                @endif
             </div>
         </div>
     </div>
@@ -124,7 +157,14 @@
                                 </thead>
                                 <tbody>
                                     @foreach($senaraiMenunggu as $b)
-                                        <tr class="table-warning">
+                                        @php
+                                            $isKuiri = $b['status'] === 'KUIRI';
+                                            $adaSekatan = !empty($b['sekatan']);
+                                            $rowClass = $isKuiri
+                                                ? 'table-danger'
+                                                : ($adaSekatan ? '' : 'table-warning');
+                                        @endphp
+                                        <tr class="{{ $rowClass }}">
                                             {{-- 1. BULAN --}}
                                             <td class="ps-3 fw-bold text-dark text-nowrap">
                                                 <i class="fa-regular fa-calendar-check text-primary me-1"></i>
@@ -158,43 +198,51 @@
 
                                             {{-- 6. PENYATA BANK (RM) --}}
                                             <td class="text-end font-monospace">
-                                                @if($b['penyata_bank'] !== null)
-                                                    @php
-                                                        $beza = round(abs((float)$b['baki_buku'] - (float)$b['penyata_bank']), 2);
-                                                    @endphp
-                                                    <div class="fw-semibold text-dark">{{ number_format($b['penyata_bank'], 2) }}</div>
-                                                    @if($beza == 0)
-                                                        <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle font-sans-serif" style="font-size: 0.68rem;">
-                                                            <i class="fa-solid fa-check me-1"></i>Seimbang
-                                                        </span>
-                                                    @else
-                                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle font-sans-serif" style="font-size: 0.68rem;">
-                                                            <i class="fa-solid fa-triangle-exclamation me-1"></i>Beza: RM {{ number_format($beza, 2) }}
-                                                        </span>
-                                                    @endif
-                                                @else
-                                                    <span class="badge bg-light text-muted border font-sans-serif" style="font-size: 0.70rem;">Belum Muat Naik</span>
-                                                @endif
+                                                @include('pengerusi.partials._sel_penyata_bank', ['b' => $b])
                                             </td>
 
                                             {{-- 7. STATUS --}}
                                             <td class="text-center">
                                                 @if($b['status'] === 'MENUNGGU')
-                                                    <span class="badge bg-warning text-dark px-2 py-1 fw-bold shadow-sm" style="font-size: 0.75rem;">
-                                                        <i class="fa-solid fa-clock me-1"></i>Menunggu Pengesahan
-                                                    </span>
-                                                @elseif($b['status'] === 'KUIRI')
+                                                    @if($adaSekatan)
+                                                        @php
+                                                            $namaSekatRingkas = \Carbon\Carbon::createFromFormat('Y-m', $b['sekatan']['bulan_sekat'])->locale('ms')->translatedFormat('M Y');
+                                                        @endphp
+                                                        <span class="badge bg-secondary-subtle text-secondary border px-2 py-1" style="font-size: 0.72rem;" title="Sahkan {{ $namaSekatRingkas }} terlebih dahulu">
+                                                            <i class="fa-solid fa-lock me-1"></i>Tunggu {{ $namaSekatRingkas }}
+                                                        </span>
+                                                    @else
+                                                        <span class="badge bg-warning text-dark px-2 py-1 fw-bold shadow-sm" style="font-size: 0.75rem;">
+                                                            <i class="fa-solid fa-clock me-1"></i>Menunggu Pengesahan
+                                                        </span>
+                                                    @endif
+                                                @elseif($isKuiri)
                                                     <span class="badge bg-danger px-2 py-1" style="font-size: 0.75rem;">
-                                                        <i class="fa-solid fa-triangle-exclamation me-1"></i>Ada Kuiri
+                                                        <i class="fa-solid fa-triangle-exclamation me-1"></i>Dalam Kuiri
                                                     </span>
+                                                    @if(!empty($b['catatan_pengerusi']))
+                                                        <div class="text-danger small mt-1 text-truncate" style="font-size: 11px; max-width: 170px;" title="{{ $b['catatan_pengerusi'] }}">
+                                                            "{{ $b['catatan_pengerusi'] }}"
+                                                        </div>
+                                                    @endif
                                                 @endif
                                             </td>
 
                                             {{-- 8. TINDAKAN --}}
                                             <td class="text-center pe-3">
-                                                <a href="{{ route('pengerusi.aliran_v2.show', $b['kod']) }}" class="btn btn-sm btn-primary fw-bold shadow-sm">
-                                                    <i class="fa-solid fa-stamp me-1"></i> Semak &amp; Sahkan
-                                                </a>
+                                                @if($isKuiri)
+                                                    <a href="{{ route('pengerusi.aliran_v2.show', $b['kod']) }}" class="btn btn-sm btn-outline-danger fw-semibold">
+                                                        <i class="fa-solid fa-eye me-1"></i> Lihat Kuiri
+                                                    </a>
+                                                @elseif($adaSekatan)
+                                                    <a href="{{ route('pengerusi.aliran_v2.show', $b['kod']) }}" class="btn btn-sm btn-outline-secondary fw-semibold">
+                                                        <i class="fa-solid fa-eye me-1"></i> Semak Sahaja
+                                                    </a>
+                                                @else
+                                                    <a href="{{ route('pengerusi.aliran_v2.show', $b['kod']) }}" class="btn btn-sm btn-primary fw-bold shadow-sm">
+                                                        <i class="fa-solid fa-stamp me-1"></i> Semak &amp; Sahkan
+                                                    </a>
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach
@@ -277,23 +325,7 @@
 
                                             {{-- 6. PENYATA BANK (RM) --}}
                                             <td class="text-end font-monospace">
-                                                @if($b['penyata_bank'] !== null)
-                                                    @php
-                                                        $beza = round(abs((float)$b['baki_buku'] - (float)$b['penyata_bank']), 2);
-                                                    @endphp
-                                                    <div class="fw-semibold text-dark">{{ number_format($b['penyata_bank'], 2) }}</div>
-                                                    @if($beza == 0)
-                                                        <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle font-sans-serif" style="font-size: 0.68rem;">
-                                                            <i class="fa-solid fa-check me-1"></i>Seimbang
-                                                        </span>
-                                                    @else
-                                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle font-sans-serif" style="font-size: 0.68rem;">
-                                                            <i class="fa-solid fa-triangle-exclamation me-1"></i>Beza: RM {{ number_format($beza, 2) }}
-                                                        </span>
-                                                    @endif
-                                                @else
-                                                    <span class="text-muted small">-</span>
-                                                @endif
+                                                @include('pengerusi.partials._sel_penyata_bank', ['b' => $b])
                                             </td>
 
                                             {{-- 7. STATUS --}}

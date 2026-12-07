@@ -161,12 +161,30 @@
                         <span>Mesyuarat Agung Tahunan</span>
                     </a>
                 </li>
+                @php
+                    $sidebarSurau = auth()->user()->activeSurau();
+                    $sidebarSesi = $sidebarSurau?->sesiSemasa();
+                    $sidebarBil1 = $sidebarSesi?->mesyuarat()->where('bilangan', 1)->first();
+                    $ajkMenuDibuka = ($sidebarBil1 && in_array($sidebarBil1->status_pengesahan, ['DISAHKAN', 'MENUNGGU'], true))
+                        || ($sidebarSurau && $sidebarSurau->agmSesi()->count() > 1);
+                @endphp
                 <li>
-                    <span class="sidebar-nav-link text-muted opacity-50" style="cursor: not-allowed;" title="Pelantikan &amp; pengemaskinian AJK diuruskan melalui Mesyuarat AGM Bil. 1">
-                        <i class="fa-solid fa-users nav-icon"></i>
-                        <span class="flex-grow-1">Maklumat Jawatankuasa</span>
-                        <i class="fa-solid fa-lock ms-auto small text-muted" title="Melalui AGM Bil. 1"></i>
-                    </span>
+                    @if($ajkMenuDibuka)
+                        <a href="{{ route('surau.jawatankuasa.edit') }}"
+                           class="sidebar-nav-link {{ $isRoute('surau.jawatankuasa.*') ? 'active' : '' }}">
+                            <i class="fa-solid fa-users nav-icon"></i>
+                            <span class="flex-grow-1">Maklumat Jawatankuasa</span>
+                            @if($sidebarBil1?->status_pengesahan === 'DISAHKAN')
+                                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle ms-auto" style="font-size: 0.65rem;">Rasmi</span>
+                            @endif
+                        </a>
+                    @else
+                        <span class="sidebar-nav-link text-muted opacity-50" style="cursor: not-allowed;" title="Pelantikan &amp; pengemaskinian AJK diuruskan melalui Mesyuarat AGM Bil. 1 sehingga disahkan JAWI">
+                            <i class="fa-solid fa-users nav-icon"></i>
+                            <span class="flex-grow-1">Maklumat Jawatankuasa</span>
+                            <i class="fa-solid fa-lock ms-auto small text-muted" title="Melalui AGM Bil. 1"></i>
+                        </span>
+                    @endif
                 </li>
             @endif
 

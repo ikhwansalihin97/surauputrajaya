@@ -55,6 +55,23 @@ class SurauKewanganV2Transaksi extends Model
         'Lain-Lain Perbelanjaan',
     ];
 
+    public const KATEGORI_PINDAHAN = [
+        'Deposit Tunai ke Akaun Bank',
+        'Pengeluaran Tunai dari Akaun Bank',
+    ];
+
+    public const KAEDAH_BIASA = [
+        'BANK_TRANSFER' => 'Pindahan Bank',
+        'TUNAI' => 'Tunai',
+        'QR_DUITNOW' => 'QR DuitNow',
+        'CEK' => 'Cek',
+    ];
+
+    public const KAEDAH_PINDAHAN = [
+        'TUNAI_KE_BANK' => 'Tunai → Akaun Bank (Bank-In)',
+        'BANK_KE_TUNAI' => 'Akaun Bank → Tunai (Pengeluaran)',
+    ];
+
     public function surau(): BelongsTo
     {
         return $this->belongsTo(Surau::class, 'surau_id');

@@ -42,7 +42,7 @@ class PengesahanAgmService
         if (!$mesyuarat->minit_path) {
             $kurang[] = 'Minit mesyuarat belum dimuat naik.';
         }
-        if ($mesyuarat->bilangan === 2) {
+        if ($mesyuarat->perluLaporanKewangan()) {
             if (!$mesyuarat->laporan_kewangan_path) {
                 $kurang[] = 'Penyata kewangan tahunan belum dijana/dimuat naik.';
             }
@@ -149,10 +149,10 @@ class PengesahanAgmService
      */
     public function putuskan(SurauAgmMesyuarat $mesyuarat, array $keputusan, User $jawi): SurauAgmMesyuarat
     {
-        $pertukaran = null;
+        $senaraiPertukaran = [];
         $senaraiEmelLantikan = [];
 
-        $mesyuarat = DB::transaction(function () use ($mesyuarat, $keputusan, $jawi, &$pertukaran, &$senaraiEmelLantikan) {
+        $mesyuarat = DB::transaction(function () use ($mesyuarat, $keputusan, $jawi, &$senaraiPertukaran, &$senaraiEmelLantikan) {
             $mesyuarat = SurauAgmMesyuarat::with('sesi.surau.user')->lockForUpdate()->findOrFail($mesyuarat->id);
             abort_unless($mesyuarat->status_pengesahan === 'MENUNGGU', 409, 'Keputusan mesyuarat ini tidak menunggu pengesahan.');
 
@@ -193,8 +193,12 @@ class PengesahanAgmService
 
             if ($semuaLulus && $mesyuarat->bilangan === 1) {
                 // Cipta rekod serah tugas & akaun lantikan dalam transaksi; e-mel ditangguhkan selepas e-mel pengesahan
-                $pertukaran = $this->laksanaPentadbir($mesyuarat, $surau, $pusingan, $jawi, false);
-                $senaraiEmelLantikan = $this->laksanaAkaunKewangan($mesyuarat, $surau, $jawi, false);
+                if ($pertukaranPentadbir = $this->laksanaPentadbir($mesyuarat, $surau, $pusingan, $jawi, false)) {
+                    $senaraiPertukaran[] = $pertukaranPentadbir;
+                }
+                $hasilLantikan = $this->laksanaAkaunKewangan($mesyuarat, $surau, $jawi, false);
+                $senaraiPertukaran = array_merge($senaraiPertukaran, $hasilLantikan['pertukaran']);
+                $senaraiEmelLantikan = $hasilLantikan['emel'];
             }
 
             return $mesyuarat;
@@ -208,8 +212,8 @@ class PengesahanAgmService
         // 1. Hantar e-mel status pengesahan AGM kepada Pentadbir Surau semasa TERLEBIH DAHULU
         $this->emelKeputusan($mesyuarat);
 
-        // 2. Barulah hantar e-mel pelantikan & serah tugas (jika mesyuarat Bil. 1 telah disahkan)
-        if ($pertukaran) {
+        // 2. Barulah hantar e-mel permintaan serah tugas (Pentadbir & Pegawai Utama) serta lantikan AJK lain
+        foreach ($senaraiPertukaran as $pertukaran) {
             $this->pertukaran->emel($pertukaran, 'PERMINTAAN');
         }
 
@@ -306,6 +310,13 @@ class PengesahanAgmService
         return $this->pertukaran->minta($surau, $ajk, $peminta, $mesyuarat, $hantarEmel);
     }
 
+    /**
+     * Selaraskan lantikan 4 jawatan utama kewangan/audit (Pengerusi, Bendahari, Pemeriksa 1 & 2)
+     * melalui aliran serah tugas & penerimaan (jika bertukar/pelantikan baharu),
+     * serta aktifkan AJK tambahan yang ditanda sebagai pengguna sistem.
+     *
+     * @return array{pertukaran: array<int, SurauPertukaranPentadbir>, emel: array<int, array<string, mixed>>}
+     */
     public function laksanaAkaunKewangan(
         SurauAgmMesyuarat $mesyuarat,
         Surau $surau,
@@ -313,63 +324,83 @@ class PengesahanAgmService
         bool $hantarEmel = true
     ): array {
         $ajks = $this->ajkSesi($mesyuarat);
+        $pertukaranList = [];
         $senaraiEmel = [];
+        $keanggotaanAjkTambahan = [];
 
         $lantikan = [
             'pengerusi' => [
-                'role' => 'pengerusi',
-                'ajk' => $ajks->first(fn ($a) => $a->jawatan === 'Pengerusi'),
+                'role'          => 'pengerusi',
+                'ajk'           => $ajks->first(fn ($a) => $a->jawatan === 'Pengerusi'),
                 'jawatan_label' => 'Pengerusi Surau',
+                'jawatan_pivot' => ['Pengerusi Surau'],
             ],
             'bendahari' => [
-                'role' => 'bendahari',
-                'ajk' => $ajks->first(fn ($a) => $a->jawatan === 'Bendahari'),
+                'role'          => 'bendahari',
+                'ajk'           => $ajks->first(fn ($a) => $a->jawatan === 'Bendahari'),
                 'jawatan_label' => 'Bendahari Surau',
+                'jawatan_pivot' => ['Bendahari Surau'],
             ],
             'pemeriksa_1' => [
-                'role' => 'pemeriksa',
-                'ajk' => $ajks->first(fn ($a) => in_array($a->jawatan, ['Pemeriksa Kira-Kira 1', 'Pemeriksa Kira-Kira'])),
+                'role'          => 'pemeriksa',
+                'ajk'           => $ajks->first(fn ($a) => in_array($a->jawatan, ['Pemeriksa Kira-Kira 1', 'Pemeriksa Kira-Kira'])),
                 'jawatan_label' => 'Pemeriksa Kira-Kira 1',
+                'jawatan_pivot' => ['Pemeriksa Kira-Kira 1', 'Pemeriksa Kira-Kira'],
             ],
             'pemeriksa_2' => [
-                'role' => 'pemeriksa',
-                'ajk' => $ajks->first(fn ($a) => $a->jawatan === 'Pemeriksa Kira-Kira 2'),
+                'role'          => 'pemeriksa',
+                'ajk'           => $ajks->first(fn ($a) => $a->jawatan === 'Pemeriksa Kira-Kira 2'),
                 'jawatan_label' => 'Pemeriksa Kira-Kira 2',
+                'jawatan_pivot' => ['Pemeriksa Kira-Kira 2'],
             ],
         ];
 
-        foreach ($lantikan as $key => $info) {
+        foreach ($lantikan as $info) {
             $ajk = $info['ajk'];
             if (!$ajk || !filter_var($ajk->email, FILTER_VALIDATE_EMAIL)) {
                 continue;
             }
 
-            [$user, $token] = $this->cariAtauCiptaUser($ajk, $info['jawatan_label']);
+            $emailBersih = strtolower(trim((string) $ajk->email));
+            $calonSediaAda = User::whereRaw('LOWER(email) = ?', [$emailBersih])->first();
 
-            $role = Role::where('slug', $info['role'])->first();
-            if ($role && !$user->roles()->where('roles.id', $role->id)->exists()) {
-                $user->roles()->attach($role->id);
+            $rekodAktifSemasa = DB::table('surau_user')
+                ->where('surau_id', $surau->id)
+                ->whereIn('jawatan', $info['jawatan_pivot'])
+                ->where('is_active', true)
+                ->first();
+
+            $samaPemegangAktif = $rekodAktifSemasa
+                && $calonSediaAda
+                && (int) $rekodAktifSemasa->user_id === (int) $calonSediaAda->id;
+
+            if ($samaPemegangAktif) {
+                $role = Role::where('slug', $info['role'])->first();
+                if ($role && !$calonSediaAda->roles()->where('roles.id', $role->id)->exists()) {
+                    $calonSediaAda->roles()->attach($role->id);
+                }
+                if (!$calonSediaAda->is_active) {
+                    $calonSediaAda->update(['is_active' => true]);
+                }
+
+                // Pastikan tiada permintaan menunggu yang tergantung jika penyandang dikekalkan
+                foreach ($surau->pertukaranPentadbir()->menunggu()->where('surau_user_jawatan', $info['jawatan_label'])->get() as $menunggu) {
+                    $this->pertukaran->batal($menunggu, $jawi);
+                }
+                continue;
             }
 
-            DB::table('surau_user')->updateOrInsert(
-                [
-                    'surau_id' => $surau->id,
-                    'user_id' => $user->id,
-                    'jawatan' => $info['jawatan_label'],
-                ],
-                [
-                    'is_active' => true,
-                    'updated_at' => now(),
-                    'created_at' => now(),
-                ]
+            $pegawaiLama = $rekodAktifSemasa ? User::find($rekodAktifSemasa->user_id) : null;
+            $pertukaranList[] = $this->pertukaran->minta(
+                $surau,
+                $ajk,
+                $jawi,
+                $mesyuarat,
+                false,
+                $info['role'],
+                $info['jawatan_label'],
+                $pegawaiLama
             );
-
-            $senaraiEmel[] = [
-                'surau'   => $surau,
-                'user'    => $user,
-                'jawatan' => $info['jawatan_label'],
-                'token'   => $token ?? $user->activation_token,
-            ];
         }
 
         // Pengguna berdaftar tambahan bagi AJK lain yang ditandakan is_system_user
@@ -403,6 +434,8 @@ class PengesahanAgmService
                 ]
             );
 
+            $keanggotaanAjkTambahan[] = $user->id . '|' . $ajk->jawatan;
+
             $senaraiEmel[] = [
                 'surau'   => $surau,
                 'user'    => $user,
@@ -411,11 +444,47 @@ class PengesahanAgmService
             ];
         }
 
-        if ($hantarEmel && !empty($senaraiEmel)) {
-            $this->hantarEmelLantikan($senaraiEmel);
+        // Tarik balik akses AJK tambahan sesi terdahulu yang tidak lagi dilantik sebagai pengguna sistem.
+        // 5 jawatan utama dikecualikan di sini kerana penarikan balik dibuat apabila serah tugas diterima.
+        $rekodLama = DB::table('surau_user')
+            ->where('surau_id', $surau->id)
+            ->where('is_active', true)
+            ->whereNotIn('jawatan', ['Setiausaha', 'Pentadbir Surau', 'Pengerusi Surau', 'Bendahari Surau', 'Pemeriksa Kira-Kira 1', 'Pemeriksa Kira-Kira 2', 'Pemeriksa Kira-Kira'])
+            ->get(['id', 'user_id', 'jawatan'])
+            ->filter(fn ($r) => !in_array($r->user_id . '|' . $r->jawatan, $keanggotaanAjkTambahan, true));
+
+        if ($rekodLama->isNotEmpty()) {
+            DB::table('surau_user')
+                ->whereIn('id', $rekodLama->pluck('id')->all())
+                ->update(['is_active' => false, 'updated_at' => now()]);
+
+            $rekodIkutPengguna = $rekodLama->groupBy('user_id');
+            $senaraiDitarik = [];
+            foreach (User::whereIn('id', $rekodIkutPengguna->keys())->get() as $penggunaLama) {
+                if ($penggunaLama->selaraskanAksesDanStatusAkaun(['surau'])) {
+                    $senaraiDitarik[] = $penggunaLama->name;
+                }
+            }
+
+            if (!empty($senaraiDitarik)) {
+                $this->log($surau, $jawi, $mesyuarat,
+                    'Akses AJK sistem sesi terdahulu ditarik balik: ' . implode(', ', $senaraiDitarik));
+            }
         }
 
-        return $senaraiEmel;
+        if ($hantarEmel) {
+            foreach ($pertukaranList as $pertukaran) {
+                $this->pertukaran->emel($pertukaran, 'PERMINTAAN');
+            }
+            if (!empty($senaraiEmel)) {
+                $this->hantarEmelLantikan($senaraiEmel);
+            }
+        }
+
+        return [
+            'pertukaran' => $pertukaranList,
+            'emel'       => $senaraiEmel,
+        ];
     }
 
     /**
@@ -472,6 +541,9 @@ class PengesahanAgmService
              ?? ($ic ? User::where('no_kad_pengenalan', $ic)->first() : null);
 
         if ($user) {
+            if (!$user->is_active) {
+                $user->update(['is_active' => true]);
+            }
             return [$user, null];
         }
 

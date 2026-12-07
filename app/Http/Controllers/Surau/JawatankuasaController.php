@@ -26,19 +26,30 @@ class JawatankuasaController extends Controller
             return $sesi;
         }
 
+        $bil1 = SurauAgmMesyuarat::where('agm_sesi_id', $sesi->id)->where('bilangan', 1)->first();
+
         // Sejarah: AJK sesi terdahulu (baca sahaja)
         if ($request->filled('sesi') && (int) $request->query('sesi') !== $sesi->id) {
             $surau->load('committees');
             $sesiList    = $surau->agmSesi()->get();
             $sesiDilihat = $surau->agmSesi()->with('committees')->findOrFail((int) $request->query('sesi'));
-            $bil1        = SurauAgmMesyuarat::where('agm_sesi_id', $sesi->id)->where('bilangan', 1)->first();
             $senaraiKehadiran = collect();
 
             return view('surau.jawatankuasa', compact('surau', 'sesi', 'sesiList', 'sesiDilihat', 'senaraiKehadiran', 'bil1'));
         }
 
-        // Pelantikan dan pengemaskinian AJK sesi semasa mesti melalui Mesyuarat AGM Bil. 1
-        $bil1 = SurauAgmMesyuarat::where('agm_sesi_id', $sesi->id)->where('bilangan', 1)->first();
+        // Jika AGM Bil. 1 telah disahkan JAWI atau sedang menunggu semakan JAWI,
+        // paparkan senarai AJK rasmi sesi semasa dalam mod baca sahaja beserta pautan surat pentauliahan.
+        if ($bil1 && in_array($bil1->status_pengesahan, ['DISAHKAN', 'MENUNGGU'], true)) {
+            $surau->load('committees');
+            $sesiList    = $surau->agmSesi()->get();
+            $sesiDilihat = $sesi->load('committees');
+            $senaraiKehadiran = collect();
+
+            return view('surau.jawatankuasa', compact('surau', 'sesi', 'sesiList', 'sesiDilihat', 'senaraiKehadiran', 'bil1'));
+        }
+
+        // Pelantikan dan pengemaskinian AJK sesi semasa (draf / kuiri) mesti melalui Mesyuarat AGM Bil. 1
         if ($bil1 && $bil1->kehadiran()->exists()) {
             return redirect()->route('surau.agm.keputusan.index', $bil1)
                 ->with('info', 'Pelantikan dan pengemaskinian senarai AJK hendaklah diuruskan melalui Mesyuarat AGM Bil. 1 (Langkah Keputusan Mesyuarat).');

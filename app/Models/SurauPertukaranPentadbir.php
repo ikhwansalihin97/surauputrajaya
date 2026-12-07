@@ -15,7 +15,7 @@ class SurauPertukaranPentadbir extends Model
     public const TEMPOH_HARI = 14;
 
     protected $fillable = [
-        'surau_id', 'agm_mesyuarat_id', 'dari_user_id', 'kepada_user_id',
+        'surau_id', 'agm_mesyuarat_id', 'role_slug', 'surau_user_jawatan', 'dari_user_id', 'kepada_user_id',
         'akaun_baharu', 'calon_nama', 'calon_ic', 'calon_email', 'calon_no_tel', 'calon_jawatan',
         'status', 'tamat_at', 'diputuskan_at', 'diminta_oleh',
     ];
@@ -67,5 +67,31 @@ class SurauPertukaranPentadbir extends Model
     public function akaunDiaktifkan(): bool
     {
         return $this->kepada !== null && empty($this->kepada->activation_token);
+    }
+
+    public function adakahPentadbirSurau(): bool
+    {
+        return ($this->role_slug ?: 'surau') === 'surau'
+            && ($this->surau_user_jawatan ?: 'Pentadbir Surau') === 'Pentadbir Surau';
+    }
+
+    public function labelPerananSistem(): string
+    {
+        return $this->surau_user_jawatan ?: match ($this->role_slug) {
+            'pengerusi' => 'Pengerusi Surau',
+            'bendahari' => 'Bendahari Surau',
+            'pemeriksa' => 'Pemeriksa Kira-Kira',
+            default     => 'Pentadbir Surau',
+        };
+    }
+
+    public function tanggungjawabSistem(): string
+    {
+        return match ($this->role_slug ?: 'surau') {
+            'pengerusi' => 'Menyemak dan mengesahkan Laporan Aliran Tunai bulanan serta mengesahkan Penyata Kewangan Tahunan sebelum diaudit.',
+            'bendahari' => 'Menguruskan Lejar Buku Tunai Digital, merekod transaksi kutipan & perbelanjaan, memuat naik penyata bank, serta menjana Penyata Kewangan Tahunan.',
+            'pemeriksa' => 'Menyemak perbelanjaan, memadankan transaksi dengan Penyata Bank rasmi, dan memberikan Perakuan Audit Digital bagi Mesyuarat Agung Tahunan.',
+            default     => 'Mentadbir profil surau, maklumat jawatankuasa, pengurusan Mesyuarat Agung Tahunan (AGM), dan menyelaras akaun pengguna surau.',
+        };
     }
 }

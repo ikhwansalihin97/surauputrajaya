@@ -236,6 +236,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/surau/agm/{mesyuarat}/kehadiran', [SurauKehadiranAgmController::class, 'index'])->name('surau.agm.kehadiran.index');
         Route::post('/surau/agm/{mesyuarat}/kehadiran', [SurauKehadiranAgmController::class, 'store'])->name('surau.agm.kehadiran.store');
         Route::post('/surau/agm/{mesyuarat}/kehadiran/jemputan', [SurauKehadiranAgmController::class, 'storeDariJemputan'])->name('surau.agm.kehadiran.dariJemputan');
+        Route::post('/surau/agm/{mesyuarat}/kehadiran/ajk-penaja', [SurauKehadiranAgmController::class, 'storeDariAjk'])->name('surau.agm.kehadiran.dariAjk');
         Route::delete('/surau/agm/{mesyuarat}/kehadiran/{kehadiran}', [SurauKehadiranAgmController::class, 'destroy'])->name('surau.agm.kehadiran.destroy');
 
         // Keputusan mesyuarat AGM (minit, laporan kewangan, AJK & Pentadbir Surau)

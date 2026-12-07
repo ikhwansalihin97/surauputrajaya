@@ -211,6 +211,12 @@
                         <input type="text" name="no_akaun_bank" inputmode="numeric" pattern="[0-9]*" data-digits-only maxlength="30" class="form-control" value="{{ $val('no_akaun_bank') }}" placeholder="Nombor sahaja">
                     </div>
                     <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Tarikh Akaun Bank Dibuka</label>
+                        <input type="date" name="tarikh_pembukaan_akaun" max="{{ date('Y-m-d') }}" class="form-control @error('tarikh_pembukaan_akaun') is-invalid @enderror" value="{{ old('tarikh_pembukaan_akaun', $surau->tarikh_pembukaan_akaun?->format('Y-m-d')) }}">
+                        @error('tarikh_pembukaan_akaun') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        <div class="form-text" style="font-size: 11px;">Digunakan oleh Modul Kewangan untuk menentukan mula wajib muat naik penyata bank.</div>
+                    </div>
+                    <div class="col-md-6">
                         <label class="form-label fw-semibold small">Alamat Cawangan Bank</label>
                         <textarea name="alamat_bank" class="form-control" rows="2">{{ $val('alamat_bank') }}</textarea>
                     </div>
