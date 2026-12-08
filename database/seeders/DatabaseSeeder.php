@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
             RoleAndUserSeeder::class,
             MasjidSeeder::class,
             DemoPermohonanSeeder::class,
+            DemoAgmKewanganSeeder::class,
         ]);
     }
 }
