@@ -225,7 +225,7 @@
     </div>
 </div>
 
-{{-- ── 3. ALIRAN TADBIR URUS DIGITAL ── --}}
+{{-- ── 3. ALIRAN TADBIR URUS DIGITAL (Disembunyikan) ──
 <div id="aliran" class="py-5 bg-white border-top border-bottom" style="scroll-margin-top: 72px;">
     <div class="container">
         <div class="text-center mb-4">
@@ -270,6 +270,7 @@
         </div>
     </div>
 </div>
+--}}
 
 {{-- ── 4. EKOSISTEM PERANAN PENGGUNA (Disembunyikan) ──
 <div id="peranan" class="container py-5" style="scroll-margin-top: 72px;">
