@@ -75,10 +75,10 @@ class SurauKewanganV2Tetapan extends Model
         $bulanMulaDefault = 1;
         if ($surau->created_at && (int) $surau->created_at->year === $tahun) {
             $bulanKelulusan = (int) $surau->created_at->month;
-            $bulanTxTerawal = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
+            $tarikhTerawal = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
                 ->whereYear('tarikh', $tahun)
-                ->selectRaw('MIN(MONTH(tarikh)) as min_bulan')
-                ->value('min_bulan');
+                ->min('tarikh');
+            $bulanTxTerawal = $tarikhTerawal ? Carbon::parse($tarikhTerawal)->month : null;
 
             $bulanMulaDefault = $bulanTxTerawal
                 ? min($bulanKelulusan, (int) $bulanTxTerawal)

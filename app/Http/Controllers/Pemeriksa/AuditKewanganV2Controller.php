@@ -436,6 +436,9 @@ class AuditKewanganV2Controller extends Controller
 
         $catatan = $request->validate([
             'catatan' => ['required', 'string', 'max:1000'],
+        ], [
+            'catatan.required' => 'Sila nyatakan catatan sebab kuiri sebelum menghantar.',
+            'catatan.max'      => 'Catatan kuiri tidak boleh melebihi 1,000 aksara.',
         ])['catatan'];
 
         $penyata = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)

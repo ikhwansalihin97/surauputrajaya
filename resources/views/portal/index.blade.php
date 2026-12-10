@@ -104,11 +104,11 @@
             <div class="h-100 d-flex flex-column justify-content-center align-items-center py-3">
                 <div class="container" style="max-width: 820px;">
                     <span class="badge bg-white bg-opacity-25 text-white px-3 py-1.5 mb-3 fw-semibold" style="font-size: 0.78rem; letter-spacing: 0.05em;">
-                        <i class="fa-solid fa-shield-halved me-1"></i> KEWANGAN PINTAR, AUDIT 2/2 &amp; KESELAMATAN 2FA
+                        <i class="fa-solid fa-shield-halved me-1"></i> KEWANGAN PINTAR  &amp; PENGAUDITAN DWI-PEMERIKSA
                     </span>
                     <h1 class="display-5 fw-bold mb-3">Tadbir Urus Kewangan Telus &amp; Diaudit</h1>
                     <p class="lead mb-4" style="color: #e0f2fe;">
-                        Lejar tunai harian &amp; bulanan, padanan penyata bank 12 bulan, pengesahan Pengerusi, audit Dwi-Pemeriksa Kira-Kira, tandatangan digital dan keselamatan 2FA Google Authenticator.
+                        Lejar tunai harian &amp; bulanan, padanan penyata bank 12 bulan, pengesahan Pengerusi, audit Dwi-Pemeriksa Kira-Kira, tandatangan digital.
                     </p>
                     <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="btn btn-light btn-lg shadow fw-bold px-4 py-2" style="color: #065f46;">
                         <i class="fa-solid fa-wallet me-1"></i> {{ auth()->check() ? 'Buka Dashboard' : 'Log Masuk Akaun Pegawai' }}
@@ -201,7 +201,7 @@
                     <div class="rounded-3 d-inline-flex align-items-center justify-content-center mb-3" style="width: 54px; height: 54px; background-color: #fffbeb; color: #d97706;">
                         <i class="fa-solid fa-clipboard-check fa-xl"></i>
                     </div>
-                    <h5 class="fw-bold text-dark mb-2">Pengesahan Pengerusi &amp; Audit 2/2</h5>
+                    <h5 class="fw-bold text-dark mb-2">Pengesahan Pengerusi &amp; Pengauditan Dwi-Pemeriksa</h5>
                     <p class="text-muted small mb-0">
                         Pengesahan aliran tunai bulanan &amp; penyata tahunan oleh Pengerusi Surau, disusuli pengauditan bebas oleh 2 Pemeriksa Kira-Kira lengkap dengan tandatangan digital untuk Laporan Kewangan Diaudit AGM Bil. 2.
                     </p>
@@ -209,7 +209,7 @@
             </div>
         </div>
 
-        <div class="col-md-6 col-lg-4">
+        <!-- <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-0 shadow-sm rounded-3 portal-hover-card" style="border-top: 4px solid #6366f1 !important;">
                 <div class="card-body p-4">
                     <div class="rounded-3 d-inline-flex align-items-center justify-content-center mb-3" style="width: 54px; height: 54px; background-color: #eef2ff; color: #6366f1;">
@@ -221,7 +221,7 @@
                     </p>
                 </div>
             </div>
-        </div>
+        </div> -->
     </div>
 </div>
 
@@ -263,8 +263,8 @@
             <div class="col-md-6 col-lg-3">
                 <div class="p-4 rounded-3 bg-light border h-100">
                     <div class="step-number-circle bg-warning text-dark mb-3 shadow-sm">4</div>
-                    <h6 class="fw-bold text-dark">Audit 2/2 &amp; AGM Bil. 2</h6>
-                    <p class="text-muted small mb-0">Pemeriksa Kira-Kira 1 &amp; 2 mengaudit penyata tahunan untuk dijana sebagai Laporan Kewangan Rasmi AGM Bil. 2.</p>
+                    <h6 class="fw-bold text-dark">Pengauditan Dwi-Pemeriksa &amp; Mesyuarat AGM</h6>
+                    <p class="text-muted small mb-0">Pemeriksa Kira-Kira 1 &amp; 2 mengaudit penyata tahunan untuk dijana sebagai Laporan Kewangan Rasmi AGM.</p>
                 </div>
             </div>
         </div>

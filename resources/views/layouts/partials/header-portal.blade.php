@@ -127,30 +127,72 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             
-            <form action="{{ route('permohonan.semak') }}" method="GET">
+            <form action="{{ route('permohonan.semak') }}" method="GET" id="formSemakStatusHeader">
                 <div class="modal-body p-4">
-                    @if(session('error'))
-                        <div class="alert alert-danger py-2 small mb-3">
-                            <i class="fa-solid fa-circle-exclamation me-1"></i> {{ session('error') }}
+                    @php
+                        $semakError = session('semak_error') ?: ($errors->has('reference_no') ? $errors->first('reference_no') : null);
+                    @endphp
+                    @if($semakError)
+                        <div class="alert alert-danger py-2 small mb-3" id="semakErrorBox">
+                            <i class="fa-solid fa-circle-exclamation me-1"></i> {{ $semakError }}
                         </div>
                     @endif
 
                     <div class="mb-3">
-                        <label class="form-label fw-semibold small text-dark">Nombor Rujukan Permohonan</label>
+                        <label for="inputSemakRefNo" class="form-label fw-semibold small text-dark">Nombor Rujukan Permohonan</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light text-muted font-monospace"><i class="fa-solid fa-ticket"></i></span>
-                            <input type="text" name="reference_no" class="form-control form-control-lg font-monospace text-uppercase" placeholder="SURAU-XXXXXX" required autofocus>
+                            <input type="text" id="inputSemakRefNo" name="reference_no" value="{{ old('reference_no') }}" class="form-control form-control-lg font-monospace text-uppercase" placeholder="SURAU-XXXXXX" required autofocus>
                         </div>
                         <div class="form-text small mt-2">Masukkan nombor rujukan rasmi permohonan anda (Contoh: <code>SURAU-AB12CD</code>).</div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2">
-                    <button type="button" class="btn btn-sm btn-secondary fw-semibold" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-sm text-white fw-bold px-4" style="background-color: #0284c7; border: none;">
-                        <i class="fa-solid fa-magnifying-glass me-1"></i> Semak Status
+                <div class="modal-footer bg-light py-2 d-flex justify-content-between">
+                    <button type="button" id="btnResetSemak" class="btn btn-sm btn-outline-secondary fw-semibold">
+                        <i class="fa-solid fa-rotate-left me-1"></i> Reset / Padam
                     </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-secondary fw-semibold" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-sm text-white fw-bold px-4" style="background-color: #0284c7; border: none;">
+                            <i class="fa-solid fa-magnifying-glass me-1"></i> Semak Status
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modalEl = document.getElementById('modalSemakanHeader');
+    if (!modalEl) return;
+
+    const inputEl = document.getElementById('inputSemakRefNo');
+    const errEl = document.getElementById('semakErrorBox');
+    const resetBtn = document.getElementById('btnResetSemak');
+
+    if (resetBtn && inputEl) {
+        resetBtn.addEventListener('click', function () {
+            inputEl.value = '';
+            if (errEl) {
+                errEl.classList.add('d-none');
+            }
+            inputEl.focus();
+        });
+    }
+
+    @if(session('semak_modal_open') || session('semak_error') || $errors->has('reference_no'))
+        const bukaModalSemakan = function () {
+            if (window.bootstrap && window.bootstrap.Modal) {
+                window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                return true;
+            }
+            return false;
+        };
+        if (!bukaModalSemakan()) {
+            window.addEventListener('load', bukaModalSemakan, { once: true });
+        }
+    @endif
+});
+</script>

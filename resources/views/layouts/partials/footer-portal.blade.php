@@ -76,7 +76,7 @@
                 Laman ini sesuai dipapar menggunakan pelayar web Microsoft Edge &amp; Google Chrome versi terkini.
             </p>
             <p class="mb-0 fw-semibold text-dark">
-                Sistem Pengurusan Surau. {{ date('Y') }} &copy; Hak Cipta Terpelihara JAWI
+                Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya. {{ date('Y') }} &copy; Hak Cipta Terpelihara JAWI
             </p>
         </div>
     </div>

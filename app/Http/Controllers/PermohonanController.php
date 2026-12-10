@@ -557,13 +557,20 @@ class PermohonanController extends Controller
         */
 
         if (!$application) {
+            $previous = url()->previous();
+            $target = ($previous && $previous !== $request->fullUrl())
+                ? redirect()->to($previous)
+                : redirect()->route('portal');
 
-            return back()->with(
-                'error',
-                'Nombor Rujukan Permohonan "' .
-                $refNo .
-                '" tidak ditemui dalam rekod.'
-            );
+            return $target
+                ->withInput()
+                ->with('semak_modal_open', true)
+                ->with(
+                    'semak_error',
+                    'Nombor Rujukan Permohonan "' .
+                    $refNo .
+                    '" tidak ditemui dalam rekod.'
+                );
         }
 
 

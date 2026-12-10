@@ -25,7 +25,7 @@
                             <p style="margin-top:0;">Assalamu'alaikum WBT dan Salam Sejahtera,</p>
                             <p>Tuan/Puan <strong>{{ $user->name }}</strong>,</p>
                             <p>Susulan kelulusan permohonan pendaftaran bagi <strong>{{ $application->nama_surau }}</strong> (No. Rujukan: <strong>{{ $application->reference_no }}</strong>), akaun pengguna anda telah didaftarkan ke dalam <strong>Sistem e-Surau JAWI</strong> sebagai <strong>Pentadbir Surau</strong>.</p>
-                            <p>Sila gunakan pautan di bawah untuk mengaktifkan akaun anda dan seterusnya menetapkan pengesahan keselamatan 2FA (Two-Factor Authentication).</p>
+                            <p>Sila gunakan pautan di bawah untuk mengaktifkan akaun anda.</p>
 
                             <!-- MAKLUMAT AKAUN TABLE -->
                             <table width="100%" cellpadding="10" cellspacing="0" style="border-collapse:collapse; margin:20px 0; font-size:14px; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">

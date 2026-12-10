@@ -11,7 +11,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement("ALTER TABLE surau_kewangan_v2_transaksi MODIFY COLUMN jenis ENUM('PENDAPATAN', 'PERBELANJAAN', 'PINDAHAN') NOT NULL");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE surau_kewangan_v2_transaksi MODIFY COLUMN jenis ENUM('PENDAPATAN', 'PERBELANJAAN', 'PINDAHAN') NOT NULL");
+        } else {
+            Schema::table('surau_kewangan_v2_transaksi', function (Blueprint $table) {
+                $table->enum('jenis', ['PENDAPATAN', 'PERBELANJAAN', 'PINDAHAN'])->change();
+            });
+        }
 
         Schema::table('surau_kewangan_v2_tutup_bulan', function (Blueprint $table) {
             if (!Schema::hasColumn('surau_kewangan_v2_tutup_bulan', 'baki_akhir_tunai')) {
@@ -52,6 +58,12 @@ return new class extends Migration
         });
 
         DB::statement("DELETE FROM surau_kewangan_v2_transaksi WHERE jenis = 'PINDAHAN'");
-        DB::statement("ALTER TABLE surau_kewangan_v2_transaksi MODIFY COLUMN jenis ENUM('PENDAPATAN', 'PERBELANJAAN') NOT NULL");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE surau_kewangan_v2_transaksi MODIFY COLUMN jenis ENUM('PENDAPATAN', 'PERBELANJAAN') NOT NULL");
+        } else {
+            Schema::table('surau_kewangan_v2_transaksi', function (Blueprint $table) {
+                $table->enum('jenis', ['PENDAPATAN', 'PERBELANJAAN'])->change();
+            });
+        }
     }
 };

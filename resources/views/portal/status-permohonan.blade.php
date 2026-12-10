@@ -346,7 +346,7 @@
                         JABATAN AGAMA ISLAM WILAYAH PERSEKUTUAN (JAWI)
                     </div>
                     <div style="font-size: 8.5pt; font-weight: 600; color: #475569;">
-                        SISTEM PENGURUSAN SURAU (E-SURAU JAWI) — SLIP PENGESAHAN STATUS
+                        SISTEM PENGURUSAN SURAU JUMAAT DAN SURAU KOMUNITI JAWI PUTRAJAYA — SLIP PENGESAHAN STATUS
                     </div>
                 </div>
             </div>
@@ -606,7 +606,7 @@
     <div class="print-only-footer">
         <div class="d-flex justify-content-between align-items-center">
             <div>
-                <div>Dokumen ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau (e-Surau JAWI)</strong>.</div>
+                <div>Dokumen ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.</div>
                 <div>Sebarang pertanyaan, sila hubungi Bahagian Pengurusan Masjid / Surau JAWI.</div>
             </div>
             <div class="text-end font-monospace">
@@ -617,10 +617,15 @@
     </div>
 
     <!-- ── 5. BUTANG BAWAH (WEB SAHAJA) ── -->
-    <div class="d-flex justify-content-between align-items-center d-print-none pt-2">
-        <a href="{{ route('portal') }}" class="btn btn-outline-secondary fw-semibold px-3">
-            <i class="fa-solid fa-arrow-left me-1"></i> Kembali Ke Portal Awam
-        </a>
+    <div class="d-flex flex-wrap justify-content-between align-items-center d-print-none pt-2 gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('portal') }}" class="btn btn-outline-secondary fw-semibold px-3">
+                <i class="fa-solid fa-arrow-left me-1"></i> Kembali Ke Portal Awam
+            </a>
+            <button type="button" class="btn btn-outline-primary fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#modalSemakanHeader">
+                <i class="fa-solid fa-magnifying-glass me-1"></i> Semak Rujukan Lain
+            </button>
+        </div>
         <button onclick="window.print()" class="btn btn-primary fw-bold px-4 shadow-sm" style="background-color: #0284c7; border-color: #0284c7;">
             <i class="fa-solid fa-print me-1.5"></i> Cetak Slip Permohonan (1 Muka Surat A4)
         </button>

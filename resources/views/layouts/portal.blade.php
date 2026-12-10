@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portal Rasmi Sistem Pengurusan Surau</title>
+    <title>Portal Rasmi Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</title>
     @vite(['resources/sass/app.scss', 'resources/js/app.js'])
 </head>
 <body class="d-flex flex-column min-vh-100 bg-light">

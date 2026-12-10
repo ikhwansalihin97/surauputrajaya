@@ -810,31 +810,14 @@
 </form>
 
 {{-- MODAL KUIRI AUDIT --}}
-<div class="modal fade" id="modalKuiriAudit" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-danger text-white">
-                <h6 class="modal-title fw-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i> Kemukakan Kuiri / Catatan Audit</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <form action="{{ route('pemeriksa.audit_v2.kuiri', $tahun) }}" method="POST">
-                @csrf
-                <div class="modal-body p-3">
-                    <p class="small text-muted mb-2">
-                        Sila nyatakan catatan ketidakpatuhan atau dokumen sokongan yang perlu diperjelaskan oleh Bendahari/Pengerusi Surau bagi Tahun <strong>{{ $tahun }}</strong>.
-                    </p>
-                    <textarea name="catatan" class="form-control" rows="4" placeholder="Cth: Sila sertakan baucar bayaran bagi transaksi bertarikh..." required></textarea>
-                </div>
-                <div class="modal-footer bg-light p-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-sm btn-danger fw-semibold">
-                        <i class="fa-solid fa-paper-plane me-1"></i> Hantar Kuiri Audit
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+@include('layouts.partials.modal-kuiri-kewangan', [
+    'modalId' => 'modalKuiriAudit',
+    'title' => 'Kemukakan Kuiri / Catatan Audit',
+    'action' => route('pemeriksa.audit_v2.kuiri', $tahun),
+    'description' => 'Sila nyatakan catatan ketidakpatuhan atau dokumen sokongan yang perlu diperjelaskan oleh Bendahari/Pengerusi Surau bagi Tahun <strong>' . e($tahun) . '</strong>.',
+    'placeholder' => 'Cth: Sila sertakan baucar bayaran bagi transaksi bertarikh...',
+    'submitLabel' => 'Hantar Kuiri Audit',
+])
 
 {{-- SWEETALERT2 SCRIPT --}}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>

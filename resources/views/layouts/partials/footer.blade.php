@@ -3,7 +3,7 @@
         <div class="d-flex flex-column flex-md-row align-items-center justify-content-between gap-2">
             <div style="font-size:0.78rem; color:#475569;">
                 <i class="fa-solid fa-kaaba me-1" style="color:#1e40af;"></i>
-                <span class="fw-semibold" style="color:#1e3a8a;">Sistem Pengurusan Surau</span>
+                <span class="fw-semibold" style="color:#1e3a8a;">Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</span>
                 &mdash; Jabatan Agama Islam Wilayah Persekutuan (JAWI)
             </div>
             <div class="d-flex align-items-center gap-3">

@@ -850,31 +850,14 @@
 </form>
 
 {{-- MODAL KUIRI PENGERUSI --}}
-<div class="modal fade" id="modalKuiriPengerusi" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-danger text-white">
-                <h6 class="modal-title fw-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i> Kemukakan Kuiri Penyata Tahunan</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <form action="{{ route('pengerusi.penyata_v2.kuiri', $tahun) }}" method="POST">
-                @csrf
-                <div class="modal-body p-3">
-                    <p class="small text-muted mb-2">
-                        Sila nyatakan catatan pembetulan yang perlu disemak semula oleh Bendahari bagi Penyata Kewangan Tahun <strong>{{ $tahun }}</strong>.
-                    </p>
-                    <textarea name="catatan" class="form-control" rows="4" placeholder="Cth: Sila semak semula baki pembukaan tahunan atau perbezaan baki bank..." required></textarea>
-                </div>
-                <div class="modal-footer bg-light p-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-sm btn-danger fw-semibold">
-                        <i class="fa-solid fa-paper-plane me-1"></i> Hantar Kuiri ke Bendahari
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+@include('layouts.partials.modal-kuiri-kewangan', [
+    'modalId' => 'modalKuiriPengerusi',
+    'title' => 'Kemukakan Kuiri Penyata Tahunan',
+    'action' => route('pengerusi.penyata_v2.kuiri', $tahun),
+    'description' => 'Sila nyatakan catatan pembetulan yang perlu disemak semula oleh Bendahari bagi Penyata Kewangan Tahun <strong>' . e($tahun) . '</strong>.',
+    'placeholder' => 'Cth: Sila semak semula baki pembukaan tahunan atau perbezaan baki bank...',
+    'submitLabel' => 'Hantar Kuiri ke Bendahari',
+])
 
 {{-- SWEETALERT2 SCRIPT --}}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>

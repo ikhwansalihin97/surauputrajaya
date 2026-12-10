@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PermohonanController;
 use App\Http\Controllers\AdminPermohonanController;
 use App\Http\Controllers\AuditLogController;
@@ -29,11 +30,9 @@ use App\Http\Controllers\Surau\PengesahanAgmController as SurauPengesahanAgmCont
 use App\Http\Controllers\Jawi\PengesahanAgmController as JawiPengesahanAgmController;
 use App\Http\Controllers\Jawi\TetapanSuratController as JawiTetapanSuratController;
 use App\Http\Controllers\PertukaranPentadbirController;
-use App\Http\Controllers\Surau\KewanganBendahariController;
 use App\Http\Controllers\Surau\KewanganPintarController;
 use App\Http\Controllers\Pengerusi\PengesahanPengerusiController;
 use App\Http\Controllers\Pengerusi\PengesahanPengerusiV2Controller;
-use App\Http\Controllers\Pemeriksa\AuditKewanganController;
 use App\Http\Controllers\Pemeriksa\AuditKewanganV2Controller;
 
 
@@ -143,6 +142,11 @@ Route::middleware('auth')->group(function () {
         '/dashboard',
         [DashboardController::class, 'index']
     )->middleware('surau.maklumat.lengkap')->name('dashboard');
+
+    // Pusat Laporan Bersepadu Mengikut Peranan Aktif
+    Route::get('/laporan', [LaporanController::class, 'index'])->middleware('surau.maklumat.lengkap')->name('laporan.index');
+    Route::get('/laporan/permohonan/{application}/pdf', [LaporanController::class, 'cetakPermohonan'])->name('laporan.permohonan.pdf');
+    Route::get('/laporan/agm/{mesyuarat}/surat-pentauliahan', [LaporanController::class, 'cetakSuratTauliah'])->name('laporan.agm.surat');
 
     // Serah tugas Pentadbir Surau: calon log masuk untuk menerima / menolak (tanpa sekatan peranan)
     Route::get('/serah-tugas', [PertukaranPentadbirController::class, 'index'])->name('pertukaran-pentadbir.index');
@@ -259,27 +263,6 @@ Route::middleware('auth')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | MODUL KEWANGAN & BUKU TUNAI (BENDAHARI & PENTADBIR SURAU)
-    |--------------------------------------------------------------------------
-    */
-    /*
-    |--------------------------------------------------------------------------
-    | MODUL KEWANGAN & BUKU TUNAI (BENDAHARI & PENTADBIR SURAU) - ASAL
-    |--------------------------------------------------------------------------
-    */
-    Route::middleware(['role:surau,bendahari', 'surau.maklumat.lengkap'])->group(function () {
-        Route::get('/surau/kewangan', [KewanganBendahariController::class, 'index'])->name('surau.kewangan.index');
-        Route::post('/surau/kewangan/transaksi', [KewanganBendahariController::class, 'storeTransaksi'])->name('surau.kewangan.transaksi.store');
-        Route::delete('/surau/kewangan/transaksi/{transaksi}', [KewanganBendahariController::class, 'destroyTransaksi'])->name('surau.kewangan.transaksi.destroy');
-        Route::post('/surau/kewangan/penyata-bank', [KewanganBendahariController::class, 'uploadPenyataBank'])->name('surau.kewangan.penyata_bank.upload');
-        Route::delete('/surau/kewangan/penyata-bank/{penyataBank}', [KewanganBendahariController::class, 'destroyPenyataBank'])->name('surau.kewangan.penyata_bank.destroy');
-        Route::post('/surau/kewangan/aliran/hantar', [KewanganBendahariController::class, 'hantarAliranTunai'])->name('surau.kewangan.aliran.hantar');
-        Route::get('/surau/kewangan/aliran/{bulan}/pdf', [KewanganBendahariController::class, 'cetakAliranBulananPdf'])->name('surau.kewangan.aliran.pdf');
-        Route::post('/surau/kewangan/penyata/{mesyuarat}/hantar', [KewanganBendahariController::class, 'hantarPenyataTahunan'])->name('surau.kewangan.penyata.hantar');
-    });
-
-    /*
-    |--------------------------------------------------------------------------
     | MODUL PUSAT KEWANGAN PINTAR V2 (HARIAN, BULANAN, TAHUNAN) - BAHARU
     |--------------------------------------------------------------------------
     */
@@ -306,12 +289,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/penyata/pdf', [KewanganPintarController::class, 'cetakPenyataTahunanPdf'])->name('penyata.pdf');
     });
 
-    Route::middleware(['role:surau,bendahari,pengerusi,pemeriksa', 'surau.maklumat.lengkap'])->group(function () {
-        Route::get('/surau/kewangan/penyata-bank/{penyataBank}/fail', [KewanganBendahariController::class, 'muatTurunPenyataBank'])->name('surau.kewangan.penyata_bank.download');
-        Route::get('/surau/kewangan/penyata/pdf', [KewanganBendahariController::class, 'cetakPenyataTahunan'])->name('surau.kewangan.penyata.pdf_tahunan');
-        Route::get('/surau/kewangan/penyata/{mesyuarat}/pdf', [KewanganBendahariController::class, 'cetakPenyataTahunan'])->name('surau.kewangan.penyata.pdf');
-    });
-
     /*
     |--------------------------------------------------------------------------
     | MODUL PENGESAHAN PENGERUSI SURAU
@@ -320,12 +297,6 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:pengerusi')->prefix('pengerusi')->name('pengerusi.')->group(function () {
         Route::get('/dashboard', [PengesahanPengerusiController::class, 'index'])->name('dashboard');
         Route::get('/pengesahan', [PengesahanPengerusiController::class, 'pengesahanIndex'])->name('pengesahan.index');
-        Route::get('/aliran/{bulan}', [PengesahanPengerusiController::class, 'showAliranTunai'])->name('aliran.show');
-        Route::post('/aliran/{bulan}/sahkan', [PengesahanPengerusiController::class, 'sahkanAliranTunai'])->name('aliran.sahkan');
-        Route::post('/aliran/{bulan}/kuiri', [PengesahanPengerusiController::class, 'kuiriAliranTunai'])->name('aliran.kuiri');
-        Route::get('/penyata/{mesyuarat}', [PengesahanPengerusiController::class, 'showPenyataTahunan'])->name('penyata.show');
-        Route::post('/penyata/{mesyuarat}/sahkan', [PengesahanPengerusiController::class, 'sahkanPenyataTahunan'])->name('penyata.sahkan');
-        Route::post('/penyata/{mesyuarat}/kuiri', [PengesahanPengerusiController::class, 'kuiriPenyataTahunan'])->name('penyata.kuiri');
 
         // Pengesahan V2 Aliran Tunai & Penyata Tahunan Pengerusi
         Route::get('/aliran-v2/{bulan}', [PengesahanPengerusiV2Controller::class, 'showAliran'])->name('aliran_v2.show');
@@ -343,10 +314,6 @@ Route::middleware('auth')->group(function () {
     */
     Route::middleware('role:pemeriksa')->prefix('pemeriksa')->name('pemeriksa.')->group(function () {
         Route::get('/dashboard', [AuditKewanganV2Controller::class, 'dashboard'])->name('dashboard');
-        Route::get('/audit', [AuditKewanganController::class, 'auditIndex'])->name('audit.index');
-        Route::get('/audit/{mesyuarat}', [AuditKewanganController::class, 'auditShow'])->name('audit.show');
-        Route::post('/audit/{mesyuarat}/peraku', [AuditKewanganController::class, 'peraku'])->name('audit.peraku');
-        Route::post('/audit/{mesyuarat}/kuiri', [AuditKewanganController::class, 'kuiri'])->name('audit.kuiri');
 
         // Audit V2 Pemeriksa Kira-Kira
         Route::get('/audit-v2', [AuditKewanganV2Controller::class, 'index'])->name('audit_v2.index');

@@ -260,6 +260,68 @@
                 </li>
             @endif
 
+            @if($isAdmin || $isJawi || $isMasjid || $isSurau || $isBendahari || $isPengerusi || $isPemeriksa)
+                @php
+                    $laporanAktif = $isRoute('laporan.*');
+                    $bahagianAktif = strtolower((string) request('bahagian', ''));
+                    $subLaporan = match (true) {
+                        $isAdmin || $isJawi => [
+                            ['label' => 'Permohonan Surau', 'bahagian' => 'permohonan', 'ikon' => 'fa-file-signature'],
+                            ['label' => 'AGM & Tauliah AJK', 'bahagian' => 'agm', 'ikon' => 'fa-people-roof'],
+                        ],
+                        $isMasjid => [
+                            ['label' => 'Permohonan Kariah', 'bahagian' => 'permohonan', 'ikon' => 'fa-file-signature'],
+                            ['label' => 'Senarai Surau Kariah', 'bahagian' => 'surau', 'ikon' => 'fa-mosque'],
+                        ],
+                        $isSurau => [
+                            ['label' => 'Mesyuarat AGM', 'bahagian' => 'agm', 'ikon' => 'fa-people-roof'],
+                            ['label' => 'Senarai AJK Rasmi', 'bahagian' => 'ajk', 'ikon' => 'fa-users'],
+                            ['label' => 'Kewangan Surau', 'bahagian' => 'kewangan', 'ikon' => 'fa-coins'],
+                        ],
+                        default => [
+                            ['label' => 'Penyata Tahunan', 'bahagian' => 'tahunan', 'ikon' => 'fa-file-invoice-dollar'],
+                            ['label' => 'Aliran Bulanan', 'bahagian' => 'bulanan', 'ikon' => 'fa-calendar-check'],
+                        ],
+                    };
+                @endphp
+                <li class="sidebar-section-label mt-3">Laporan &amp; Cetakan</li>
+                <li>
+                    <a href="#menuLaporan"
+                       data-bs-toggle="collapse"
+                       role="button"
+                       aria-expanded="{{ $laporanAktif ? 'true' : 'false' }}"
+                       aria-controls="menuLaporan"
+                       class="sidebar-nav-link {{ $laporanAktif ? 'active' : '' }}">
+                        <i class="fa-solid fa-file-lines nav-icon {{ $laporanAktif ? '' : 'text-info' }}"></i>
+                        <span class="flex-grow-1">Laporan</span>
+                        <i class="fa-solid fa-chevron-down small ms-auto" style="font-size: 0.7rem;"></i>
+                    </a>
+                    <div class="collapse {{ $laporanAktif ? 'show' : '' }}" id="menuLaporan">
+                        <ul class="nav flex-column gap-1 list-unstyled ps-3 mt-1 mb-0">
+                            @foreach($subLaporan as $sub)
+                                @php $subAktif = $laporanAktif && $bahagianAktif === $sub['bahagian']; @endphp
+                                <li>
+                                    <a href="{{ route('laporan.index', ['bahagian' => $sub['bahagian']]) }}"
+                                       class="sidebar-nav-link py-1.5 {{ $subAktif ? 'fw-bold text-primary bg-white shadow-sm' : '' }}"
+                                       style="font-size: 0.82rem;">
+                                        <i class="fa-solid {{ $sub['ikon'] }} nav-icon" style="font-size: 0.78rem;"></i>
+                                        <span>{{ $sub['label'] }}</span>
+                                    </a>
+                                </li>
+                            @endforeach
+                            <li>
+                                <a href="{{ route('laporan.index') }}"
+                                   class="sidebar-nav-link py-1.5 {{ $laporanAktif && $bahagianAktif === '' ? 'fw-bold text-primary bg-white shadow-sm' : '' }}"
+                                   style="font-size: 0.82rem;">
+                                    <i class="fa-solid fa-layer-group nav-icon" style="font-size: 0.78rem;"></i>
+                                    <span>Semua Laporan</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </li>
+            @endif
+
             <li class="sidebar-section-label mt-3">Keselamatan</li>
 
             @if($isAdmin)

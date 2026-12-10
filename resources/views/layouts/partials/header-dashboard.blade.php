@@ -10,8 +10,8 @@
         </a> -->
         <a class="navbar-brand d-flex align-items-center me-4 text-decoration-none" href="{{ route('portal') }}">
             <img src="{{ asset('images/logo-jawi.webp') }}" alt="Logo JAWI" class="me-2" style="height: 32px; width: auto;">
-            <span class="fw-bold text-uppercase" style="letter-spacing: 0.5px; font-size: 0.95rem; color: #1e3a8a;">
-                e-SURAU (JAWI)
+            <span class="fw-bold text-uppercase" style="letter-spacing: 0.4px; font-size: 0.85rem; line-height: 1.2; color: #1e3a8a; white-space: normal;">
+                Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya
             </span>
         </a>
 

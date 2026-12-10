@@ -20,7 +20,7 @@
                             <i class="fa-solid fa-gauge-high me-1"></i> DASHBOARD PENGERUSI SURAU
                         </span>
                         <span class="badge bg-white text-primary fw-bold" style="font-size:0.72rem;">
-                            <i class="fa-solid fa-shield-halved me-1"></i> Modul Kewangan Pintar (V2)
+                            <i class="fa-solid fa-shield-halved me-1"></i> Modul Kewangan Pintar
                         </span>
                     </div>
                     <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>

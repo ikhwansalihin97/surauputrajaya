@@ -9,7 +9,7 @@
             <div class="text-center mb-4">
                 <a href="{{ route('portal') }}" class="text-decoration-none">
                     <img src="{{ asset('images/logo-jawi.webp') }}" alt="Logo JAWI" class="img-fluid mb-2" style="max-height: 100px; width: auto;">
-                    <h4 class="fw-bold text-dark mt-2 mb-0">SISTEM PENGURUSAN SURAU</h4>
+                    <h5 class="fw-bold text-dark mt-2 mb-1" style="line-height: 1.35;">SISTEM PENGURUSAN SURAU JUMAAT DAN SURAU KOMUNITI JAWI PUTRAJAYA</h5>
                 </a>
                 <p class="text-muted small">Jabatan Agama Islam Wilayah Persekutuan</p>
             </div>

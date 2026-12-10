@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Log Masuk - Sistem Pengurusan Surau</title>
+    <title>Log Masuk - Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</title>
     @vite(['resources/sass/app.scss', 'resources/js/app.js'])
 </head>
 <body class="d-flex flex-column h-100 bg-light">

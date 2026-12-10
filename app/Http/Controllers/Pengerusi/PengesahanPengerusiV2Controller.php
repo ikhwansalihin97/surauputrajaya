@@ -123,6 +123,9 @@ class PengesahanPengerusiV2Controller extends Controller
         $surau = $this->activeSurau();
         $catatan = $request->validate([
             'catatan' => ['required', 'string', 'max:1000'],
+        ], [
+            'catatan.required' => 'Sila nyatakan catatan sebab kuiri sebelum menghantar.',
+            'catatan.max'      => 'Catatan kuiri tidak boleh melebihi 1,000 aksara.',
         ])['catatan'];
 
         $tutup = SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
@@ -331,6 +334,9 @@ class PengesahanPengerusiV2Controller extends Controller
         $surau = $this->activeSurau();
         $catatan = $request->validate([
             'catatan' => ['required', 'string', 'max:1000'],
+        ], [
+            'catatan.required' => 'Sila nyatakan catatan sebab kuiri sebelum menghantar.',
+            'catatan.max'      => 'Catatan kuiri tidak boleh melebihi 1,000 aksara.',
         ])['catatan'];
 
         $penyata = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)->where('tahun', $tahun)->firstOrFail();

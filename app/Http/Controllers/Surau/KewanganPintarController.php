@@ -594,7 +594,11 @@ class KewanganPintarController extends Controller
         $senaraiKategori = $tahunanTransaksi->pluck('kategori')->filter()->unique()->values();
 
         // Dapatkan senarai semua tahun untuk dropdown pemilihan tahun
-        $tahunDariTransaksi = SurauKewanganV2Transaksi::where('surau_id', $surau->id)->selectRaw('YEAR(tarikh) as thn')->pluck('thn');
+        $tahunDariTransaksi = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
+            ->whereNotNull('tarikh')
+            ->pluck('tarikh')
+            ->map(fn ($t) => (int) substr((string) $t, 0, 4))
+            ->unique();
         $tahunDariTetapan = SurauKewanganV2Tetapan::where('surau_id', $surau->id)->pluck('tahun');
         $tahunDariSesi = \App\Models\SurauAgmSesi::where('surau_id', $surau->id)->get()->flatMap(fn ($s) => [(int) $s->tahun_mula, (int) $s->tahun_mula + 1]);
         $senaraiTahunLain = collect([(int) date('Y'), $tahun])

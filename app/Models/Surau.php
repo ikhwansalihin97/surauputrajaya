@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -120,12 +121,14 @@ class Surau extends Model
      */
     public function committees()
     {
+        $nullSafeEquals = DB::connection()->getDriverName() === 'sqlite' ? 'is' : '<=>';
+
         return $this->hasMany(SurauCommittee::class)
-            ->whereRaw('surau_committees.agm_sesi_id <=> (
+            ->whereRaw("surau_committees.agm_sesi_id {$nullSafeEquals} (
                 select s.id from surau_agm_sesi s
                 where s.surau_id = surau_committees.surau_id
                 order by s.tahun_mula desc limit 1
-            )')
+            )")
             ->orderBy('id');
     }
 
@@ -238,21 +241,6 @@ class Surau extends Model
         return $this->belongsToMany(User::class, 'surau_user')
             ->withPivot('jawatan', 'is_active')
             ->withTimestamps();
-    }
-
-    public function transaksiKewangan()
-    {
-        return $this->hasMany(SurauKewanganTransaksi::class)->orderByDesc('tarikh')->orderByDesc('id');
-    }
-
-    public function penyataBank()
-    {
-        return $this->hasMany(SurauAgmPenyataBank::class)->orderByDesc('bulan_tahun')->orderByDesc('id');
-    }
-
-    public function pengesahanKewangan()
-    {
-        return $this->hasMany(SurauKewanganPengesahan::class)->orderByDesc('id');
     }
 
     /**

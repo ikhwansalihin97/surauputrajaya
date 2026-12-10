@@ -342,29 +342,14 @@
 </div>
 
 {{-- MODAL KUIRI --}}
-<div class="modal fade" id="modalKuiri" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-danger text-white">
-                <h6 class="modal-title fw-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i> Kemukakan Kuiri / Catatan Pembetulan</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <form action="{{ route('pengerusi.aliran_v2.kuiri', $bulan) }}" method="POST">
-                @csrf
-                <div class="modal-body p-3">
-                    <p class="small text-muted mb-2">
-                        Sila nyatakan butiran pembetulan atau dokumen sokongan yang perlu dilengkapkan semula oleh Bendahari Surau bagi laporan aliran tunai bulan <strong>{{ $namaBulanTahun }}</strong>.
-                    </p>
-                    <textarea name="catatan" class="form-control" rows="4" placeholder="Cth: Sila semak semula baucar bayaran bagi utiliti elektrik..." required></textarea>
-                </div>
-                <div class="modal-footer bg-light p-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-sm btn-danger">Hantar Kuiri ke Bendahari</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+@include('layouts.partials.modal-kuiri-kewangan', [
+    'modalId' => 'modalKuiri',
+    'title' => 'Kemukakan Kuiri / Catatan Pembetulan',
+    'action' => route('pengerusi.aliran_v2.kuiri', $bulan),
+    'description' => 'Sila nyatakan butiran pembetulan atau dokumen sokongan yang perlu dilengkapkan semula oleh Bendahari Surau bagi laporan aliran tunai bulan <strong>' . e($namaBulanTahun) . '</strong>.',
+    'placeholder' => 'Cth: Sila semak semula baucar bayaran bagi utiliti elektrik...',
+    'submitLabel' => 'Hantar Kuiri ke Bendahari',
+])
 
 {{-- SWEETALERT2 CDN & SCRIPT --}}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>

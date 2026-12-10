@@ -209,16 +209,6 @@ class SurauAgmMesyuarat extends Model
         return $this->hasOne(SurauAgmPengesahan::class, 'agm_mesyuarat_id')->latestOfMany('pusingan');
     }
 
-    public function penyataBank()
-    {
-        return $this->hasMany(SurauAgmPenyataBank::class, 'agm_mesyuarat_id')->latest('id');
-    }
-
-    public function pengesahanKewangan()
-    {
-        return $this->hasMany(SurauKewanganPengesahan::class, 'agm_mesyuarat_id')->orderBy('id');
-    }
-
     /**
      * Semak sama ada mesyuarat ini perlu melaporkan/membentangkan laporan kewangan.
      * - Bil. 2: sentiasa perlu.
