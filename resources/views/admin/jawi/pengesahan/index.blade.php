@@ -85,22 +85,22 @@
 
                             <option value="PENDING"
                                 {{ request('status') === 'PENDING' ? 'selected' : '' }}>
-                                PENDING
+                                Menunggu
                             </option>
 
                             <option value="DALAM_SEMAKAN"
                                 {{ request('status') === 'DALAM_SEMAKAN' ? 'selected' : '' }}>
-                                DALAM SEMAKAN
+                                Dalam Semakan
                             </option>
 
                             <option value="APPROVED"
                                 {{ request('status') === 'APPROVED' ? 'selected' : '' }}>
-                                DILULUSKAN
+                                Diluluskan
                             </option>
 
                             <option value="REJECTED"
                                 {{ request('status') === 'REJECTED' ? 'selected' : '' }}>
-                                DITOLAK
+                                Dipulangkan / Ditolak
                             </option>
 
                         </select>
@@ -213,15 +213,15 @@
                             </th>
 
                             <th class="text-center">
-                                Masjid
+                                Semakan JAWI
                             </th>
 
                             <th class="text-center">
-                                JAWI
+                                Sokongan Masjid
                             </th>
 
                             <th class="text-center">
-                                Keputusan Akhir
+                                Lawatan &amp; Pengesahan
                             </th>
 
                             <th class="text-center">
@@ -331,9 +331,10 @@
 
                                         @default
 
-                                            <span class="badge bg-secondary">
+                                            <span class="badge bg-info text-dark">
 
-                                                {{ $application->status ?? 'PENDING' }}
+                                                <i class="fa-solid fa-clock me-1"></i>
+                                                MENUNGGU
 
                                             </span>
 
@@ -341,73 +342,24 @@
 
                                 </td>
 
+                                @php
+                                    $jawiStatus = $application->jawiConfirmation?->status ?? null;
+                                    $masjidStatus = $application->masjidConfirmation?->status ?? null;
+                                    $zonStatus = $application->zonConfirmation?->status ?? null;
+                                    $jawiSudahSemak = in_array($jawiStatus, ['APPROVED', 'DISAHKAN'], true);
+                                    $masjidSudahSokong = in_array($masjidStatus, ['APPROVED', 'DISAHKAN'], true);
+                                    $zonSudahLulus = in_array($zonStatus, ['APPROVED', 'DISAHKAN'], true) || $application->status === 'APPROVED';
+                                    $adalahBaharu = !$application->isRevision();
+                                @endphp
 
-                                {{-- MASJID --}}
+                                {{-- FASA 1: SEMAKAN JAWI --}}
                                 <td class="text-center">
-
-                                    @php
-                                        $masjidStatus =
-                                            $application->masjidConfirmation?->status
-                                            ?? null;
-                                    @endphp
-
-                                    @if($masjidStatus === 'APPROVED' || $masjidStatus === 'DISAHKAN')
-
+                                    @if($jawiSudahSemak)
                                         <span class="badge bg-success">
-
                                             <i class="fa-solid fa-check me-1"></i>
                                             DISAHKAN
-
                                         </span>
-
-                                    @elseif($masjidStatus === 'REJECTED' || $masjidStatus === 'DITOLAK')
-
-                                        @if($application->status === 'PENDING')
-                                            <span class="badge bg-primary">
-                                                <i class="fa-solid fa-paper-plane me-1"></i>
-                                                DIHANTAR SEMULA
-                                            </span>
-                                        @else
-                                            <span class="badge bg-warning text-dark">
-                                                <i class="fa-solid fa-rotate-left me-1"></i>
-                                                DIPULANGKAN
-                                            </span>
-                                        @endif
-
-                                    @else
-
-                                        <span class="badge bg-warning text-dark">
-
-                                            <i class="fa-solid fa-clock me-1"></i>
-                                            BELUM
-
-                                        </span>
-
-                                    @endif
-
-                                </td>
-
-
-                                {{-- JAWI --}}
-                                <td class="text-center">
-
-                                    @php
-                                        $jawiStatus =
-                                            $application->jawiConfirmation?->status
-                                            ?? null;
-                                    @endphp
-
-                                    @if($jawiStatus === 'APPROVED' || $jawiStatus === 'DISAHKAN')
-
-                                        <span class="badge bg-success">
-
-                                            <i class="fa-solid fa-check me-1"></i>
-                                            DISAHKAN
-
-                                        </span>
-
                                     @elseif($jawiStatus === 'REJECTED' || $jawiStatus === 'DITOLAK')
-
                                         @if($application->status === 'PENDING')
                                             <span class="badge bg-primary">
                                                 <i class="fa-solid fa-paper-plane me-1"></i>
@@ -419,40 +371,26 @@
                                                 DIPULANGKAN
                                             </span>
                                         @endif
-
-                                    @else
-
-                                        <span class="badge bg-secondary">
-
-                                            BELUM
-
+                                    @elseif($adalahBaharu || $masjidSudahSokong)
+                                        <span class="badge bg-warning text-dark">
+                                            <i class="fa-solid fa-clock me-1"></i>
+                                            MENUNGGU
                                         </span>
-
+                                    @else
+                                        <span class="badge bg-secondary">
+                                            BELUM
+                                        </span>
                                     @endif
-
                                 </td>
 
-
-                                {{-- ZON --}}
+                                {{-- FASA 2: SOKONGAN MASJID --}}
                                 <td class="text-center">
-
-                                    @php
-                                        $zonStatus =
-                                            $application->zonConfirmation?->status
-                                            ?? null;
-                                    @endphp
-
-                                    @if($zonStatus === 'APPROVED' || $zonStatus === 'DISAHKAN')
-
+                                    @if($masjidSudahSokong)
                                         <span class="badge bg-success">
-
                                             <i class="fa-solid fa-check me-1"></i>
-                                            DISAHKAN
-
+                                            DISOKONG
                                         </span>
-
-                                    @elseif($zonStatus === 'REJECTED' || $zonStatus === 'DITOLAK')
-
+                                    @elseif($masjidStatus === 'REJECTED' || $masjidStatus === 'DITOLAK')
                                         @if($application->status === 'PENDING')
                                             <span class="badge bg-primary">
                                                 <i class="fa-solid fa-paper-plane me-1"></i>
@@ -464,26 +402,58 @@
                                                 DIPULANGKAN
                                             </span>
                                         @endif
-
-                                    @else
-
+                                    @elseif($adalahBaharu && !$jawiSudahSemak)
                                         <span class="badge bg-secondary">
-
-                                            BELUM
-
+                                            MENUNGGU JAWI
                                         </span>
-
+                                    @else
+                                        <span class="badge bg-warning text-dark">
+                                            <i class="fa-solid fa-clock me-1"></i>
+                                            MENUNGGU
+                                        </span>
                                     @endif
-
                                 </td>
 
+                                {{-- FASA 3: LAWATAN & PENGESAHAN AKHIR JAWI --}}
+                                <td class="text-center">
+                                    @if($zonSudahLulus)
+                                        <span class="badge bg-success">
+                                            <i class="fa-solid fa-check me-1"></i>
+                                            DILULUSKAN
+                                        </span>
+                                    @elseif($zonStatus === 'REJECTED' || $zonStatus === 'DITOLAK')
+                                        @if($application->status === 'PENDING')
+                                            <span class="badge bg-primary">
+                                                <i class="fa-solid fa-paper-plane me-1"></i>
+                                                DIHANTAR SEMULA
+                                            </span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">
+                                                <i class="fa-solid fa-rotate-left me-1"></i>
+                                                DIPULANGKAN
+                                            </span>
+                                        @endif
+                                    @elseif($application->appointment)
+                                        <span class="badge bg-primary">
+                                            <i class="fa-solid fa-calendar-check me-1"></i>
+                                            {{ $application->appointment->tarikh_temujanji?->format('d/m/Y') ?? 'DIJADUALKAN' }}
+                                        </span>
+                                    @elseif($jawiSudahSemak && $masjidSudahSokong)
+                                        <span class="badge bg-warning text-dark">
+                                            <i class="fa-solid fa-clock me-1"></i>
+                                            MENUNGGU
+                                        </span>
+                                    @else
+                                        <span class="badge bg-secondary">
+                                            BELUM
+                                        </span>
+                                    @endif
+                                </td>
 
                                 {{-- TINDAKAN --}}
                                 <td class="text-center">
                                     @php
-                                        $masjidSudahSokong = in_array($masjidStatus, ['APPROVED', 'DISAHKAN'], true);
-                                        $jawiSudahSemak = in_array($jawiStatus, ['APPROVED', 'DISAHKAN'], true);
-                                        $perluTindakanJawi = !$application->isRevision()
+                                        $perluTindakanJawi = $adalahBaharu
                                             ? (!$jawiSudahSemak || $masjidSudahSokong)
                                             : $masjidSudahSokong;
                                     @endphp

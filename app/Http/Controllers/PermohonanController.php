@@ -778,4 +778,27 @@ class PermohonanController extends Controller
             'Gagal memuat naik fail. Sila cuba lagi.'
         );
     }
+
+    /**
+     * Muat turun Surat Pengesahan Pendaftaran Surau (PDF) dari halaman Semakan Status
+     * (hanya selepas pemohon lulus verifikasi No. Rujukan + No. K/P dalam sesi).
+     */
+    public function cetakSuratPengesahanPendaftaran(
+        Request $request,
+        \App\Services\SuratPengesahanPendaftaranService $surat
+    ) {
+        $verifiedId = (int) $request->session()->get('permohonan_semak_verified_id', 0);
+        if ($verifiedId <= 0) {
+            return redirect()->route('permohonan.semak')
+                ->with('error', 'Sila buat semakan menggunakan No. Rujukan dan No. Kad Pengenalan pemohon terlebih dahulu.');
+        }
+
+        $application = Application::find($verifiedId);
+        if (!$application || !$application->bolehCetakSuratPendaftaran()) {
+            return redirect()->route('permohonan.semak')
+                ->with('error', 'Surat Pengesahan Pendaftaran hanya tersedia bagi permohonan pendaftaran baharu yang telah diluluskan.');
+        }
+
+        return $surat->pdf($application)->stream($surat->namaFail($application));
+    }
 }

@@ -1,0 +1,119 @@
+@php
+    $namaPegawai = $penandatangan ? mb_strtoupper($penandatangan->name) : null;
+@endphp
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <title>Surat Pengesahan Pendaftaran Surau</title>
+    <style>
+        @page { margin: 2.3cm 2.1cm 1.6cm 2.4cm; }
+        .kepala-wrap { margin-top: -1.1cm; }
+        body { font-family: Helvetica, Arial, sans-serif; font-size: 11.5pt; line-height: 1.32; color: #000; }
+        p { margin: 0 0 12px; text-align: justify; }
+        .b { font-weight: bold; }
+        .i { font-style: italic; }
+        .kepala td { vertical-align: top; }
+        .kecil { font-size: 7.5pt; line-height: 1.25; color: #222; }
+        .rujukan td { padding: 0; font-size: 11.5pt; vertical-align: top; }
+        .tak-pecah { page-break-inside: avoid; }
+        .blok-ttd { line-height: 1.3; }
+        .watermark {
+            position: fixed;
+            top: 42%;
+            left: 12%;
+            font-size: 56pt;
+            font-weight: bold;
+            color: rgba(220, 38, 38, 0.12);
+            transform: rotate(-30deg);
+            z-index: -1;
+        }
+    </style>
+</head>
+<body>
+
+    @if(!empty($adalahPratonton))
+        <div class="watermark">PRATONTON</div>
+    @endif
+
+    {{-- ── KEPALA SURAT RASMI JAWI (SERAGAM DENGAN SURAT PENTAULIAHAN AJK) ── --}}
+    <div class="kepala-wrap">
+    @if($kepalaSurat)
+        <img src="{{ $kepalaSurat }}" style="width:100%; margin-bottom:14px;">
+    @else
+        <table class="kepala" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+                <td style="width:66px; padding-top:4px;">@if($jata)<img src="{{ $jata }}" style="width:62px;">@endif</td>
+                <td style="padding-left:6px; white-space:nowrap;">
+                    @if($tulisanJawi)<img src="{{ $tulisanJawi }}" style="height:22px; margin:0 0 1px 1px;">@endif
+                    <div style="font-size:10.8pt; line-height:1.05;">JABATAN AGAMA ISLAM WILAYAH PERSEKUTUAN</div>
+                    <div style="font-size:8.6pt; font-style:italic; line-height:1.1;">FEDERAL TERRITORY ISLAMIC AFFAIRS DEPARTMENT</div>
+                    <div style="font-size:7.8pt; line-height:1.2; margin-top:1px;">Kompleks Pusat Islam<br>Jalan Perdana<br>50676 Kuala Lumpur</div>
+                </td>
+                <td style="width:112px; padding:20px 0 0 8px; white-space:nowrap;" class="kecil">
+                    Tel &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: +603-2274 9333<br>
+                    Faks &nbsp;&nbsp;: +603-2273 1575<br>
+                    E-mail : info@jawi.gov.my<br>
+                    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;aduan@jawi.gov.my<br>
+                    Web &nbsp;&nbsp;: www.jawi.gov.my
+                </td>
+                <td style="width:58px; text-align:right;">@if($logo)<img src="{{ $logo }}" style="width:56px;">@endif</td>
+            </tr>
+        </table>
+        <div style="border-bottom:1.2px solid #000; margin:6px 0 18px;"></div>
+    @endif
+    </div>
+
+    {{-- ── RUJUKAN & TARIKH (SERAGAM DENGAN SURAT PENTAULIAHAN AJK) ── --}}
+    <table class="rujukan" cellpadding="0" cellspacing="0" style="margin-left:52%; margin-bottom:26px;">
+        <tr><td style="text-align:right; padding-right:4px; white-space:nowrap;">Ruj. Kami</td><td>: {{ $rujKami }}</td></tr>
+        <tr><td style="text-align:right; padding-right:4px; white-space:nowrap;">Tarikh</td><td>: {{ $tarikhMasihi }}M</td></tr>
+        <tr><td></td><td>&nbsp;&nbsp;{{ $tarikhHijri }}</td></tr>
+    </table>
+
+    {{-- ── PENERIMA ── --}}
+    <div style="margin-bottom:14px;">
+        @foreach($penerimaBaris as $baris){{ $baris }}<br>@endforeach
+    </div>
+
+    <p class="i" style="margin-bottom:14px;">Assalamualaikum warahmatullah wbt.</p>
+    <p>Tuan,</p>
+
+    {{-- ── TAJUK SURAT (HURUF BESAR & TEBAL TANPA GARIS BAWAH) ── --}}
+    <p class="b" style="margin-bottom:16px;">{{ $tajukSurat }}</p>
+
+    {{-- ── ISI / PERENGGAN SURAT (DINAMIK DARIPADA TETAPAN SURAT) ── --}}
+    @foreach($perengganHtml as $perenggan)
+        <p>{!! $perenggan !!}</p>
+    @endforeach
+
+    {{-- ── SLOGAN & BLOK TANDATANGAN PEGAWAI JAWI ── --}}
+    <div class="tak-pecah">
+        @if($slogan1 !== '')
+            <p class="b" style="margin-bottom:14px;">&ldquo;{{ $slogan1 }}&rdquo;</p>
+        @endif
+        @if($slogan2 !== '')
+            <p class="b" style="margin-bottom:14px;">&ldquo;{{ $slogan2 }}&rdquo;</p>
+        @endif
+        <div>{{ $penutupTtd ?: 'Saya yang menjalankan amanah,' }}</div>
+        <div style="height:58px;">
+            @if($tandatangan)<img src="{{ $tandatangan }}" style="height:56px; margin-left:20px;">@endif
+        </div>
+        <div class="blok-ttd">
+            <span class="b">({{ $namaPegawai ?? str_repeat('.', 40) }})</span><br>
+            @foreach($blok as $baris){{ $baris }}<br>@endforeach
+        </div>
+    </div>
+
+    {{-- ── SALINAN KEPADA (s.k.:) ── --}}
+    @if(!empty($salinan))
+        <div class="tak-pecah" style="margin-top:34px;">
+            <div style="margin-bottom:12px;">s.k.:</div>
+            @foreach($salinan as $penerimaSk)
+                <div style="margin-bottom:12px;">@foreach($penerimaSk as $bSk){{ $bSk }}<br>@endforeach</div>
+            @endforeach
+        </div>
+    @endif
+
+</body>
+</html>

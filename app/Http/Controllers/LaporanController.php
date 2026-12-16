@@ -631,6 +631,39 @@ class LaporanController extends Controller
         return $surat->pdf($mesyuarat)->stream($surat->namaFail($mesyuarat));
     }
 
+    /**
+     * Cetak Surat Pengesahan Pendaftaran Surau (terkawal: permohonan pendaftaran baharu yang telah DILULUSKAN).
+     */
+    public function cetakSuratPengesahanPendaftaran(
+        Application $application,
+        \App\Services\SuratPengesahanPendaftaranService $surat
+    ) {
+        $user = Auth::user();
+        $activeRole = $this->resolveActiveRole($user);
+
+        if (in_array($activeRole, ['admin', 'jawi'], true)) {
+            abort_unless($user->hasRole('admin') || $user->hasRole('jawi'), 403);
+        } elseif ($activeRole === 'masjid') {
+            $masjidIds = $user->masjids()->pluck('masjids.id');
+            abort_unless($masjidIds->contains((int) $application->masjid_id), 403, 'Permohonan ini bukan dalam kariah masjid anda.');
+        } elseif ($activeRole === 'surau') {
+            $surau = $user->activeSurau();
+            $milikSurau = ($surau && (int) $surau->application_id === (int) $application->id)
+                || ((int) $application->user_id === (int) $user->id);
+            abort_unless($milikSurau, 403, 'Anda tidak dibenarkan mencetak surat pengesahan pendaftaran ini.');
+        } else {
+            abort(403, 'Anda tidak dibenarkan mencetak Surat Pengesahan Pendaftaran ini.');
+        }
+
+        abort_unless(
+            $application->bolehCetakSuratPendaftaran(),
+            403,
+            'Surat Pengesahan Pendaftaran hanya tersedia bagi permohonan pendaftaran surau baharu yang telah diluluskan.'
+        );
+
+        return $surat->pdf($application)->stream($surat->namaFail($application));
+    }
+
     private function dataAdminAtauJawi(Request $request, string $activeRole): array
     {
         $status = (string) $request->input('status', '');

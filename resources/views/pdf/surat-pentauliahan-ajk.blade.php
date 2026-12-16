@@ -103,9 +103,18 @@
     <p>Perhatian dan kerjasama tuan berhubung perkara ini amatlah dihargai dan didahului dengan ucapan terima kasih.</p>
 
     <div class="tak-pecah">
-        <p class="b" style="margin-bottom:14px;">&ldquo;MALAYSIA MADANI&rdquo;</p>
-        <p class="b" style="margin-bottom:14px;">&ldquo;BERKHIDMAT UNTUK NEGARA&rdquo;</p>
-        <div>Saya yang menjalankan amanah,</div>
+        @php
+            $slogan1 = trim((string) \App\Models\Tetapan::ambil('surat.slogan_1'));
+            $slogan2 = trim((string) \App\Models\Tetapan::ambil('surat.slogan_2'));
+            $penutupTtd = trim((string) \App\Models\Tetapan::ambil('surat.penutup_tandatangan'));
+        @endphp
+        @if($slogan1 !== '')
+            <p class="b" style="margin-bottom:14px;">&ldquo;{{ $slogan1 }}&rdquo;</p>
+        @endif
+        @if($slogan2 !== '')
+            <p class="b" style="margin-bottom:14px;">&ldquo;{{ $slogan2 }}&rdquo;</p>
+        @endif
+        <div>{{ $penutupTtd ?: 'Saya yang menjalankan amanah,' }}</div>
         <div style="height:58px;">
             @if($tandatangan)<img src="{{ $tandatangan }}" style="height:56px; margin-left:20px;">@endif
         </div>

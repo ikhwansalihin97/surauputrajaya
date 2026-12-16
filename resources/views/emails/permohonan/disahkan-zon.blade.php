@@ -29,9 +29,21 @@
                             <!-- SUMMARY TABLE -->
                             <table width="100%" cellpadding="10" cellspacing="0" style="border-collapse:collapse; margin:20px 0; font-size:14px; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">
                                 <tr style="border-bottom:1px solid #e2e8f0;">
-                                    <td width="38%" style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">No. Rujukan</td>
+                                    <td width="38%" style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">No. Rujukan Permohonan</td>
                                     <td><strong style="color:#1e40af; font-family:monospace; font-size:15px; background:#eff6ff; padding:2px 8px; border-radius:4px; border:1px solid #bfdbfe;">{{ $application->reference_no }}</strong></td>
                                 </tr>
+                                @if(!$application->isRevision() && $application->surau?->no_rujukan_jawi)
+                                <tr style="border-bottom:1px solid #e2e8f0;">
+                                    <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">No. Pendaftaran Surau</td>
+                                    <td><strong style="color:#15803d; font-family:monospace; font-size:14px;">{{ $application->surau->no_rujukan_jawi }}</strong></td>
+                                </tr>
+                                @endif
+                                @if(!$application->isRevision() && $application->surat_pendaftaran_no_rujukan)
+                                <tr style="border-bottom:1px solid #e2e8f0;">
+                                    <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Ruj. Kami (Surat Rasmi)</td>
+                                    <td><strong style="font-family:monospace;">{{ $application->surat_pendaftaran_no_rujukan }}</strong></td>
+                                </tr>
+                                @endif
                                 <tr style="border-bottom:1px solid #e2e8f0;">
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Nama Surau</td>
                                     <td><strong>{{ $application->nama_surau }}</strong></td>
@@ -55,7 +67,8 @@
                             <div style="background-color:#f0fdf4; border-left:4px solid #16a34a; border-top:1px solid #dcfce7; border-right:1px solid #dcfce7; border-bottom:1px solid #dcfce7; padding:16px 18px; margin:20px 0; border-radius:0 8px 8px 0; color:#166534;">
                                 <strong>Langkah Seterusnya:</strong>
                                 @if(!$application->isRevision())
-                                    <p style="margin:6px 0 0; font-size:14px;">Bagi pengguna baharu, sila semak <strong>e-mel berasingan bertajuk “Pautan Pengaktifan Akaun Pentadbir Surau”</strong> untuk menetapkan kata laluan terlebih dahulu sebelum log masuk ke Portal Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya.</p>
+                                    <p style="margin:6px 0 0; font-size:14px;"><strong>Surat Pengesahan Pendaftaran Surau (PDF)</strong> rasmi daripada JAWI dilampirkan bersama e-mel ini untuk rujukan dan kegunaan rasmi pihak surau.</p>
+                                    <p style="margin:8px 0 0; font-size:14px;">Bagi pengguna baharu, sila semak <strong>e-mel berasingan bertajuk “Pautan Pengaktifan Akaun Pentadbir Surau”</strong> untuk menetapkan kata laluan terlebih dahulu sebelum log masuk ke Portal Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya.</p>
                                 @else
                                     <p style="margin:6px 0 0; font-size:14px;">Pihak surau kini boleh menggunakan akaun Pentadbir Surau untuk mengemukakan Minit Mesyuarat Agung Tahunan (AGM) serta menguruskan maklumat surau melalui Portal Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya.</p>
                                 @endif

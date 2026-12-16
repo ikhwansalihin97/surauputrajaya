@@ -184,6 +184,11 @@
                 </div>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                @if($application && $application->bolehCetakSuratPendaftaran())
+                    <a href="{{ route('laporan.permohonan.surat-pendaftaran', $application->id) }}" target="_blank" class="btn btn-hero-glass-dash btn-sm fw-semibold px-3 py-2 rounded-3">
+                        <i class="fa-solid fa-file-circle-check me-1"></i> Surat Pengesahan
+                    </a>
+                @endif
                 <a href="{{ route('surau.agm.index') }}" class="btn btn-light btn-sm fw-bold px-3 py-2 rounded-3 shadow-sm" style="color: #1e3a8a;">
                     <i class="fa-solid fa-people-roof me-1"></i> Mesyuarat AGM
                 </a>

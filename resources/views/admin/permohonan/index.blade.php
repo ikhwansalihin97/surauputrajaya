@@ -126,7 +126,13 @@
                                 <td class="font-monospace fw-bold text-primary">{{ $app->reference_no }} @include('admin.permohonan._jenis_badge', ['application' => $app])</td>
                                 <td>
                                     <span class="fw-semibold text-dark">{{ $app->nama_surau }}</span>
-                                    <div class="small text-muted">{{ $app->kariah_masjid ?? '-' }}</div>
+                                    <div class="small text-muted">
+                                        @if($app->masjid?->nama_masjid || $app->kariah_masjid)
+                                            {{ $app->masjid?->nama_masjid ?? $app->kariah_masjid }}
+                                        @else
+                                            <span class="badge bg-warning text-dark">Belum Ditetapkan</span>
+                                        @endif
+                                    </div>
                                 </td>
                                 <td><span class="badge bg-light text-dark border">{{ $app->kategori_surau ?? '-' }}</span></td>
                                 <td>
@@ -136,11 +142,13 @@
                                 <td class="font-monospace text-muted small">{{ $app->created_at->format('d/m/Y') }}</td>
                                 <td>
                                     @if($app->status === 'APPROVED')
-                                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">DISAHKAN</span>
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">DILULUSKAN</span>
+                                    @elseif($app->status === 'REJECTED' && $app->correctionReturnStage() !== null)
+                                        <span class="badge bg-warning bg-opacity-25 text-dark border border-warning border-opacity-50 px-2 py-1">DIPULANGKAN</span>
                                     @elseif($app->status === 'REJECTED')
                                         <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">DITOLAK</span>
                                     @else
-                                        <span class="badge bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25 px-2 py-1">DALAM SEMAKAN</span>
+                                        <span class="badge bg-info bg-opacity-10 text-info-emphasis border border-info border-opacity-25 px-2 py-1">DALAM PROSES</span>
                                     @endif
                                 </td>
                                 <td class="text-end pe-4">

@@ -718,9 +718,16 @@
                 <i class="fa-solid fa-magnifying-glass me-1"></i> Semak Rujukan Lain
             </button>
         </div>
-        <button onclick="window.print()" class="btn btn-primary fw-bold px-4 shadow-sm" style="background-color: #0284c7; border-color: #0284c7;">
-            <i class="fa-solid fa-print me-1.5"></i> Cetak Slip Permohonan (1 Muka Surat A4)
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+            @if($application->bolehCetakSuratPendaftaran())
+                <a href="{{ route('permohonan.semak.surat-pendaftaran') }}" target="_blank" class="btn btn-success fw-bold px-4 shadow-sm">
+                    <i class="fa-solid fa-file-circle-check me-1"></i> Muat Turun Surat Pengesahan (PDF)
+                </a>
+            @endif
+            <button onclick="window.print()" class="btn btn-primary fw-bold px-4 shadow-sm" style="background-color: #0284c7; border-color: #0284c7;">
+                <i class="fa-solid fa-print me-1"></i> Cetak Slip Permohonan (1 Muka Surat A4)
+            </button>
+        </div>
     </div>
 
 </div>

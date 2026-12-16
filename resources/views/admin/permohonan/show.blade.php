@@ -16,20 +16,24 @@
                     $jawiConf   = $application->jawiConfirmation;
                     $zonConf    = $application->zonConfirmation;
                     $apt        = $application->appointment;
+                    $jawiLulus  = in_array($jawiConf?->status, ['APPROVED', 'DISAHKAN'], true);
+                    $masjidLulus = in_array($masjidConf?->status, ['APPROVED', 'DISAHKAN'], true);
                 @endphp
 
-                @if($masjidConf?->status === 'APPROVED')
-                    <span class="badge bg-success"><i class="fa-solid fa-mosque me-1"></i> MASJID: DISAHKAN</span>
+                @if($jawiLulus)
+                    <span class="badge bg-success"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: DISAHKAN</span>
+                @elseif($jawiConf?->status === 'REJECTED' && $application->status !== 'PENDING')
+                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: DIPULANGKAN</span>
                 @else
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-mosque me-1"></i> MASJID: MENUNGGU</span>
+                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: MENUNGGU</span>
                 @endif
 
-                @if($jawiConf?->status === 'APPROVED')
-                    <span class="badge bg-success"><i class="fa-solid fa-building-columns me-1"></i> JAWI: DISAHKAN</span>
-                @elseif($jawiConf?->status === 'REJECTED')
-                    <span class="badge bg-danger"><i class="fa-solid fa-building-columns me-1"></i> JAWI: DITOLAK</span>
+                @if($masjidLulus)
+                    <span class="badge bg-success"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: DISOKONG</span>
+                @elseif(!$application->isRevision() && !$jawiLulus)
+                    <span class="badge bg-secondary"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: BELUM DIHANTAR</span>
                 @else
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> JAWI: MENUNGGU</span>
+                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: MENUNGGU</span>
                 @endif
 
                 @if($apt)
@@ -39,11 +43,13 @@
                 @endif
 
                 @if($application->status === 'APPROVED' || $zonConf?->status === 'APPROVED')
-                    <span class="badge bg-success"><i class="fa-solid fa-circle-check me-1"></i> ZON: LULUS</span>
+                    <span class="badge bg-success"><i class="fa-solid fa-circle-check me-1"></i> PENGESAHAN AKHIR: DILULUSKAN</span>
+                @elseif($application->correctionReturnStage() !== null)
+                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-rotate-left me-1"></i> DIPULANGKAN UNTUK PEMBETULAN</span>
                 @elseif($application->status === 'REJECTED' || $zonConf?->status === 'REJECTED')
-                    <span class="badge bg-danger"><i class="fa-solid fa-circle-xmark me-1"></i> ZON: DITOLAK</span>
+                    <span class="badge bg-danger"><i class="fa-solid fa-circle-xmark me-1"></i> PENGESAHAN AKHIR: DITOLAK</span>
                 @else
-                    <span class="badge bg-info text-dark"><i class="fa-solid fa-clock me-1"></i> MENUNGGU KEPUTUSAN ZON</span>
+                    <span class="badge bg-info text-dark"><i class="fa-solid fa-clock me-1"></i> MENUNGGU PENGESAHAN AKHIR JAWI</span>
                 @endif
             </div>
         </div>

@@ -3,11 +3,14 @@
 namespace App\Mail;
 
 use App\Models\Application;
+use App\Services\SuratPengesahanPendaftaranService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 
 class PermohonanDisahkanZonMail extends Mailable
 {
@@ -39,8 +42,28 @@ class PermohonanDisahkanZonMail extends Mailable
         );
     }
 
+    /**
+     * Lampirkan Surat Pengesahan Pendaftaran Surau (PDF) bagi permohonan pendaftaran baharu.
+     */
     public function attachments(): array
     {
-        return [];
+        if (!$this->application->bolehCetakSuratPendaftaran()) {
+            return [];
+        }
+
+        try {
+            $servis = app(SuratPengesahanPendaftaranService::class);
+            $pdfBytes = $servis->pdf($this->application)->output();
+            $namaFail = $servis->namaFail($this->application);
+
+            return [
+                Attachment::fromData(fn () => $pdfBytes, $namaFail)
+                    ->withMime('application/pdf'),
+            ];
+        } catch (\Throwable $e) {
+            Log::error('Gagal melampirkan Surat Pengesahan Pendaftaran PDF: ' . $e->getMessage());
+
+            return [];
+        }
     }
 }

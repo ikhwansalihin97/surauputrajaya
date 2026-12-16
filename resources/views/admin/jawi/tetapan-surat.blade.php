@@ -7,16 +7,23 @@
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
         <div class="hero-shape-1"></div>
         <div class="hero-shape-2"></div>
-        <div class="d-flex align-items-center position-relative">
-            <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                <i class="fa-solid fa-envelope-open-text fa-lg"></i>
-            </div>
-            <div>
-                <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
-                    <i class="fa-solid fa-building-columns me-1"></i> MODUL JAWI
+        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 position-relative">
+            <div class="d-flex align-items-center">
+                <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm flex-shrink-0" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
+                    <i class="fa-solid fa-envelope-open-text fa-lg"></i>
                 </div>
-                <h4 class="fw-bold mb-0 text-white">Tetapan Surat</h4>
-                <small class="text-white-50">Kepala surat, no. rujukan dan salinan kepada bagi Surat Pentauliahan AJK.</small>
+                <div>
+                    <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
+                        <i class="fa-solid fa-building-columns me-1"></i> MODUL JAWI
+                    </div>
+                    <h4 class="fw-bold mb-0 text-white">Tetapan Surat Rasmi JAWI</h4>
+                    <small class="text-white-50">Urus kepala surat, slogan kerajaan, templat Surat Pengesahan Pendaftaran Surau &amp; Surat Pentauliahan AJK.</small>
+                </div>
+            </div>
+            <div class="flex-shrink-0">
+                <a href="{{ route('admin.jawi.tetapan-surat.pratonton-pendaftaran') }}" target="_blank" class="btn btn-light btn-sm fw-bold px-3 py-2 rounded-3 shadow-sm" style="color: #1e3a8a;">
+                    <i class="fa-solid fa-file-pdf text-danger me-1"></i> Pratonton Surat Pendaftaran
+                </a>
             </div>
         </div>
     </div>
@@ -36,75 +43,324 @@
     <div class="alert alert-light border small mb-4">
         <i class="fa-solid fa-signature me-1 text-primary"></i>
         Tandatangan pegawai ditetapkan oleh setiap pegawai di halaman <a href="{{ route('profile.edit') }}#tandatangan" class="fw-semibold">Profil Saya</a>.
-        Surat pentauliahan ditandatangani oleh Pentadbir JAWI yang mengesahkan keputusan mesyuarat.
+        Surat rasmi akan ditandatangani secara automatik oleh Pentadbir JAWI yang meluluskan permohonan pendaftaran atau keputusan mesyuarat AGM.
     </div>
 
-    <form action="{{ route('admin.jawi.tetapan-surat.update') }}" method="POST" enctype="multipart/form-data">
+    <form action="{{ route('admin.jawi.tetapan-surat.update') }}" method="POST" enctype="multipart/form-data" id="formTetapanSurat">
         @csrf
         @method('PUT')
+        <input type="hidden" name="active_tab" id="inputActiveTab" value="{{ $tabAktif }}">
 
+        {{-- ── 1. TETAPAN UMUM (DIKONGSI SEMUA SURAT RASMI JAWI) ── --}}
         <div class="card border-0 shadow-sm rounded-3 mb-4">
-            <div class="card-header bg-white py-3 fw-bold" style="border-bottom:2px solid #eff6ff;"><i class="fa-solid fa-image me-2 text-primary"></i>Kepala Surat</div>
-            <div class="card-body p-4">
-                <p class="small text-muted mb-3">
-                    Secara lalai, kepala surat rasmi JAWI dijana oleh sistem. Muat naik imej kepala surat (PNG/JPG, lebar penuh, maks. 4MB)
-                    untuk menggantikannya.
-                </p>
-                @if($kepalaSurat)
-                    <div class="border rounded-3 p-2 mb-3 bg-light">
-                        <img src="{{ Storage::url($kepalaSurat) }}" class="img-fluid" alt="Kepala surat">
-                    </div>
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" name="buang_kepala_surat" value="1" id="buangKepala">
-                        <label class="form-check-label small" for="buangKepala">Buang imej dan guna kepala surat lalai sistem</label>
-                    </div>
-                @else
-                    <div class="small mb-3"><span class="badge bg-success-subtle text-success-emphasis">Menggunakan kepala surat lalai sistem</span></div>
-                @endif
-                <input type="file" name="kepala_surat" accept="image/png,image/jpeg" class="form-control">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom:2px solid #eff6ff;">
+                <div class="fw-bold"><i class="fa-solid fa-building-columns me-2 text-primary"></i>Tetapan Umum (Dikongsi Semua Surat Rasmi JAWI)</div>
+                <span class="badge bg-primary-subtle text-primary border">Kepala Surat, Ruj. Kami &amp; Slogan</span>
             </div>
-        </div>
-
-        <div class="card border-0 shadow-sm rounded-3 mb-4">
-            <div class="card-header bg-white py-3 fw-bold" style="border-bottom:2px solid #eff6ff;"><i class="fa-solid fa-hashtag me-2 text-primary"></i>No. Rujukan</div>
             <div class="card-body p-4">
-                <div class="row g-3">
+                {{-- No. Rujukan Fail & Bilangan Seterusnya (Dikongsi Bersama) --}}
+                <div class="row g-3 mb-4 p-3 rounded-3 bg-light border">
                     <div class="col-md-8">
-                        <label class="form-label small fw-semibold">No. Rujukan Fail</label>
-                        <input type="text" name="no_rujukan_fail" class="form-control" value="{{ old('no_rujukan_fail', $tetapan['surat.no_rujukan_fail']) }}" required>
+                        <label for="inputNoRujukanFail" class="form-label small fw-bold text-dark">No. Rujukan Fail (Ruj. Kami) <span class="text-danger">*</span></label>
+                        <input type="text" id="inputNoRujukanFail" name="no_rujukan_fail" class="form-control" value="{{ old('no_rujukan_fail', $tetapan['surat.no_rujukan_fail']) }}" required>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label small fw-semibold">Bilangan Seterusnya</label>
-                        <input type="number" min="1" name="bil_seterusnya" class="form-control" value="{{ old('bil_seterusnya', $tetapan['surat.bil_seterusnya']) }}" required>
+                        <label for="inputBilSeterusnya" class="form-label small fw-bold text-dark">Bilangan Seterusnya <span class="text-danger">*</span></label>
+                        <input type="number" min="1" id="inputBilSeterusnya" name="bil_seterusnya" class="form-control" value="{{ old('bil_seterusnya', $tetapan['surat.bil_seterusnya']) }}" required>
+                    </div>
+                    <div class="col-12">
+                        <div class="small text-muted">
+                            <i class="fa-solid fa-hashtag text-primary me-1"></i>
+                            <strong>Ruj. Kami</strong> surat rasmi seterusnya (Surat Pengesahan Pendaftaran &amp; Surat Pentauliahan AJK):
+                            <span class="badge bg-white text-primary border font-monospace js-ruj-kami-preview">{{ old('no_rujukan_fail', $tetapan['surat.no_rujukan_fail']) }} ({{ old('bil_seterusnya', $tetapan['surat.bil_seterusnya']) }})</span>
+                            <span class="d-inline-block ms-1">— pembilang meningkat secara automatik bagi setiap surat baharu yang dijana.</span>
+                        </div>
                     </div>
                 </div>
-                <div class="small text-muted mt-2">
-                    Surat seterusnya akan bernombor:
-                    <strong class="font-monospace">{{ $tetapan['surat.no_rujukan_fail'] }} ({{ $tetapan['surat.bil_seterusnya'] }})</strong>.
-                    Nombor diberikan secara automatik apabila keputusan mesyuarat disahkan.
+
+                <div class="row g-4">
+                    <div class="col-lg-6">
+                        <label class="form-label small fw-bold text-dark">Kepala Surat (<em>Letterhead</em>)</label>
+                        <p class="small text-muted mb-2">
+                            Secara lalai, kepala surat rasmi JAWI dijana oleh sistem. Muat naik imej kepala surat (PNG/JPG, lebar penuh, maks. 4MB) untuk menggantikannya.
+                        </p>
+                        @if($kepalaSurat)
+                            <div class="border rounded-3 p-2 mb-2 bg-light">
+                                <img src="{{ Storage::url($kepalaSurat) }}" class="img-fluid" alt="Kepala surat">
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" name="buang_kepala_surat" value="1" id="buangKepala">
+                                <label class="form-check-label small" for="buangKepala">Buang imej dan guna kepala surat lalai sistem</label>
+                            </div>
+                        @else
+                            <div class="small mb-2"><span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Menggunakan kepala surat lalai sistem</span></div>
+                        @endif
+                        <input type="file" name="kepala_surat" accept="image/png,image/jpeg" class="form-control form-control-sm">
+                    </div>
+
+                    <div class="col-lg-6">
+                        <label class="form-label small fw-bold text-dark">Slogan Rasmi &amp; Penutup Tandatangan</label>
+                        <div class="mb-2">
+                            <label class="form-label small text-muted mb-1">Slogan Baris 1</label>
+                            <input type="text" name="slogan_1" class="form-control form-control-sm" value="{{ old('slogan_1', $tetapan['surat.slogan_1']) }}" placeholder="Cth: MALAYSIA MADANI">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small text-muted mb-1">Slogan Baris 2</label>
+                            <input type="text" name="slogan_2" class="form-control form-control-sm" value="{{ old('slogan_2', $tetapan['surat.slogan_2']) }}" placeholder="Cth: BERKHIDMAT UNTUK NEGARA">
+                        </div>
+                        <div>
+                            <label class="form-label small text-muted mb-1">Penutup Sebelum Tandatangan <span class="text-danger">*</span></label>
+                            <input type="text" name="penutup_tandatangan" class="form-control form-control-sm" value="{{ old('penutup_tandatangan', $tetapan['surat.penutup_tandatangan']) }}" required>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm rounded-3 mb-4">
-            <div class="card-header bg-white py-3 fw-bold" style="border-bottom:2px solid #eff6ff;"><i class="fa-solid fa-file-lines me-2 text-primary"></i>Kandungan Surat</div>
-            <div class="card-body p-4">
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Pautan Garis Panduan</label>
-                    <input type="url" name="pautan_garis_panduan" class="form-control" value="{{ old('pautan_garis_panduan', $tetapan['surat.pautan_garis_panduan']) }}">
+        {{-- ── 2. TAB MENGIKUT JENIS SURAT RASMI ── --}}
+        <div class="card border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
+            <div class="card-header bg-light p-2 border-bottom">
+                <ul class="nav nav-pills nav-fill gap-2" id="tetapanSuratTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-bold py-2 {{ $tabAktif === 'pendaftaran' ? 'active' : '' }}"
+                                id="tab-pendaftaran-btn"
+                                data-bs-toggle="tab"
+                                data-bs-target="#pane-pendaftaran"
+                                data-tab-key="pendaftaran"
+                                type="button"
+                                role="tab">
+                            <i class="fa-solid fa-file-circle-check me-2"></i>1. Surat Pengesahan Pendaftaran Surau
+                            <span class="badge bg-white text-primary ms-1" style="font-size: 0.68rem;">Boleh Sunting</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-bold py-2 {{ $tabAktif === 'pentauliahan' ? 'active' : '' }}"
+                                id="tab-pentauliahan-btn"
+                                data-bs-toggle="tab"
+                                data-bs-target="#pane-pentauliahan"
+                                data-tab-key="pentauliahan"
+                                type="button"
+                                role="tab">
+                            <i class="fa-solid fa-award me-2"></i>2. Surat Pentauliahan AJK (AGM Bil. 1)
+                        </button>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="tab-content p-4 bg-white">
+
+                {{-- ════════════════════════════════════════════════════════════════ --}}
+                {{-- TAB 1: SURAT PENGESAHAN PENDAFTARAN SURAU (PERMOHONAN BAHARU)    --}}
+                {{-- ════════════════════════════════════════════════════════════════ --}}
+                <div class="tab-pane fade {{ $tabAktif === 'pendaftaran' ? 'show active' : '' }}" id="pane-pendaftaran" role="tabpanel">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4 border-bottom">
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">Templat Surat Pengesahan Pendaftaran Surau</h6>
+                            <small class="text-muted">Dijana secara automatik dan dilampirkan dalam e-mel kelulusan apabila Pentadbir JAWI meluluskan <strong>Permohonan Pendaftaran Surau Baharu</strong> di Fasa 3.</small>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a href="{{ route('admin.jawi.tetapan-surat.pratonton-pendaftaran') }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold">
+                                <i class="fa-solid fa-file-pdf me-1"></i> Pratonton Contoh PDF
+                            </a>
+                            <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold" id="btnResetTemplatPendaftaran">
+                                <i class="fa-solid fa-rotate-left me-1"></i> Set Semula Lalai
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- Info Ruj. Kami (ikut Tetapan Umum) & No. Pendaftaran --}}
+                    <div class="p-3 rounded-3 bg-light border small text-muted mb-4">
+                        <i class="fa-solid fa-circle-info text-primary me-1"></i>
+                        <strong>Ruj. Kami</strong> mengikut Tetapan Umum di atas:
+                        <span class="badge bg-white text-primary border font-monospace js-ruj-kami-preview">{{ old('no_rujukan_fail', $tetapan['surat.no_rujukan_fail']) }} ({{ old('bil_seterusnya', $tetapan['surat.bil_seterusnya']) }})</span>
+                        &nbsp;&bull;&nbsp; <strong>No. Pendaftaran Surau</strong> (<code>{NO_PENDAFTARAN}</code>) mengambil nilai <em>No. Rujukan JAWI</em> yang diisi semasa kelulusan Fasa 3.
+                    </div>
+
+                    {{-- Pemegang Tempat (Placeholder) Klik-Sisip --}}
+                    <div class="p-3 rounded-3 mb-4" style="background-color: #eff6ff; border: 1px solid #bfdbfe;">
+                        <div class="small fw-bold text-primary mb-2">
+                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Pemegang Tempat Dinamik (Klik untuk sisip pada kursor)
+                        </div>
+                        <div class="d-flex flex-wrap gap-1.5">
+                            @foreach($placeholders as $tag => $huraian)
+                                <button type="button"
+                                        class="btn btn-sm btn-white bg-white border border-primary-subtle text-primary fw-semibold font-monospace btn-sisip-tag me-1 mb-1"
+                                        style="font-size: 0.74rem;"
+                                        data-tag="{{ $tag }}"
+                                        title="{{ $huraian }}">
+                                    {{ $tag }}
+                                </button>
+                            @endforeach
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                            Halakan tetikus pada setiap tag untuk melihat maksudnya. Tag akan digantikan secara automatik dengan maklumat sebenar surau semasa surat dijana.
+                        </div>
+                    </div>
+
+                    {{-- Penerima & Tajuk --}}
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5">
+                            <label for="inputPendaftaranPenerima" class="form-label small fw-semibold">Kepada (Penerima) <span class="text-danger">*</span></label>
+                            <textarea id="inputPendaftaranPenerima" name="pendaftaran_penerima" rows="3" class="form-control editable-surat-field" required>{{ old('pendaftaran_penerima', $tetapan['surat_pendaftaran.penerima']) }}</textarea>
+                            <div class="form-text" style="font-size: 0.73rem;">Lalai: <code>Pengerusi</code> / <code>{NAMA_SURAU}</code> / <code>{ALAMAT_SURAU}</code></div>
+                        </div>
+                        <div class="col-md-7">
+                            <label for="inputPendaftaranTajuk" class="form-label small fw-semibold">Tajuk Surat (Huruf Besar &amp; Tebal) <span class="text-danger">*</span></label>
+                            <textarea id="inputPendaftaranTajuk" name="pendaftaran_tajuk" rows="3" class="form-control editable-surat-field" required>{{ old('pendaftaran_tajuk', $tetapan['surat_pendaftaran.tajuk']) }}</textarea>
+                        </div>
+                    </div>
+
+                    {{-- Kandungan / Isi Surat --}}
+                    <div class="mb-4">
+                        <label for="inputPendaftaranKandungan" class="form-label small fw-semibold">Kandungan / Isi Surat <span class="text-danger">*</span></label>
+                        <textarea id="inputPendaftaranKandungan" name="pendaftaran_kandungan" rows="8" class="form-control editable-surat-field" style="line-height: 1.6;" required>{{ old('pendaftaran_kandungan', $tetapan['surat_pendaftaran.kandungan']) }}</textarea>
+                        <div class="form-text" style="font-size: 0.74rem;">
+                            Pisahkan setiap perenggan dengan satu baris kosong. Tag <code>{NO_PENDAFTARAN}</code> akan ditebalkan secara automatik dalam cetakan PDF.
+                        </div>
+                    </div>
+
+                    {{-- Salinan Kepada (s.k.) --}}
+                    <div class="p-3 rounded-3 bg-light border">
+                        <label class="form-label small fw-bold text-dark mb-2">Salinan Kepada (s.k.)</label>
+                        <div class="d-flex flex-wrap gap-4 mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="pendaftaran_sk_auto_surau" value="1" id="skAutoSurau"
+                                       {{ old('pendaftaran_sk_auto_surau', $tetapan['surat_pendaftaran.sk_auto_surau']) == '1' ? 'checked' : '' }}>
+                                <label class="form-check-label small fw-semibold" for="skAutoSurau">
+                                    Sertakan Pengerusi Surau secara automatik
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="pendaftaran_sk_auto_masjid" value="1" id="skAutoMasjid"
+                                       {{ old('pendaftaran_sk_auto_masjid', $tetapan['surat_pendaftaran.sk_auto_masjid']) == '1' ? 'checked' : '' }}>
+                                <label class="form-check-label small fw-semibold" for="skAutoMasjid">
+                                    Sertakan Pengerusi Masjid Kariah secara automatik
+                                </label>
+                            </div>
+                        </div>
+                        <label class="form-label small text-muted mb-1">Salinan Kepada Tambahan (Pilihan)</label>
+                        <textarea name="pendaftaran_salinan_kepada" rows="4" class="form-control form-control-sm font-monospace" placeholder="Contoh:&#10;Fail Induk Pendaftaran Surau&#10;Jabatan Agama Islam Wilayah Persekutuan">{{ old('pendaftaran_salinan_kepada', $tetapan['surat_pendaftaran.salinan_kepada']) }}</textarea>
+                        <div class="form-text" style="font-size: 0.72rem;">Satu penerima bagi setiap perenggan; pisahkan penerima dengan satu baris kosong.</div>
+                    </div>
                 </div>
-                <div>
-                    <label class="form-label small fw-semibold">Salinan Kepada (s.k.)</label>
-                    <textarea name="salinan_kepada" rows="8" class="form-control font-monospace small">{{ old('salinan_kepada', $tetapan['surat.salinan_kepada']) }}</textarea>
-                    <div class="small text-muted mt-1">Satu penerima bagi setiap perenggan; pisahkan penerima dengan satu baris kosong. Pengerusi masjid kariah surau ditambah secara automatik.</div>
+
+                {{-- ════════════════════════════════════════════════════════════════ --}}
+                {{-- TAB 2: SURAT PENTAULIAHAN AJK (AGM BIL. 1 — STATUTORI)           --}}
+                {{-- ════════════════════════════════════════════════════════════════ --}}
+                <div class="tab-pane fade {{ $tabAktif === 'pentauliahan' ? 'show active' : '' }}" id="pane-pentauliahan" role="tabpanel">
+                    <div class="pb-3 mb-4 border-bottom">
+                        <h6 class="fw-bold text-dark mb-1">Tetapan Surat Pentauliahan AJK (Mesyuarat AGM Bil. 1)</h6>
+                        <small class="text-muted">Format rasmi statutori termasuk Kaedah 29.2 dan Lampiran Senarai AJK yang dijana apabila keputusan AGM Bil. 1 disahkan JAWI.</small>
+                    </div>
+
+                    <div class="p-3 rounded-3 bg-light border small text-muted mb-4">
+                        <i class="fa-solid fa-circle-info text-primary me-1"></i>
+                        <strong>Ruj. Kami</strong> mengikut Tetapan Umum di atas:
+                        <span class="badge bg-white text-primary border font-monospace js-ruj-kami-preview">{{ old('no_rujukan_fail', $tetapan['surat.no_rujukan_fail']) }} ({{ old('bil_seterusnya', $tetapan['surat.bil_seterusnya']) }})</span>.
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Pautan Garis Panduan</label>
+                        <input type="url" name="pautan_garis_panduan" class="form-control" value="{{ old('pautan_garis_panduan', $tetapan['surat.pautan_garis_panduan']) }}">
+                    </div>
+
+                    <div>
+                        <label class="form-label small fw-semibold">Salinan Kepada (s.k.)</label>
+                        <textarea name="salinan_kepada" rows="7" class="form-control font-monospace small">{{ old('salinan_kepada', $tetapan['surat.salinan_kepada']) }}</textarea>
+                        <div class="small text-muted mt-1">Satu penerima bagi setiap perenggan; pisahkan penerima dengan satu baris kosong. Pengerusi masjid kariah surau ditambah secara automatik.</div>
+                    </div>
                 </div>
+
             </div>
         </div>
 
-        <div class="text-end mb-4">
-            <button type="submit" class="btn btn-primary fw-bold px-4"><i class="fa-solid fa-floppy-disk me-1"></i> Simpan Tetapan</button>
+        <div class="d-flex justify-content-end gap-2 mb-4">
+            <a href="{{ route('admin.jawi.tetapan-surat.pratonton-pendaftaran') }}" target="_blank" class="btn btn-outline-danger fw-semibold px-3">
+                <i class="fa-solid fa-eye me-1"></i> Pratonton Surat Pendaftaran
+            </a>
+            <button type="submit" class="btn btn-primary fw-bold px-4">
+                <i class="fa-solid fa-floppy-disk me-1"></i> Simpan Semua Tetapan Surat
+            </button>
         </div>
     </form>
+
+    {{-- Borang tersembunyi untuk set semula templat pendaftaran ke lalai --}}
+    <form action="{{ route('admin.jawi.tetapan-surat.reset-pendaftaran') }}" method="POST" id="formResetPendaftaran" class="d-none">
+        @csrf
+    </form>
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // 0. Kemaskini pratonton langsung Ruj. Kami apabila No. Rujukan Fail atau Bilangan diubah
+    const inputFail = document.getElementById('inputNoRujukanFail');
+    const inputBil = document.getElementById('inputBilSeterusnya');
+    const kemaskiniPratontonRuj = function () {
+        const teks = (inputFail?.value?.trim() || '-') + ' (' + (inputBil?.value?.trim() || '1') + ')';
+        document.querySelectorAll('.js-ruj-kami-preview').forEach(function (el) {
+            el.textContent = teks;
+        });
+    };
+    inputFail?.addEventListener('input', kemaskiniPratontonRuj);
+    inputBil?.addEventListener('input', kemaskiniPratontonRuj);
+
+    // 1. Kekalkan tab aktif apabila borang disimpan
+    const inputActiveTab = document.getElementById('inputActiveTab');
+    document.querySelectorAll('#tetapanSuratTabs button[data-bs-toggle="tab"]').forEach(function (btn) {
+        btn.addEventListener('shown.bs.tab', function () {
+            if (inputActiveTab && btn.dataset.tabKey) {
+                inputActiveTab.value = btn.dataset.tabKey;
+            }
+        });
+    });
+
+    // 2. Sisip pemegang tempat (placeholder) pada medan terakhir difokus
+    let lastField = document.getElementById('inputPendaftaranKandungan');
+    document.querySelectorAll('.editable-surat-field').forEach(function (el) {
+        el.addEventListener('focus', function () {
+            lastField = el;
+        });
+    });
+
+    document.querySelectorAll('.btn-sisip-tag').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!lastField) return;
+            const tag = btn.dataset.tag || '';
+            const start = lastField.selectionStart ?? lastField.value.length;
+            const end = lastField.selectionEnd ?? lastField.value.length;
+            const before = lastField.value.substring(0, start);
+            const after = lastField.value.substring(end);
+            lastField.value = before + tag + after;
+            lastField.focus();
+            lastField.selectionStart = lastField.selectionEnd = start + tag.length;
+        });
+    });
+
+    // 3. Pengesahan set semula templat pendaftaran ke format lalai
+    const btnReset = document.getElementById('btnResetTemplatPendaftaran');
+    const formReset = document.getElementById('formResetPendaftaran');
+    if (btnReset && formReset) {
+        btnReset.addEventListener('click', function () {
+            if (window.Swal) {
+                Swal.fire({
+                    title: 'Set Semula ke Templat Lalai?',
+                    text: 'Penerima, tajuk dan kandungan Surat Pengesahan Pendaftaran akan dikembalikan kepada format asal. Nombor turutan surat tidak akan berubah.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#1e3a8a',
+                    confirmButtonText: 'Ya, Set Semula',
+                    cancelButtonText: 'Batal'
+                }).then(function (res) {
+                    if (res.isConfirmed) formReset.submit();
+                });
+            } else if (confirm('Set semula templat Surat Pengesahan Pendaftaran kepada format lalai?')) {
+                formReset.submit();
+            }
+        });
+    }
+});
+</script>
+@endpush
 
 @endsection

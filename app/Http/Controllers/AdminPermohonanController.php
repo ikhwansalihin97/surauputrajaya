@@ -249,6 +249,13 @@ class AdminPermohonanController extends Controller
                 $noRujukanJawi !== '' ? $noRujukanJawi : null
             );
 
+            // Kunci No. Rujukan Surat (Ruj. Kami), tarikh kelulusan & penandatangan bagi permohonan baharu
+            if ($application->isNewApplication()) {
+                app(\App\Services\SuratPengesahanPendaftaranService::class)
+                    ->pastikanMaklumat($application, Auth::user());
+                $application->load(['surau', 'masjid']);
+            }
+
             // Serahan pentadbir: pentadbir lama kehilangan peranan surau jika tidak lagi mentadbir surau lain
             $previousAdmin = $previousApproved?->user;
             if ($previousAdmin && (int) $previousAdmin->id !== (int) $user->id) {

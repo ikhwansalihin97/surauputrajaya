@@ -94,11 +94,12 @@
                 <tbody>
                     @forelse($senaraiPermohonan as $app)
                         @php
-                            [$sl, $sc] = match ($app->status) {
-                                'APPROVED'      => ['Diluluskan', 'bg-success-subtle text-success border-success-subtle'],
-                                'REJECTED'      => ['Ditolak', 'bg-danger-subtle text-danger border-danger-subtle'],
-                                'DALAM_SEMAKAN' => ['Dalam Semakan', 'bg-info-subtle text-info-emphasis border-info-subtle'],
-                                default         => ['Menunggu', 'bg-warning-subtle text-warning-emphasis border-warning-subtle'],
+                            [$sl, $sc] = match (true) {
+                                $app->status === 'APPROVED' => ['Diluluskan', 'bg-success-subtle text-success border-success-subtle'],
+                                $app->status === 'REJECTED' && $app->correctionReturnStage() !== null => ['Dipulangkan', 'bg-warning-subtle text-warning-emphasis border-warning-subtle'],
+                                $app->status === 'REJECTED' => ['Ditolak', 'bg-danger-subtle text-danger border-danger-subtle'],
+                                $app->status === 'DALAM_SEMAKAN' => ['Dalam Semakan', 'bg-info-subtle text-info-emphasis border-info-subtle'],
+                                default => ['Menunggu', 'bg-warning-subtle text-warning-emphasis border-warning-subtle'],
                             };
                         @endphp
                         <tr>
@@ -109,6 +110,11 @@
                             <td><span class="badge border {{ $sc }}">{{ $sl }}</span></td>
                             <td class="pe-3 text-end text-nowrap">
                                 <a href="{{ route('admin.masjid.pengesahan.show', $app->id) }}" class="btn btn-sm btn-outline-primary me-1">Semak</a>
+                                @if($app->bolehCetakSuratPendaftaran())
+                                    <a href="{{ route('laporan.permohonan.surat-pendaftaran', $app) }}" target="_blank" class="btn btn-sm btn-success fw-semibold me-1">
+                                        <i class="fa-solid fa-file-circle-check me-1"></i> Surat Sah
+                                    </a>
+                                @endif
                                 <a href="{{ route('laporan.permohonan.pdf', $app) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold">
                                     <i class="fa-solid fa-file-pdf me-1"></i> PDF
                                 </a>

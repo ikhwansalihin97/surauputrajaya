@@ -16,8 +16,9 @@ class Application extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'sumber_kewangan' => 'array',
-        'submitted_at'    => 'datetime',
+        'sumber_kewangan'          => 'array',
+        'submitted_at'             => 'datetime',
+        'surat_pendaftaran_tarikh' => 'date',
     ];
 
     /**
@@ -53,6 +54,19 @@ class Application extends Model
     public function isNewApplication(): bool
     {
         return !$this->isRevision();
+    }
+
+    /**
+     * Surat Pengesahan Pendaftaran hanya tersedia bagi permohonan pendaftaran surau baharu yang telah DILULUSKAN.
+     */
+    public function bolehCetakSuratPendaftaran(): bool
+    {
+        return $this->isNewApplication() && $this->status === 'APPROVED';
+    }
+
+    public function penandatanganSuratPendaftaran()
+    {
+        return $this->belongsTo(User::class, 'surat_pendaftaran_ditandatangani_oleh');
     }
 
     /**

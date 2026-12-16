@@ -53,11 +53,18 @@
                     $masjidStatus = $masjidConfirmation?->status;
                 @endphp
 
-                @if($masjidStatus === 'APPROVED')
+                @if($application->status === 'APPROVED')
 
                     <span class="badge bg-success">
                         <i class="fa-solid fa-circle-check me-1"></i>
-                        TELAH DISOKONG - MENUNGGU JAWI
+                        DILULUSKAN JAWI
+                    </span>
+
+                @elseif($masjidStatus === 'APPROVED')
+
+                    <span class="badge bg-info text-dark">
+                        <i class="fa-solid fa-circle-check me-1"></i>
+                        TELAH DISOKONG - MENUNGGU PENGESAHAN JAWI
                     </span>
 
                 @elseif($masjidStatus === 'REJECTED' && $application->status !== 'PENDING')
@@ -85,7 +92,12 @@
             </div>
         </div>
 
-        <div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if($application->bolehCetakSuratPendaftaran())
+                <a href="{{ route('laporan.permohonan.surat-pendaftaran', $application->id) }}" target="_blank" class="btn btn-success btn-sm fw-semibold shadow-sm">
+                    <i class="fa-solid fa-file-circle-check me-1"></i> Surat Pengesahan (PDF)
+                </a>
+            @endif
             <a href="{{ route('admin.masjid.pengesahan.index') }}"
                class="btn btn-outline-secondary btn-sm fw-medium">
                 <i class="fa-solid fa-arrow-left me-1"></i>

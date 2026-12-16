@@ -14,44 +14,60 @@
                 @php
                     $masjidHeaderConf = $application->masjidConfirmation;
                     $jawiHeaderConf = $application->jawiConfirmation;
+                    $jawiHeaderLulus = in_array($jawiHeaderConf?->status, ['APPROVED', 'DISAHKAN'], true);
+                    $masjidHeaderLulus = in_array($masjidHeaderConf?->status, ['APPROVED', 'DISAHKAN'], true);
+                    $headerAdalahBaharu = !$application->isRevision();
                 @endphp
 
-                @if($masjidHeaderConf?->status === 'APPROVED')
-                    <span class="badge bg-info text-dark"><i class="fa-solid fa-mosque me-1"></i> MASJID: DISAHKAN</span>
-                @elseif($masjidHeaderConf?->status === 'REJECTED' && $application->status !== 'PENDING')
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-mosque me-1"></i> MASJID: DIPULANGKAN</span>
-                @elseif($masjidHeaderConf?->status === 'REJECTED')
-                    <span class="badge bg-primary"><i class="fa-solid fa-mosque me-1"></i> MASJID: DIHANTAR SEMULA</span>
-                @else
-                    <span class="badge bg-light text-secondary border"><i class="fa-solid fa-mosque me-1"></i> MASJID: DALAM SEMAKAN</span>
-                @endif
-
-                @if($jawiHeaderConf?->status === 'APPROVED')
-                    <span class="badge bg-success"><i class="fa-solid fa-building-columns me-1"></i> DOKUMEN JAWI: DISAHKAN</span>
+                {{-- 1. SEMAKAN JAWI --}}
+                @if($jawiHeaderLulus)
+                    <span class="badge bg-success"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: DISAHKAN</span>
                 @elseif($jawiHeaderConf?->status === 'REJECTED' && $application->status !== 'PENDING')
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> DOKUMEN JAWI: DIPULANGKAN</span>
+                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: DIPULANGKAN</span>
                 @elseif($jawiHeaderConf?->status === 'REJECTED')
-                    <span class="badge bg-primary"><i class="fa-solid fa-building-columns me-1"></i> DOKUMEN JAWI: DIHANTAR SEMULA</span>
+                    <span class="badge bg-primary"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: DIHANTAR SEMULA</span>
                 @else
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> DOKUMEN JAWI: BELUM DISEMAK</span>
+                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: MENUNGGU</span>
                 @endif
 
+                {{-- 2. SOKONGAN MASJID --}}
+                @if($masjidHeaderLulus)
+                    <span class="badge bg-success"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: DISOKONG</span>
+                @elseif($masjidHeaderConf?->status === 'REJECTED' && $application->status !== 'PENDING')
+                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: DIPULANGKAN</span>
+                @elseif($masjidHeaderConf?->status === 'REJECTED')
+                    <span class="badge bg-primary"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: DIHANTAR SEMULA</span>
+                @elseif($headerAdalahBaharu && !$jawiHeaderLulus)
+                    <span class="badge bg-light text-secondary border"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: BELUM DIHANTAR</span>
+                @else
+                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: MENUNGGU</span>
+                @endif
+
+                {{-- 3. TEMUJANJI LAWATAN TAPAK --}}
                 @if($application->appointment)
                     <span class="badge bg-primary text-white"><i class="fa-solid fa-calendar-check me-1"></i> TEMUJANJI: {{ $application->appointment->tarikh_temujanji?->format('d/m/Y') }}</span>
                 @endif
 
+                {{-- 4. STATUS KESELURUHAN --}}
                 @if($application->status === 'APPROVED')
-                    <span class="badge bg-success"><i class="fa-solid fa-circle-check me-1"></i> KESELURUHAN: LULUS</span>
+                    <span class="badge bg-success"><i class="fa-solid fa-circle-check me-1"></i> KESELURUHAN: DILULUSKAN</span>
                 @elseif($application->correctionReturnStage() !== null)
                     <span class="badge bg-warning text-dark"><i class="fa-solid fa-rotate-left me-1"></i> KESELURUHAN: DIPULANGKAN UNTUK PEMBETULAN</span>
                 @elseif($application->status === 'REJECTED')
                     <span class="badge bg-danger"><i class="fa-solid fa-circle-xmark me-1"></i> KESELURUHAN: DITOLAK</span>
+                @elseif($headerAdalahBaharu && $jawiHeaderLulus && !$masjidHeaderLulus)
+                    <span class="badge bg-info text-dark"><i class="fa-solid fa-clock me-1"></i> MENUNGGU SOKONGAN MASJID</span>
                 @else
                     <span class="badge bg-info text-dark"><i class="fa-solid fa-clock me-1"></i> DALAM PROSES JAWI</span>
                 @endif
             </div>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if($application->bolehCetakSuratPendaftaran())
+                <a href="{{ route('laporan.permohonan.surat-pendaftaran', $application->id) }}" target="_blank" class="btn btn-success btn-sm fw-semibold shadow-sm">
+                    <i class="fa-solid fa-file-circle-check me-1"></i> Surat Pengesahan (PDF)
+                </a>
+            @endif
             <a href="{{ route('admin.jawi.pengesahan.cetak', $application->id) }}" target="_blank" class="btn btn-primary btn-sm fw-medium shadow-sm">
                 <i class="fa-solid fa-print me-1"></i> Cetak Permohonan (PDF)
             </a>

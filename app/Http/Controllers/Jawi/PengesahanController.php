@@ -36,6 +36,7 @@ class PengesahanController extends Controller
             'masjidConfirmation',
             'jawiConfirmation',
             'zonConfirmation',
+            'appointment',
         ]);
 
         /*

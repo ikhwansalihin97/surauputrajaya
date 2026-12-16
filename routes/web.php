@@ -80,6 +80,9 @@ Route::prefix('permohonan')
             ->middleware('throttle:10,1')
             ->name('semak.submit');
 
+        Route::get('/semak/surat-pengesahan-pendaftaran', [PermohonanController::class, 'cetakSuratPengesahanPendaftaran'])
+            ->name('semak.surat-pendaftaran');
+
         Route::post('/{id}/sah-pembetulan', [PermohonanController::class, 'sahPembetulan'])
             ->middleware('throttle:5,1')
             ->name('pembetulan.verify');
@@ -181,6 +184,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/senarai/{bahagian}/pdf', [LaporanController::class, 'cetakSenaraiPdf'])->middleware('surau.maklumat.lengkap')->name('laporan.senarai.pdf');
     Route::get('/laporan/senarai/{bahagian}/excel', [LaporanController::class, 'eksportSenaraiExcel'])->middleware('surau.maklumat.lengkap')->name('laporan.senarai.excel');
     Route::get('/laporan/permohonan/{application}/pdf', [LaporanController::class, 'cetakPermohonan'])->name('laporan.permohonan.pdf');
+    Route::get('/laporan/permohonan/{application}/surat-pengesahan-pendaftaran', [LaporanController::class, 'cetakSuratPengesahanPendaftaran'])->name('laporan.permohonan.surat-pendaftaran');
     Route::get('/laporan/agm/{mesyuarat}/surat-pentauliahan', [LaporanController::class, 'cetakSuratTauliah'])->name('laporan.agm.surat');
 
     // Serah tugas Pentadbir Surau: calon log masuk untuk menerima / menolak (tanpa sekatan peranan)
@@ -819,6 +823,8 @@ Route::middleware('auth')->group(function () {
                 // Tetapan surat (kepala surat, no. rujukan fail, salinan kepada)
                 Route::get('/tetapan-surat', [JawiTetapanSuratController::class, 'edit'])->name('tetapan-surat.edit');
                 Route::put('/tetapan-surat', [JawiTetapanSuratController::class, 'update'])->name('tetapan-surat.update');
+                Route::get('/tetapan-surat/pratonton-pendaftaran', [JawiTetapanSuratController::class, 'pratontonPendaftaran'])->name('tetapan-surat.pratonton-pendaftaran');
+                Route::post('/tetapan-surat/reset-pendaftaran', [JawiTetapanSuratController::class, 'resetPendaftaran'])->name('tetapan-surat.reset-pendaftaran');
 
                 // Keputusan akhir selepas lawatan tapak (menggantikan Pentadbir Zon)
                 Route::put(

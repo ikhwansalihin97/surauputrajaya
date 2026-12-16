@@ -384,4 +384,172 @@ class ProsesPermohonanBaharuTest extends TestCase
             ->assertOk()
             ->assertSee($first->nama_surau);
     }
+
+    public function test_tetapan_surat_pendaftaran_boleh_sunting_pratonton_lampir_emel_dan_cetak_semula(): void
+    {
+        Mail::fake();
+        Storage::fake('public');
+
+        $jawi = $this->buatPengguna('jawi', 'Pegawai JAWI Surat', 'jawi.surat@test.my');
+        $masjid = Masjid::create(['nama_masjid' => 'Masjid Putra', 'alamat' => 'Presint 1, Putrajaya', 'is_active' => true]);
+        $masjidLain = Masjid::create(['nama_masjid' => 'Masjid Lain', 'is_active' => true]);
+
+        $adminMasjid = $this->buatPengguna('masjid', 'Pentadbir Masjid Putra', 'masjid.surat@test.my');
+        $adminMasjid->masjids()->attach($masjid->id);
+        $adminMasjidLain = $this->buatPengguna('masjid', 'Pentadbir Masjid Lain', 'masjid.lain.surat@test.my');
+        $adminMasjidLain->masjids()->attach($masjidLain->id);
+
+        // 1. Pentadbir JAWI kemaskini templat Surat Pengesahan Pendaftaran & Ruj. Kami bersama di /admin/jawi/tetapan-surat
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->put(route('admin.jawi.tetapan-surat.update'), [
+                'active_tab'                   => 'pendaftaran',
+                'no_rujukan_fail'              => 'JAWI.P.100-7/1 Jld.5',
+                'bil_seterusnya'               => 12,
+                'slogan_1'                     => 'MALAYSIA MADANI',
+                'slogan_2'                     => 'BERKHIDMAT UNTUK NEGARA',
+                'penutup_tandatangan'          => 'Saya yang menjalankan amanah,',
+                'pendaftaran_penerima'         => 'PIHAK YANG BERKENAAN',
+                'pendaftaran_tajuk'            => 'PENGESAHAN PENDAFTARAN {NAMA_SURAU}, {ALAMAT_SURAU}',
+                'pendaftaran_kandungan'        => "Dengan segala hormatnya merujuk perkara di atas.\n\n2. Adalah disahkan {NAMA_SURAU} berdaftar dengan No. Pendaftaran : {NO_PENDAFTARAN}.",
+                'pendaftaran_salinan_kepada'   => '',
+                'pendaftaran_sk_auto_surau'    => 1,
+                'pendaftaran_sk_auto_masjid'   => 1,
+                'pautan_garis_panduan'         => 'https://www.jawi.gov.my',
+                'salinan_kepada'               => 'Pengarah JAWI',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        // 2. Pratonton Contoh PDF berjaya (200, %PDF-) dan TIDAK menaikkan bil_seterusnya bersama
+        $previewRes = $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->get(route('admin.jawi.tetapan-surat.pratonton-pendaftaran'));
+        $previewRes->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $previewRes->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', (string) $previewRes->getContent());
+        $this->assertSame('12', \App\Models\Tetapan::ambil('surat.bil_seterusnya'));
+
+        // 3. Luluskan permohonan pendaftaran surau baharu di Fasa 3 -> Ruj. Kami dikunci & PDF dilampirkan dalam e-mel
+        $app = Application::create([
+            'reference_no'           => 'SURAU-SRT01',
+            'jenis'                  => 'BARU',
+            'status'                 => 'PENDING',
+            'nama_surau'             => 'Surau Al-Huda Presint 14',
+            'kategori_surau'         => 'Surau Komuniti',
+            'masjid_id'              => $masjid->id,
+            'kariah_masjid'          => $masjid->nama_masjid,
+            'alamat_surau'           => 'Jalan P14, 62050 Putrajaya',
+            'alamat_surat'           => 'Jalan P14, 62050 Putrajaya',
+            'kawasan_surau'          => 'Kawasan Perumahan',
+            'jarak_surau_berdekatan' => 1.2,
+            'nama_surau_berdekatan'  => 'Surau Lama',
+            'taraf_tapak'            => 'Hak Milik Kerajaan',
+            'jenis_bangunan'         => 'Bangunan Tetap',
+            'tingkat_bangunan'       => '1 Tingkat',
+            'tahun_didirikan'        => 2024,
+            'jumlah_perbelanjaan'    => 120000,
+            'nama_bank'              => 'Bank Islam',
+            'penduduk_lelaki'        => 150,
+            'penduduk_perempuan'     => 140,
+            'sumber_kewangan'        => ['Sumbangan Awam'],
+            'pemohon_nama'           => 'Ustaz Farhan',
+            'pemohon_ic'             => '860202145678',
+            'pemohon_email'          => 'farhan.surat@test.my',
+            'pemohon_tel'            => '0129991111',
+            'pemohon_jawatan'        => 'Setiausaha',
+            'submitted_at'           => now(),
+        ]);
+
+        // Rekod pengesahan Fasa 1 (JAWI), Sokongan Masjid, & Temujanji Lawatan Tapak
+        \App\Models\ApplicationConfirmation::create([
+            'application_id' => $app->id, 'peringkat' => 'JAWI', 'status' => 'APPROVED',
+            'confirmed_by' => $jawi->id, 'confirmed_at' => now(),
+        ]);
+        \App\Models\ApplicationConfirmation::create([
+            'application_id' => $app->id, 'peringkat' => 'MASJID', 'status' => 'APPROVED',
+            'confirmed_by' => $adminMasjid->id, 'confirmed_at' => now(),
+        ]);
+        \App\Models\ApplicationAppointment::create([
+            'application_id' => $app->id, 'tarikh_temujanji' => now()->addDay()->toDateString(),
+            'masa_temujanji' => '10:00', 'tempat' => 'Surau Al-Huda', 'ditetapkan_oleh' => $jawi->id,
+        ]);
+
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->put(route('admin.jawi.pengesahan.keputusanAkhir', $app->id), [
+                'status'             => 'APPROVED',
+                'pengesahan_lawatan' => '1',
+                'no_rujukan_jawi'    => 'JAWI/PJC/2026/888',
+                'catatan_zon'        => 'Lawatan tapak memuaskan dan diluluskan sepenuhnya.',
+            ])
+            ->assertRedirect(route('admin.jawi.pengesahan.show', $app->id));
+
+        $app->refresh();
+        $this->assertSame('APPROVED', $app->status);
+        $this->assertSame('JAWI.P.100-7/1 Jld.5 (12)', $app->surat_pendaftaran_no_rujukan);
+        $this->assertSame($jawi->id, (int) $app->surat_pendaftaran_ditandatangani_oleh);
+        $this->assertSame('13', \App\Models\Tetapan::ambil('surat.bil_seterusnya'));
+
+        // E-mel kelulusan mesti melampirkan 1 fail PDF Surat Pengesahan Pendaftaran
+        Mail::assertSent(PermohonanDisahkanZonMail::class, function (PermohonanDisahkanZonMail $mail) {
+            return $mail->hasTo('farhan.surat@test.my')
+                && count($mail->attachments()) === 1;
+        });
+
+        // 4. Semak akses cetak semula: JAWI (200), Masjid Kariah (200), Masjid Lain (403), Pentadbir Surau (200)
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->get(route('laporan.permohonan.surat-pendaftaran', $app))
+            ->assertOk();
+
+        // Cetak semula TIDAK menaikkan bil_seterusnya
+        $this->assertSame('13', \App\Models\Tetapan::ambil('surat.bil_seterusnya'));
+
+        $this->actingAs($adminMasjid)->withSession(['active_role' => 'masjid'])
+            ->get(route('laporan.permohonan.surat-pendaftaran', $app))
+            ->assertOk();
+
+        $this->actingAs($adminMasjidLain)->withSession(['active_role' => 'masjid'])
+            ->get(route('laporan.permohonan.surat-pendaftaran', $app))
+            ->assertForbidden();
+
+        $pentadbirSurau = User::where('email', 'farhan.surat@test.my')->firstOrFail();
+        $this->actingAs($pentadbirSurau)->withSession(['active_role' => 'surau'])
+            ->get(route('laporan.permohonan.surat-pendaftaran', $app))
+            ->assertOk();
+
+        // 5. Portal Awam Semakan Status: tanpa sesi verifikasi ditolak, dengan sesi verifikasi dibenarkan
+        auth()->logout();
+        $this->get(route('permohonan.semak.surat-pendaftaran'))
+            ->assertRedirect(route('permohonan.semak'));
+
+        $this->post(route('permohonan.semak.submit'), [
+            'reference_no' => $app->reference_no,
+            'pemohon_ic'   => $app->pemohon_ic,
+        ])->assertRedirect(route('permohonan.semak'));
+
+        $portalPdf = $this->get(route('permohonan.semak.surat-pendaftaran'));
+        $portalPdf->assertOk();
+        $this->assertStringStartsWith('%PDF-', (string) $portalPdf->getContent());
+
+        // 6. Set semula ke templat lalai mengekalkan bil_seterusnya (13)
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->post(route('admin.jawi.tetapan-surat.reset-pendaftaran'))
+            ->assertRedirect();
+
+        $this->assertSame('13', \App\Models\Tetapan::ambil('surat.bil_seterusnya'));
+        $this->assertSame(\App\Models\Tetapan::LALAI['surat_pendaftaran.penerima'], \App\Models\Tetapan::ambil('surat_pendaftaran.penerima'));
+        $this->assertSame(\App\Models\Tetapan::LALAI['surat_pendaftaran.tajuk'], \App\Models\Tetapan::ambil('surat_pendaftaran.tajuk'));
+
+        // 7. Semak pecahan pintar alamat surau ke maksimum 3 baris berdasarkan koma
+        $this->assertSame(
+            ['No. 15, Jalan P14', 'Presint 14', '62050 Putrajaya'],
+            \App\Services\SuratPengesahanPendaftaranService::formatAlamatTigaBaris('No. 15, Jalan P14, Presint 14, 62050 Putrajaya')
+        );
+        $this->assertSame(
+            ['Jalan P9B', 'Presint 9', '62250 Putrajaya'],
+            \App\Services\SuratPengesahanPendaftaranService::formatAlamatTigaBaris('Jalan P9B, Presint 9, 62250 Putrajaya')
+        );
+        $this->assertSame(
+            ['Blok A, Pangsapuri Putra Damai', 'Jalan P11A, Presint 11', '62300 Putrajaya, Wilayah Persekutuan Putrajaya'],
+            \App\Services\SuratPengesahanPendaftaranService::formatAlamatTigaBaris('Blok A, Pangsapuri Putra Damai, Jalan P11A, Presint 11, 62300 Putrajaya, Wilayah Persekutuan Putrajaya')
+        );
+    }
 }

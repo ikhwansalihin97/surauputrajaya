@@ -113,14 +113,41 @@ class SuratPentauliahanService
         return trim(preg_replace('/[^A-Za-z0-9]+/', '-', $bahagian), '-') . '.pdf';
     }
 
-    /** Cth. "26 Zulhijjah 1447H" (takwim Umm al-Qura) */
+    /** Cth. "26 Zulhijjah 1447H" (takwim Umm al-Qura, dengan sandaran kiraan Hijri jika ext-intl tiada) */
     public function tarikhHijri(Carbon $tarikh): string
     {
-        $f = new \IntlDateFormatter('en_US@calendar=islamic-umalqura', \IntlDateFormatter::NONE, \IntlDateFormatter::NONE,
-            'Asia/Kuala_Lumpur', \IntlDateFormatter::TRADITIONAL, 'd|M|y');
-        [$h, $b, $t] = explode('|', $f->format($tarikh->copy()->setTime(12, 0)));
+        if (class_exists(\IntlDateFormatter::class)) {
+            $f = new \IntlDateFormatter('en_US@calendar=islamic-umalqura', \IntlDateFormatter::NONE, \IntlDateFormatter::NONE,
+                'Asia/Kuala_Lumpur', \IntlDateFormatter::TRADITIONAL, 'd|M|y');
+            $hasil = $f->format($tarikh->copy()->setTime(12, 0));
 
-        return (int) $h . ' ' . self::BULAN_HIJRI[(int) $b] . ' ' . $t . 'H';
+            if (is_string($hasil) && str_contains($hasil, '|')) {
+                [$h, $b, $t] = explode('|', $hasil);
+
+                return (int) $h . ' ' . (self::BULAN_HIJRI[(int) $b] ?? '') . ' ' . $t . 'H';
+            }
+        }
+
+        // Sandaran pengiraan Hijri (algoritma Kuwaiti / Julian Day) apabila ext-intl tidak aktif
+        $d = (int) $tarikh->day;
+        $m = (int) $tarikh->month;
+        $y = (int) $tarikh->year;
+
+        $a = intdiv(14 - $m, 12);
+        $y2 = $y + 4800 - $a;
+        $m2 = $m + 12 * $a - 3;
+        $jd = $d + intdiv(153 * $m2 + 2, 5) + 365 * $y2 + intdiv($y2, 4) - intdiv($y2, 100) + intdiv($y2, 400) - 32045;
+
+        $l = $jd - 1948440 + 10632;
+        $n = intdiv($l - 1, 10631);
+        $l = $l - 10631 * $n + 354;
+        $j = (intdiv(10985 - $l, 5316)) * (intdiv(50 * $l, 17719)) + (intdiv($l, 5670)) * (intdiv(43 * $l, 15238));
+        $l = $l - (intdiv(30 - $j, 15)) * (intdiv(17719 * $j, 50)) - (intdiv($j, 16)) * (intdiv(15238 * $j, 43)) + 29;
+        $b = max(1, min(12, intdiv(24 * $l, 709)));
+        $h = $l - intdiv(709 * $b, 24);
+        $t = 30 * $n + $j - 30;
+
+        return $h . ' ' . self::BULAN_HIJRI[$b] . ' ' . $t . 'H';
     }
 
     /** Baris blok tandatangan di bawah nama pegawai */
