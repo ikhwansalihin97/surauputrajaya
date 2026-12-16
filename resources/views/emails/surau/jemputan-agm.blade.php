@@ -18,7 +18,7 @@
                     <tr>
                         <td style="background-color:#f8fafc; padding:14px 30px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;">
                             Surat jemputan turut dilampirkan dalam format PDF.<br>
-                            E-mel ini dihantar melalui <strong>Sistem e-Surau JAWI</strong>.
+                            E-mel ini dihantar melalui <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.
                         </td>
                     </tr>
                 </table>

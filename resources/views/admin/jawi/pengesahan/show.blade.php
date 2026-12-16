@@ -86,7 +86,16 @@
                     <div class="row g-3">
                         <div class="col-md-6"><strong>Nama Surau:</strong> <div class="text-secondary">{{ $application->nama_surau ?? '-' }}</div></div>
                         <div class="col-md-6"><strong>Kategori Surau:</strong> <div class="text-secondary">{{ $application->kategori_surau ?? '-' }}</div></div>
-                        <div class="col-md-6"><strong>Kariah Masjid:</strong> <div class="text-secondary">{{ $application->kariah_masjid ?? '-' }}</div></div>
+                        <div class="col-md-6">
+                            <strong>Kariah Masjid:</strong>
+                            <div class="text-secondary">
+                                @if($application->masjid?->nama_masjid || $application->kariah_masjid)
+                                    {{ $application->masjid?->nama_masjid ?? $application->kariah_masjid }}
+                                @else
+                                    <span class="badge bg-warning text-dark">Belum ditetapkan (ditentukan oleh JAWI)</span>
+                                @endif
+                            </div>
+                        </div>
                         <div class="col-md-6"><strong>No. Telefon Surau:</strong> <div class="text-secondary">{{ $application->no_tel_surau ?? '-' }}</div></div>
                         <div class="col-md-6"><strong>Alamat Surau:</strong> <div class="text-secondary">{{ $application->alamat_surau ?? '-' }}</div></div>
                         <div class="col-md-6"><strong>Alamat Surat-Menyurat:</strong> <div class="text-secondary">{{ $application->alamat_surat ?? '-' }}</div></div>
@@ -619,6 +628,7 @@
             <div class="sticky-top" style="top: 20px;">
 
                 @php
+                    $isNewApp                 = !$application->isRevision();
                     $masjidPanelConf          = $application->masjidConfirmation;
                     $isMasjidApproved         = ($masjidPanelConf?->status === 'APPROVED');
                     $isMasjidReturnedWaiting  = ($masjidPanelConf?->status === 'REJECTED' && $application->status !== 'PENDING');
@@ -628,7 +638,7 @@
                     $isJawiDocApproved        = ($jawiDocConf?->status === 'APPROVED');
                     $isJawiDocReturnedWaiting = ($jawiDocConf?->status === 'REJECTED' && $application->status !== 'PENDING');
                     $isJawiDocResubmitted     = ($jawiDocConf?->status === 'REJECTED' && $application->status === 'PENDING');
-                    $isJawiDocLocked          = !$isMasjidApproved || $isJawiDocApproved || $isJawiDocReturnedWaiting;
+                    $isJawiDocLocked          = ($isNewApp ? false : !$isMasjidApproved) || $isJawiDocApproved || $isJawiDocReturnedWaiting;
                     $zonConf                  = $application->zonConfirmation;
                     $isZonApproved            = ($zonConf?->status === 'APPROVED');
                     $isZonReturnedWaiting     = ($zonConf?->status === 'REJECTED' && $application->status !== 'PENDING');
@@ -641,20 +651,28 @@
                     $kunciTemujanji  = !$isMasjidApproved || $isZonConfirmed || !$isJawiDocApproved;
 
                     // Tentukan tab aktif secara automatik mengikut fasa semasa atau ralat validasi
-                    if (!$isMasjidApproved) {
-                        $activeTab = 'dokumen';
-                    } elseif ($errors->hasAny(['tarikh_temujanji', 'masa_temujanji', 'tempat_temujanji', 'catatan'])) {
+                    if ($errors->hasAny(['tarikh_temujanji', 'masa_temujanji', 'tempat_temujanji', 'catatan'])) {
                         $activeTab = 'lawatan';
                     } elseif ($errors->hasAny(['status', 'no_rujukan_jawi', 'catatan_zon', 'pengesahan_lawatan'])) {
                         $activeTab = 'keputusan';
-                    } elseif ($errors->hasAny(['dokumen_sah', 'pengesahan_maklumat', 'catatan_jawi'])) {
+                    } elseif ($errors->hasAny(['masjid_id', 'dokumen_sah', 'pengesahan_maklumat', 'catatan_jawi'])) {
                         $activeTab = 'dokumen';
-                    } elseif (!$isJawiDocApproved) {
-                        $activeTab = 'dokumen';
-                    } elseif (!$hasAppointment && !$isZonConfirmed) {
-                        $activeTab = 'lawatan';
+                    } elseif ($isNewApp) {
+                        if (!$isJawiDocApproved || !$isMasjidApproved) {
+                            $activeTab = 'dokumen';
+                        } elseif (!$hasAppointment && !$isZonConfirmed) {
+                            $activeTab = 'lawatan';
+                        } else {
+                            $activeTab = 'keputusan';
+                        }
                     } else {
-                        $activeTab = 'keputusan';
+                        if (!$isMasjidApproved || !$isJawiDocApproved) {
+                            $activeTab = 'dokumen';
+                        } elseif (!$hasAppointment && !$isZonConfirmed) {
+                            $activeTab = 'lawatan';
+                        } else {
+                            $activeTab = 'keputusan';
+                        }
                     }
 
                     $bukaBorangTemujanji = !$hasAppointment || $errors->hasAny(['tarikh_temujanji', 'masa_temujanji', 'tempat_temujanji', 'catatan']);
@@ -679,14 +697,16 @@
                             <div class="fw-bold">
                                 <i class="fa-solid fa-sliders me-2"></i>Proses Pengesahan JAWI
                             </div>
-                            <small class="opacity-75">3 fasa semakan &amp; kelulusan permohonan</small>
+                            <small class="opacity-75">{{ $isNewApp ? 'Semakan JAWI → Sokongan Masjid → Lawatan & Pengesahan' : '3 fasa semakan & kelulusan permohonan' }}</small>
                         </div>
-                        @if(!$isMasjidApproved)
-                            <span class="badge bg-secondary border border-white border-opacity-50 fw-bold">{{ $isMasjidReturnedWaiting ? 'DIPULANGKAN MASJID' : 'MENUNGGU MASJID' }}</span>
-                        @elseif($isZonApproved)
+                        @if($isZonApproved)
                             <span class="badge bg-success border border-white border-opacity-50 fw-bold">LULUS</span>
                         @elseif($isJawiDocReturnedWaiting || $isZonReturnedWaiting)
                             <span class="badge bg-warning text-dark fw-bold">DIPULANGKAN</span>
+                        @elseif($isNewApp && !$isJawiDocApproved)
+                            <span class="badge bg-warning text-dark fw-bold">FASA 1</span>
+                        @elseif(!$isMasjidApproved)
+                            <span class="badge bg-info text-dark fw-bold">{{ $isMasjidReturnedWaiting ? 'DIPULANGKAN MASJID' : 'MENUNGGU MASJID' }}</span>
                         @elseif($hasAppointment)
                             <span class="badge bg-light text-primary fw-bold">FASA 3</span>
                         @elseif($isJawiDocApproved)
@@ -706,7 +726,7 @@
                                         data-bs-target="#pane-jawi-dokumen"
                                         type="button"
                                         role="tab">
-                                    @if(!$isMasjidApproved)
+                                    @if(!$isNewApp && !$isMasjidApproved)
                                         <i class="fa-solid fa-lock opacity-50 me-1"></i>
                                     @elseif($isJawiDocApproved)
                                         <i class="fa-solid fa-circle-check text-success me-1"></i>
@@ -729,7 +749,7 @@
                                         role="tab">
                                     @if($hasAppointment)
                                         <i class="fa-solid fa-circle-check text-success me-1"></i>
-                                    @elseif(!$isJawiDocApproved && !$isZonConfirmed)
+                                    @elseif((!$isJawiDocApproved || !$isMasjidApproved) && !$isZonConfirmed)
                                         <i class="fa-solid fa-lock opacity-50 me-1"></i>
                                     @else
                                         <span class="badge rounded-pill bg-secondary bg-opacity-25 text-dark me-1">2</span>
@@ -755,7 +775,7 @@
                                     @else
                                         <span class="badge rounded-pill bg-secondary bg-opacity-25 text-dark me-1">3</span>
                                     @endif
-                                    Keputusan
+                                    Pengesahan
                                 </button>
                             </li>
                         </ul>
@@ -763,10 +783,10 @@
 
                     <div class="tab-content p-3" id="jawiStepperTabContent">
                         {{-- =====================================================
-                            TAB 1: SEMAKAN MAKLUMAT & DOKUMEN SOKONGAN
+                            TAB 1: SEMAKAN MAKLUMAT, KARIAH MASJID & DOKUMEN SOKONGAN
                         ====================================================== --}}
                         <div class="tab-pane fade {{ $activeTab === 'dokumen' ? 'show active' : '' }}" id="pane-jawi-dokumen" role="tabpanel">
-                            @if(!$isMasjidApproved)
+                            @if(!$isNewApp && !$isMasjidApproved)
                                 <div class="alert {{ $isMasjidReturnedWaiting ? 'alert-warning border-warning' : 'alert-secondary border-0' }} small mb-3">
                                     <div class="fw-bold text-dark mb-1">
                                         <i class="fa-solid {{ $isMasjidReturnedWaiting ? 'fa-rotate-left text-warning-emphasis' : 'fa-mosque text-primary' }} me-1"></i>
@@ -806,6 +826,9 @@
                                         <i class="fa-solid fa-circle-check me-1"></i> Maklumat &amp; Dokumen Telah Disahkan
                                     </div>
                                     <div class="text-muted" style="font-size: 0.78rem;">
+                                        @if($application->masjid?->nama_masjid || $application->kariah_masjid)
+                                            Kariah Masjid: <strong>{{ $application->masjid?->nama_masjid ?? $application->kariah_masjid }}</strong><br>
+                                        @endif
                                         Oleh: <strong>{{ $jawiDocConf?->confirmedBy?->name ?? 'Pentadbir JAWI' }}</strong><br>
                                         Pada: {{ $jawiDocConf?->confirmed_at ? \Carbon\Carbon::parse($jawiDocConf->confirmed_at)->format('d/m/Y h:i A') : '-' }}
                                     </div>
@@ -844,7 +867,19 @@
                                     </div>
                                 @endif
 
-                                @if(!$hasAppointment && !$isZonConfirmed)
+                                @if($isNewApp && !$isMasjidApproved)
+                                    <div class="alert alert-info border-info-subtle small mb-3">
+                                        <div class="fw-bold text-dark mb-1">
+                                            <i class="fa-solid fa-mosque text-primary me-1"></i> Menunggu Sokongan Pentadbir Masjid
+                                        </div>
+                                        <div class="text-secondary" style="font-size: 0.78rem;">
+                                            Permohonan telah dihantar kepada Pentadbir Masjid <strong>{{ $application->masjid?->nama_masjid ?? $application->kariah_masjid }}</strong>. Penetapan temujanji lawatan tapak (Fasa 2) akan dibuka selepas sokongan Masjid diterima.
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-secondary btn-sm w-100 fw-bold" disabled>
+                                        <i class="fa-solid fa-hourglass-half me-1"></i> Menunggu Sokongan Masjid
+                                    </button>
+                                @elseif(!$hasAppointment && !$isZonConfirmed)
                                     <button type="button" class="btn btn-primary btn-sm w-100 fw-bold js-switch-jawi-tab" data-target-tab="tab-jawi-lawatan">
                                         Terus ke Fasa 2: Lawatan Tapak <i class="fa-solid fa-arrow-right ms-1"></i>
                                     </button>
@@ -892,6 +927,28 @@
                                     @csrf
                                     @method('PUT')
                                     <input type="hidden" name="keputusan" id="inputKeputusanDokumen" value="">
+
+                                    @if($isNewApp)
+                                        <div class="mb-3 p-2.5 bg-primary bg-opacity-10 border border-primary-subtle rounded-3">
+                                            <label class="form-label fw-bold small text-dark mb-1" for="selectKariahMasjidJawi">
+                                                <i class="fa-solid fa-mosque text-primary me-1"></i> Tetapkan Dalam Kariah Masjid <span class="text-danger">*</span>
+                                            </label>
+                                            <select name="masjid_id" id="selectKariahMasjidJawi" class="form-select form-select-sm @error('masjid_id') is-invalid @enderror">
+                                                <option value="">-- Pilih Kariah Masjid --</option>
+                                                @foreach($senaraiMasjid ?? [] as $m)
+                                                    <option value="{{ $m->id }}" {{ (string) old('masjid_id', $application->masjid_id) === (string) $m->id ? 'selected' : '' }}>
+                                                        {{ $m->nama_masjid }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                            @error('masjid_id')
+                                                <div class="invalid-feedback small">{{ $message }}</div>
+                                            @enderror
+                                            <div class="form-text" style="font-size: 0.72rem;">
+                                                Wajib dipilih sebelum mengesahkan; permohonan akan dihantar kepada Pentadbir Masjid yang dipilih untuk sokongan.
+                                            </div>
+                                        </div>
+                                    @endif
 
                                     <div class="mb-3">
                                         <div class="d-flex justify-content-between align-items-center mb-1.5">
@@ -971,21 +1028,21 @@
                             TAB 2: TEMUJANJI LAWATAN TAPAK
                         ====================================================== --}}
                         <div class="tab-pane fade {{ $activeTab === 'lawatan' ? 'show active' : '' }}" id="pane-jawi-lawatan" role="tabpanel">
-                            @if(!$isMasjidApproved)
-                                <div class="alert alert-secondary border-0 small mb-3">
-                                    <i class="fa-solid fa-lock me-1"></i>
-                                    Penetapan temujanji hanya dibuka selepas <strong>Pentadbir Masjid Kariah</strong> dan <strong>Fasa 1: Dokumen</strong> disahkan.
-                                </div>
-                                <button type="button" class="btn btn-outline-secondary btn-sm w-100 fw-semibold js-switch-jawi-tab" data-target-tab="tab-jawi-dokumen">
-                                    <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Tab Dokumen
-                                </button>
-                            @elseif(!$isJawiDocApproved && !$isZonConfirmed)
+                            @if(!$isJawiDocApproved && !$isZonConfirmed)
                                 <div class="alert alert-warning border-0 small mb-3">
                                     <i class="fa-solid fa-lock me-1"></i>
-                                    Sila sahkan <strong>Fasa 1: Dokumen</strong> terlebih dahulu untuk membuka penetapan temujanji lawatan tapak.
+                                    Sila sahkan <strong>Fasa 1: Dokumen{{ $isNewApp ? ' & Kariah Masjid' : '' }}</strong> terlebih dahulu.
                                 </div>
                                 <button type="button" class="btn btn-outline-primary btn-sm w-100 fw-semibold js-switch-jawi-tab" data-target-tab="tab-jawi-dokumen">
                                     <i class="fa-solid fa-arrow-left me-1"></i> Pergi ke Fasa 1: Dokumen
+                                </button>
+                            @elseif(!$isMasjidApproved)
+                                <div class="alert alert-info border-0 small mb-3">
+                                    <i class="fa-solid fa-mosque me-1"></i>
+                                    Penetapan temujanji lawatan tapak hanya dibuka selepas <strong>Pentadbir Masjid Kariah ({{ $application->masjid?->nama_masjid ?? $application->kariah_masjid ?? 'Masjid' }})</strong> memberikan sokongan.
+                                </div>
+                                <button type="button" class="btn btn-outline-secondary btn-sm w-100 fw-semibold js-switch-jawi-tab" data-target-tab="tab-jawi-dokumen">
+                                    <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Tab Dokumen
                                 </button>
                             @else
                                 @if($hasAppointment)
@@ -1137,7 +1194,7 @@
 
                                 @if(!empty($keputusanAkhir->catatan))
                                     <div class="p-2 bg-light rounded border small mb-3">
-                                        <strong>{{ $keputusanAkhir->status === 'APPROVED' ? 'Catatan / Laporan Lawatan Tapak:' : 'Catatan Pembetulan:' }}</strong>
+                                        <strong>{{ $keputusanAkhir->status === 'APPROVED' ? 'Hasil Lawatan Tapak:' : 'Catatan Pembetulan:' }}</strong>
                                         <div class="{{ $keputusanAkhir->status === 'APPROVED' ? 'text-secondary' : 'text-danger' }} mt-1 fst-italic" style="white-space: pre-wrap;">"{{ $keputusanAkhir->catatan }}"</div>
                                     </div>
                                 @endif
@@ -1192,14 +1249,18 @@
                                         </label>
                                     </div>
 
-                                    <div class="mb-2.5">
-                                        <label class="form-label fw-semibold small mb-1">Status Kelulusan</label>
-                                        <select name="status" id="selectStatusAkhir" class="form-select form-select-sm" required>
-                                            <option value="">-- Pilih Keputusan --</option>
-                                            <option value="APPROVED" {{ old('status', 'APPROVED') === 'APPROVED' ? 'selected' : '' }}>LULUS / SAHKAN PERMOHONAN</option>
-                                            <option value="REJECTED" {{ old('status') === 'REJECTED' ? 'selected' : '' }}>PULANGKAN UNTUK PEMBETULAN</option>
-                                        </select>
-                                    </div>
+                                    @if($isNewApp)
+                                        <input type="hidden" name="status" id="selectStatusAkhir" value="APPROVED">
+                                    @else
+                                        <div class="mb-2.5">
+                                            <label class="form-label fw-semibold small mb-1">Status Kelulusan</label>
+                                            <select name="status" id="selectStatusAkhir" class="form-select form-select-sm" required>
+                                                <option value="">-- Pilih Keputusan --</option>
+                                                <option value="APPROVED" {{ old('status', 'APPROVED') === 'APPROVED' ? 'selected' : '' }}>LULUS / SAHKAN PERMOHONAN</option>
+                                                <option value="REJECTED" {{ old('status') === 'REJECTED' ? 'selected' : '' }}>PULANGKAN UNTUK PEMBETULAN</option>
+                                            </select>
+                                        </div>
+                                    @endif
 
                                     @php
                                         $perluNoRujukan = !$application->isRevision() && empty($application->surau?->no_rujukan_jawi);
@@ -1235,23 +1296,32 @@
                                     @endif
 
                                     <div class="mb-3">
-                                        <label class="form-label fw-semibold small mb-1" id="labelCatatanZonAkhir" for="catatanZonAkhir">Laporan / Catatan Lawatan Tapak</label>
-                                        <textarea name="catatan_zon" id="catatanZonAkhir" class="form-control form-control-sm" rows="2" placeholder="Masukkan ulasan lawatan tapak atau sebab pembetulan...">{{ old('catatan_zon', 'Lawatan tapak telah dilaksanakan dan premis surau didapati mematuhi syarat yang ditetapkan.') }}</textarea>
+                                        <label class="form-label fw-semibold small mb-1" id="labelCatatanZonAkhir" for="catatanZonAkhir">
+                                            @if($isNewApp)
+                                                Hasil Lawatan Tapak <span class="text-danger">*</span>
+                                            @else
+                                                Laporan / Catatan Lawatan Tapak
+                                            @endif
+                                        </label>
+                                        <textarea name="catatan_zon" id="catatanZonAkhir" class="form-control form-control-sm @error('catatan_zon') is-invalid @enderror" rows="3" placeholder="{{ $isNewApp ? 'Masukkan hasil dan dapatan lawatan tapak...' : 'Masukkan ulasan lawatan tapak atau sebab pembetulan...' }}" {{ $isNewApp ? 'required' : '' }}>{{ $isNewApp ? old('catatan_zon') : old('catatan_zon', 'Lawatan tapak telah dilaksanakan dan premis surau didapati mematuhi syarat yang ditetapkan.') }}</textarea>
+                                        @error('catatan_zon')
+                                            <div class="invalid-feedback small">{{ $message }}</div>
+                                        @enderror
                                     </div>
 
                                     <details class="mb-3 small text-secondary bg-light rounded border p-2">
                                         <summary class="fw-semibold text-dark" style="cursor: pointer; font-size: 0.76rem;">
-                                            <i class="fa-solid fa-wand-magic-sparkles text-primary me-1"></i> Tindakan Automatik Selepas Lulus
+                                            <i class="fa-solid fa-wand-magic-sparkles text-primary me-1"></i> Tindakan Automatik Selepas Pengesahan
                                         </summary>
                                         <ul class="ps-3 mt-1.5 mb-0" style="font-size: 0.74rem;">
                                             <li>Surau didaftarkan ke direktori bersama No. Pendaftaran JAWI.</li>
                                             <li>Pemohon didaftarkan sebagai Pentadbir Surau.</li>
-                                            <li>E-mel kelulusan &amp; pautan pengaktifan akaun dihantar automatik.</li>
+                                            <li>E-mel pengesahan (CC Pentadbir Masjid) &amp; pautan pengaktifan akaun dihantar automatik.</li>
                                         </ul>
                                     </details>
 
                                     <button type="submit" class="btn btn-success btn-sm w-100 fw-bold py-2 shadow-sm" style="background-color:#15803d; border-color:#15803d;">
-                                        <i class="fa-solid fa-check-double me-1"></i> Simpan Keputusan Akhir
+                                        <i class="fa-solid fa-check-double me-1"></i> {{ $isNewApp ? 'Sahkan Permohonan' : 'Simpan Keputusan Akhir' }}
                                     </button>
                                 </form>
                             @endif
@@ -2636,10 +2706,12 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // =========================================================================
-    // SEMAKAN MAKLUMAT PERMOHONAN & DOKUMEN SOKONGAN (FASA 1)
+    // SEMAKAN MAKLUMAT PERMOHONAN, KARIAH MASJID & DOKUMEN SOKONGAN (FASA 1)
     // =========================================================================
+    const isNewApplicationJawi = @json(!$application->isRevision());
     const formSemakDokumen = document.getElementById('formSemakDokumen');
     if (formSemakDokumen) {
+        const selectKariahMasjid = document.getElementById('selectKariahMasjidJawi');
         const btnTandakanSemua = document.getElementById('btnTandakanSemuaDokumen');
         const chkDokumenList = Array.from(document.querySelectorAll('.chk-dokumen-sah'));
         const chkPengesahanMaklumat = document.getElementById('chkPengesahanMaklumat');
@@ -2660,6 +2732,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (btnSahkan) {
             btnSahkan.addEventListener('click', function () {
+                if (selectKariahMasjid && !selectKariahMasjid.value) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Tetapkan Kariah Masjid',
+                        text: 'Sila pilih Dalam Kariah Masjid bagi permohonan ini sebelum mengesahkan.',
+                        confirmButtonColor: '#0891b2'
+                    });
+                    selectKariahMasjid.focus();
+                    return;
+                }
+
                 const belumSemak = chkDokumenList.filter((c) => !c.checked);
                 if (chkDokumenList.length > 0 && belumSemak.length > 0) {
                     Swal.fire({
@@ -2681,14 +2764,20 @@ document.addEventListener('DOMContentLoaded', function () {
                     return;
                 }
 
+                const namaMasjidDipilih = selectKariahMasjid
+                    ? (selectKariahMasjid.options[selectKariahMasjid.selectedIndex]?.text || '')
+                    : '';
+
                 Swal.fire({
                     title: 'Sahkan Maklumat & Dokumen?',
-                    html: 'Semua maklumat permohonan dan dokumen sokongan telah disemak.<br><small class="text-muted">Selepas disahkan, penetapan temujanji lawatan tapak akan dibuka.</small>',
+                    html: isNewApplicationJawi
+                        ? `Semua maklumat permohonan dan dokumen sokongan telah disemak.<br><small class="text-muted">Permohonan akan ditetapkan di bawah <strong>${namaMasjidDipilih}</strong> dan dihantar kepada Pentadbir Masjid untuk sokongan (CC: Pemohon).</small>`
+                        : 'Semua maklumat permohonan dan dokumen sokongan telah disemak.<br><small class="text-muted">Selepas disahkan, penetapan temujanji lawatan tapak akan dibuka.</small>',
                     icon: 'question',
                     showCancelButton: true,
                     confirmButtonColor: '#15803d',
                     cancelButtonColor: '#6c757d',
-                    confirmButtonText: 'Ya, Sahkan',
+                    confirmButtonText: isNewApplicationJawi ? 'Ya, Sahkan & Hantar ke Masjid' : 'Ya, Sahkan',
                     cancelButtonText: 'Batal'
                 }).then((result) => {
                     if (result.isConfirmed) {
@@ -2744,7 +2833,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const defaultCatatanLulusZon = 'Lawatan tapak telah dilaksanakan dan premis surau didapati mematuhi syarat yang ditetapkan.';
 
     function selaraskanMedanNoRujukan() {
-        if (!selectStatusAkhir || !wrapNoRujukanJawi || !inputNoRujukanJawi) return;
+        if (isNewApplicationJawi || !selectStatusAkhir || !wrapNoRujukanJawi || !inputNoRujukanJawi) return;
         const isApprove = selectStatusAkhir.value === 'APPROVED';
         const isReject = selectStatusAkhir.value === 'REJECTED';
         wrapNoRujukanJawi.classList.toggle('d-none', !isApprove);
@@ -2772,7 +2861,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    if (selectStatusAkhir) {
+    if (selectStatusAkhir && selectStatusAkhir.tagName === 'SELECT') {
         selectStatusAkhir.addEventListener('change', selaraskanMedanNoRujukan);
         selaraskanMedanNoRujukan();
     }
@@ -2798,6 +2887,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 inputNoRujukanJawi.focus();
                 return;
             }
+            if (isNewApplicationJawi && !catatanZon) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Hasil Lawatan Tapak Diperlukan',
+                    text: 'Sila masukkan hasil dan dapatan lawatan tapak sebelum mengesahkan permohonan.',
+                    confirmButtonColor: '#15803d'
+                });
+                catatanZonAkhir?.focus();
+                return;
+            }
             if (status === 'REJECTED' && (!catatanZon || catatanZon === defaultCatatanLulusZon)) {
                 Swal.fire({
                     icon: 'warning',
@@ -2818,21 +2917,24 @@ document.addEventListener('DOMContentLoaded', function () {
                 : '';
 
             Swal.fire({
-                title: isApprove ? 'Luluskan Permohonan Surau?' : 'Pulangkan Permohonan untuk Pembetulan?',
+                title: isApprove ? 'Sahkan & Luluskan Permohonan Surau?' : 'Pulangkan Permohonan untuk Pembetulan?',
                 html: isApprove
-                    ? 'Adakah anda pasti mahu <strong>MELULUSKAN</strong> permohonan ini?<br><br>' +
+                    ? 'Adakah anda pasti mahu <strong>MENGESAHKAN &amp; MELULUSKAN</strong> permohonan ini?<br><br>' +
                       '<div class="text-start p-2 bg-light rounded small text-secondary">' +
                       infoNoRujukan +
                       '• Pemohon akan didaftarkan sebagai pengguna (Pentadbir Surau).<br>' +
-                      '• <strong>E-mel 1:</strong> Kelulusan dihantar kepada pemohon & CC kesemua pentadbir.<br>' +
-                      '• <strong>E-mel 2:</strong> Pautan pengaktifan dihantar kepada pemohon & BCC Pentadbir Sistem.' +
+                      (isNewApplicationJawi
+                          ? '• <strong>E-mel 1:</strong> Pengesahan &amp; hasil lawatan dihantar kepada Pemohon (CC: Pentadbir Masjid).<br>' +
+                            '• <strong>E-mel 2:</strong> Pautan pengaktifan akaun dihantar kepada Pemohon.'
+                          : '• <strong>E-mel 1:</strong> Kelulusan dihantar kepada pemohon &amp; CC kesemua pentadbir.<br>' +
+                            '• <strong>E-mel 2:</strong> Pautan pengaktifan dihantar kepada pemohon &amp; BCC Pentadbir Sistem.') +
                       '</div>'
                     : 'Permohonan akan <strong>DIPULANGKAN UNTUK PEMBETULAN</strong> berserta pautan e-mel kepada pemohon. Selepas dibetulkan, ia akan dihantar terus semula kepada JAWI.',
                 icon: isApprove ? 'question' : 'warning',
                 showCancelButton: true,
                 confirmButtonColor: isApprove ? '#15803d' : '#d97706',
                 cancelButtonColor: '#6c757d',
-                confirmButtonText: isApprove ? 'Ya, Luluskan & Hantar E-Mel' : 'Ya, Pulangkan & Hantar E-Mel',
+                confirmButtonText: isApprove ? 'Ya, Sahkan & Hantar E-Mel' : 'Ya, Pulangkan & Hantar E-Mel',
                 cancelButtonText: 'Batal'
             }).then((result) => {
                 if (result.isConfirmed) formKeputusanAkhir.submit();

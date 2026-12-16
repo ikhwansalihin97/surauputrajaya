@@ -71,8 +71,20 @@ class PertukaranPentadbirService
 
             $akaun  = User::whereRaw('LOWER(email) = ?', [$email])->first();
             $baharu = !$akaun;
-            if ($akaun && !$akaun->is_active) {
-                $akaun->update(['is_active' => true]);
+            if ($akaun) {
+                $ralatKonflik = User::semakKonflikIcEmel($ajk->ic_no, $email);
+                if ($ralatKonflik !== null) {
+                    throw ValidationException::withMessages(['calon' => $ralatKonflik]);
+                }
+                if (!$akaun->is_active) {
+                    $akaun->update(['is_active' => true]);
+                }
+                if (blank($akaun->no_kad_pengenalan)) {
+                    $icCalon = preg_replace('/\D+/', '', (string) $ajk->ic_no);
+                    if (strlen($icCalon) === 12 && !User::whereRaw("REPLACE(COALESCE(no_kad_pengenalan, ''), '-', '') = ?", [$icCalon])->exists()) {
+                        $akaun->update(['no_kad_pengenalan' => $icCalon]);
+                    }
+                }
             }
             $akaun ??= $this->ciptaAkaun($ajk, $email, $surauUserJawatan);
 
@@ -285,9 +297,14 @@ class PertukaranPentadbirService
     /** Akaun baharu (tanpa peranan) untuk calon yang belum berdaftar; diaktifkan melalui pautan e-mel */
     private function ciptaAkaun(SurauCommittee $ajk, string $email, ?string $jawatanFallback = null): User
     {
+        $ralatKonflik = User::semakKonflikIcEmel($ajk->ic_no, $email);
+        if ($ralatKonflik !== null) {
+            throw ValidationException::withMessages(['calon' => $ralatKonflik]);
+        }
+
         $ic = preg_replace('/\D+/', '', (string) $ajk->ic_no);
         $icBolehGuna = strlen($ic) === 12
-            && !User::whereRaw("REPLACE(no_kad_pengenalan, '-', '') = ?", [$ic])->exists();
+            && !User::whereRaw("REPLACE(COALESCE(no_kad_pengenalan, ''), '-', '') = ?", [$ic])->exists();
 
         return User::create([
             'name'                => $ajk->nama,

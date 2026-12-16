@@ -7,12 +7,15 @@ use App\Models\Application;
 use App\Models\ApplicationMeetingMinutes;
 use App\Models\ApplicationConfirmation;
 use App\Models\ApplicationAppointment;
+use App\Models\EmailLog;
+use App\Models\Masjid;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 use App\Mail\MinitMesyuaratDitolakMail;
+use App\Mail\PermohonanDisahkanJawiMail;
 use App\Mail\PermohonanDitolakJawiMail;
 use App\Mail\TemujanjiLawatanTapakMail;
 use App\Services\PermohonanPdfBuilder;
@@ -71,26 +74,60 @@ class PengesahanController extends Controller
         |--------------------------------------------------------------------------
         | FILTER PERINGKAT TINDAKAN (JAWI / MENUNGGU MASJID)
         |--------------------------------------------------------------------------
+        | Permohonan Baharu: JAWI (Fasa 1) -> Masjid (Sokongan) -> JAWI (Fasa 2 & 3)
+        | Permohonan Kemaskini: Masjid -> JAWI (Fasa 1, 2 & 3)
         */
+        $scopePerluTindakanJawi = function ($q) {
+            $q->whereNotIn('status', ['APPROVED', 'REJECTED'])
+                ->where(function ($sub) {
+                    // Permohonan Baharu: menunggu semakan awal JAWI ATAU sudah disokong Masjid
+                    $sub->where(function ($baru) {
+                        $baru->where(function ($j) {
+                            $j->whereNull('jenis')->orWhere('jenis', '!=', 'KEMASKINI');
+                        })->where(function ($stage) {
+                            $stage->whereDoesntHave('jawiConfirmation', fn ($c) => $c->whereIn('status', ['APPROVED', 'DISAHKAN']))
+                                ->orWhereHas('masjidConfirmation', fn ($c) => $c->whereIn('status', ['APPROVED', 'DISAHKAN']));
+                        });
+                    })
+                    // Permohonan Kemaskini: menunggu JAWI selepas disokong Masjid
+                    ->orWhere(function ($rev) {
+                        $rev->where('jenis', 'KEMASKINI')
+                            ->whereHas('masjidConfirmation', fn ($c) => $c->whereIn('status', ['APPROVED', 'DISAHKAN']));
+                    });
+                });
+        };
+
+        $scopeMenungguMasjid = function ($q) {
+            $q->where(function ($sub) {
+                // Permohonan Baharu: sudah disahkan Fasa 1 JAWI, menunggu sokongan Masjid
+                $sub->where(function ($baru) {
+                    $baru->where(function ($j) {
+                        $j->whereNull('jenis')->orWhere('jenis', '!=', 'KEMASKINI');
+                    })
+                        ->whereNotIn('status', ['APPROVED', 'REJECTED'])
+                        ->whereHas('jawiConfirmation', fn ($c) => $c->whereIn('status', ['APPROVED', 'DISAHKAN']))
+                        ->whereDoesntHave('masjidConfirmation', fn ($c) => $c->whereIn('status', ['APPROVED', 'DISAHKAN']));
+                })
+                // Permohonan Kemaskini: menunggu sokongan awal Masjid
+                ->orWhere(function ($rev) {
+                    $rev->where('jenis', 'KEMASKINI')
+                        ->where('status', '!=', 'APPROVED')
+                        ->whereDoesntHave('masjidConfirmation', fn ($c) => $c->whereIn('status', ['APPROVED', 'DISAHKAN']));
+                });
+            });
+        };
+
         $peringkat = strtoupper(trim((string) $request->input('peringkat', '')));
         if ($peringkat === 'JAWI') {
-            $query->whereHas('masjidConfirmation', function ($q) {
-                $q->whereIn('status', ['APPROVED', 'DISAHKAN']);
-            })->whereNotIn('status', ['APPROVED', 'REJECTED']);
+            $scopePerluTindakanJawi($query);
         } elseif ($peringkat === 'MASJID') {
-            $query->whereDoesntHave('masjidConfirmation', function ($q) {
-                $q->whereIn('status', ['APPROVED', 'DISAHKAN']);
-            })->where('status', '!=', 'APPROVED');
+            $scopeMenungguMasjid($query);
         }
 
         $kiraanPeringkat = [
             'semua'  => Application::count(),
-            'jawi'   => Application::whereHas('masjidConfirmation', fn ($q) => $q->whereIn('status', ['APPROVED', 'DISAHKAN']))
-                ->whereNotIn('status', ['APPROVED', 'REJECTED'])
-                ->count(),
-            'masjid' => Application::whereDoesntHave('masjidConfirmation', fn ($q) => $q->whereIn('status', ['APPROVED', 'DISAHKAN']))
-                ->where('status', '!=', 'APPROVED')
-                ->count(),
+            'jawi'   => Application::where($scopePerluTindakanJawi)->count(),
+            'masjid' => Application::where($scopeMenungguMasjid)->count(),
         ];
 
 
@@ -139,9 +176,19 @@ class PengesahanController extends Controller
 
         $cadanganNoRujukanJawi = \App\Models\Surau::cadanganNoRujukanJawi();
 
+        $senaraiMasjid = Masjid::query()
+            ->where('is_active', true)
+            ->whereHas('users', function ($query) {
+                $query->whereHas('roles', fn ($rq) => $rq->where('slug', 'masjid'))
+                    ->whereDoesntHave('roles', fn ($rq) => $rq->where('slug', 'admin'))
+                    ->where('is_active', true);
+            })
+            ->orderBy('nama_masjid')
+            ->get();
+
         return view(
             'admin.jawi.pengesahan.show',
-            compact('application', 'cadanganNoRujukanJawi')
+            compact('application', 'cadanganNoRujukanJawi', 'senaraiMasjid')
         );
     }
 
@@ -405,9 +452,11 @@ class PengesahanController extends Controller
             abort(403, 'Anda tidak mempunyai peranan sebagai Pentadbir JAWI.');
         }
 
-        $application = Application::with(['documents', 'masjidConfirmation', 'jawiConfirmation', 'zonConfirmation'])->findOrFail($id);
+        $application = Application::with(['documents', 'masjid', 'masjidConfirmation', 'jawiConfirmation', 'zonConfirmation'])->findOrFail($id);
 
-        if ($application->masjidConfirmation?->status !== 'APPROVED') {
+        // Bagi permohonan KEMASKINI sahaja, semakan JAWI masih menunggu sokongan Masjid terlebih dahulu.
+        // Bagi PERMOHONAN BAHARU, JAWI membuat semakan & penetapan kariah terlebih dahulu sebelum dihantar ke Masjid.
+        if ($application->isRevision() && $application->masjidConfirmation?->status !== 'APPROVED') {
             return back()->with('error', 'Semakan JAWI hanya boleh dilakukan selepas Pentadbir Masjid Kariah mengesahkan dan menyokong permohonan ini.');
         }
 
@@ -426,15 +475,23 @@ class PengesahanController extends Controller
             return back()->with('error', 'Permohonan ini telah dipulangkan kepada pemohon untuk pembetulan dan sedang menunggu penghantaran semula.');
         }
 
-        $data = $request->validate([
+        $rules = [
             'keputusan'           => ['required', 'in:APPROVED,REJECTED'],
             'catatan_jawi'        => ['required_if:keputusan,REJECTED', 'nullable', 'string', 'max:1000'],
             'dokumen_sah'         => ['nullable', 'array'],
             'dokumen_sah.*'       => ['integer'],
             'pengesahan_maklumat' => ['required_if:keputusan,APPROVED', 'accepted_if:keputusan,APPROVED'],
-        ], [
+        ];
+
+        if (!$application->isRevision()) {
+            $rules['masjid_id'] = ['required_if:keputusan,APPROVED', 'nullable', 'exists:masjids,id'];
+        }
+
+        $data = $request->validate($rules, [
             'keputusan.required'           => 'Sila pilih keputusan semakan.',
-            'catatan_jawi.required_if'     => 'Sila nyatakan sebab / catatan penolakan permohonan.',
+            'masjid_id.required_if'        => 'Sila tentukan Kariah Masjid bagi permohonan ini sebelum mengesahkan.',
+            'masjid_id.exists'             => 'Kariah Masjid yang dipilih tidak sah.',
+            'catatan_jawi.required_if'     => 'Sila nyatakan sebab / catatan pemulangan permohonan.',
             'pengesahan_maklumat.*'        => 'Sila tandakan pengesahan bahawa maklumat permohonan dan dokumen sokongan telah disemak.',
         ]);
 
@@ -445,6 +502,19 @@ class PengesahanController extends Controller
             return back()
                 ->withInput()
                 ->with('error', 'Sila semak dan tandakan kesemua dokumen sokongan yang dimuat naik sebelum mengesahkan.');
+        }
+
+        $masjidDipilih = null;
+        if ($data['keputusan'] === 'APPROVED' && !$application->isRevision()) {
+            $masjidDipilih = Masjid::where('id', $data['masjid_id'])
+                ->where('is_active', true)
+                ->first();
+
+            if (!$masjidDipilih) {
+                return back()
+                    ->withInput()
+                    ->with('error', 'Kariah Masjid yang dipilih tidak aktif atau tidak ditemui.');
+            }
         }
 
         // Simpan status semakan bagi setiap dokumen sokongan
@@ -470,21 +540,68 @@ class PengesahanController extends Controller
         );
 
         if ($data['keputusan'] === 'APPROVED') {
+            if (!$application->isRevision() && $masjidDipilih) {
+                $application->update([
+                    'masjid_id'     => $masjidDipilih->id,
+                    'kariah_masjid' => $masjidDipilih->nama_masjid,
+                    'status'        => 'PENDING',
+                ]);
+                $application->load('masjid');
+
+                // Langkah 3: Hantar ke Pentadbir Masjid untuk sokongan (TO: Pentadbir Masjid, CC: Pemohon)
+                $masjidEmails = $application->masjidAdminEmails();
+                $pemohonEmail = (!empty($application->pemohon_email) && filter_var($application->pemohon_email, FILTER_VALIDATE_EMAIL))
+                    ? $application->pemohon_email
+                    : null;
+                $ccEmails = $pemohonEmail ? [$pemohonEmail] : [];
+                $subject = 'Permohonan Menunggu Sokongan Pentadbir Masjid - ' . $application->reference_no;
+
+                try {
+                    if (empty($masjidEmails)) {
+                        throw new \Exception('Tiada Pentadbir Masjid aktif ditemui untuk masjid ID: ' . $masjidDipilih->id);
+                    }
+
+                    $mail = Mail::to($masjidEmails);
+                    if (!empty($ccEmails)) {
+                        $mail->cc($ccEmails);
+                    }
+                    $mail->send(new PermohonanDisahkanJawiMail($application));
+
+                    EmailLog::create([
+                        'application_id' => $application->id,
+                        'mail_type'      => 'JAWI_SEMAKAN_LENGKAP',
+                        'to_email'       => json_encode($masjidEmails),
+                        'cc_email'       => !empty($ccEmails) ? json_encode($ccEmails) : null,
+                        'bcc_email'      => null,
+                        'subject'        => $subject,
+                        'status'         => 'SENT',
+                        'sent_at'        => now(),
+                    ]);
+                } catch (\Exception $e) {
+                    EmailLog::create([
+                        'application_id' => $application->id,
+                        'mail_type'      => 'JAWI_SEMAKAN_LENGKAP',
+                        'to_email'       => json_encode($masjidEmails),
+                        'cc_email'       => !empty($ccEmails) ? json_encode($ccEmails) : null,
+                        'bcc_email'      => null,
+                        'subject'        => $subject,
+                        'status'         => 'FAILED',
+                        'error_message'  => $e->getMessage(),
+                        'sent_at'        => null,
+                    ]);
+                    \Illuminate\Support\Facades\Log::error('Gagal hantar email JAWI ke Pentadbir Masjid: ' . $e->getMessage());
+                }
+
+                return back()->with('success', 'Maklumat permohonan, kariah masjid (' . $masjidDipilih->nama_masjid . ') dan dokumen sokongan berjaya disahkan. Permohonan telah dihantar kepada Pentadbir Masjid untuk sokongan.');
+            }
+
             $application->update(['status' => 'PENDING']);
 
             return back()->with('success', 'Maklumat permohonan dan dokumen sokongan berjaya disahkan. Anda kini boleh menetapkan temujanji lawatan tapak.');
         }
 
+        // Langkah 2a: Pulangkan kepada pemohon untuk pembetulan (TO: Pemohon)
         $application->update(['status' => 'REJECTED']);
-
-        $adminEmails = User::whereHas('roles', fn ($q) => $q->where('slug', 'admin'))
-            ->where('is_active', true)
-            ->whereNotNull('email')
-            ->pluck('email')
-            ->filter(fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL))
-            ->unique()
-            ->values()
-            ->toArray();
 
         $pemohonEmail = (!empty($application->pemohon_email) && filter_var($application->pemohon_email, FILTER_VALIDATE_EMAIL))
             ? $application->pemohon_email
@@ -492,20 +609,55 @@ class PengesahanController extends Controller
 
         $pembetulanUrl = Application::correctionSignedUrl($application->id);
         $application->load(['confirmations', 'jawiConfirmation', 'masjid']);
+        $subjectTolak = 'Permohonan Dipulangkan untuk Pembetulan (JAWI) - ' . $application->reference_no;
+
+        $ccEmails = [];
+        if ($application->isRevision()) {
+            $ccEmails = User::whereHas('roles', fn ($q) => $q->where('slug', 'admin'))
+                ->where('is_active', true)
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter(fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL))
+                ->unique()
+                ->values()
+                ->toArray();
+        }
 
         try {
             if ($pemohonEmail) {
                 $mail = Mail::to($pemohonEmail);
-                if (!empty($adminEmails)) {
-                    $mail->cc($adminEmails);
+                if (!empty($ccEmails)) {
+                    $mail->cc($ccEmails);
                 }
                 $mail->send(new PermohonanDitolakJawiMail($application, $pembetulanUrl));
+
+                EmailLog::create([
+                    'application_id' => $application->id,
+                    'mail_type'      => 'JAWI_PULANG_PEMBETULAN',
+                    'to_email'       => json_encode([$pemohonEmail]),
+                    'cc_email'       => !empty($ccEmails) ? json_encode($ccEmails) : null,
+                    'bcc_email'      => null,
+                    'subject'        => $subjectTolak,
+                    'status'         => 'SENT',
+                    'sent_at'        => now(),
+                ]);
             }
         } catch (\Exception $e) {
+            EmailLog::create([
+                'application_id' => $application->id,
+                'mail_type'      => 'JAWI_PULANG_PEMBETULAN',
+                'to_email'       => json_encode($pemohonEmail ? [$pemohonEmail] : []),
+                'cc_email'       => !empty($ccEmails) ? json_encode($ccEmails) : null,
+                'bcc_email'      => null,
+                'subject'        => $subjectTolak,
+                'status'         => 'FAILED',
+                'error_message'  => $e->getMessage(),
+                'sent_at'        => null,
+            ]);
             \Illuminate\Support\Facades\Log::error('Gagal hantar email JAWI Tolak: ' . $e->getMessage());
         }
 
-        return back()->with('success', 'Permohonan telah dipulangkan kepada pemohon untuk pembetulan (Fasa 1) dan dimaklumkan melalui e-mel.');
+        return back()->with('success', 'Permohonan telah dipulangkan kepada pemohon untuk pembetulan dan dimaklumkan melalui e-mel.');
     }
 
     /**
@@ -732,19 +884,32 @@ class PengesahanController extends Controller
      */
     public function keputusanAkhir(Request $request, $id)
     {
-        $application = Application::with(['appointments', 'meetingMinutes', 'jawiConfirmation', 'zonConfirmation', 'surau'])->findOrFail($id);
+        $application = Application::with(['appointments', 'meetingMinutes', 'masjidConfirmation', 'jawiConfirmation', 'zonConfirmation', 'surau'])->findOrFail($id);
 
         if ($application->jawiConfirmation?->status !== 'APPROVED') {
             return back()->with('error', 'Sila semak dan sahkan Maklumat Permohonan & Dokumen Sokongan terlebih dahulu.');
         }
 
+        if ($application->masjidConfirmation?->status !== 'APPROVED') {
+            return back()->with('error', 'Keputusan akhir hanya boleh dibuat selepas Pentadbir Masjid Kariah menyokong permohonan ini.');
+        }
+
         $perluNoRujukan = !$application->isRevision() && empty($application->surau?->no_rujukan_jawi);
 
-        $rules = [
-            'status'             => 'required|in:APPROVED,REJECTED',
-            'catatan_zon'        => ['required_if:status,REJECTED', 'nullable', 'string', 'max:2000'],
-            'pengesahan_lawatan' => 'required_if:status,APPROVED|accepted_if:status,APPROVED',
-        ];
+        if (!$application->isRevision()) {
+            // Permohonan baharu: selepas lawatan tapak hanya ada pengesahan (tiada pemulangan) & hasil lawatan wajib diisi
+            $rules = [
+                'status'             => 'required|in:APPROVED',
+                'catatan_zon'        => ['required', 'string', 'max:2000'],
+                'pengesahan_lawatan' => 'required|accepted',
+            ];
+        } else {
+            $rules = [
+                'status'             => 'required|in:APPROVED,REJECTED',
+                'catatan_zon'        => ['required_if:status,REJECTED', 'nullable', 'string', 'max:2000'],
+                'pengesahan_lawatan' => 'required_if:status,APPROVED|accepted_if:status,APPROVED',
+            ];
+        }
 
         if ($request->input('status') === 'APPROVED' && $perluNoRujukan) {
             $rules['no_rujukan_jawi'] = ['required', 'string', 'max:100', 'unique:suraus,no_rujukan_jawi'];
@@ -753,6 +918,8 @@ class PengesahanController extends Controller
         }
 
         $request->validate($rules, [
+            'status.in'                => 'Selepas lawatan tapak, hanya pengesahan permohonan dibenarkan.',
+            'catatan_zon.required'     => 'Sila masukkan hasil lawatan tapak sebelum mengesahkan permohonan.',
             'catatan_zon.required_if'  => 'Sila nyatakan sebab / perkara yang perlu dibetulkan sebelum memulangkan permohonan.',
             'pengesahan_lawatan.*'     => 'Sila sahkan bahawa lawatan tapak telah selesai dijalankan.',
             'no_rujukan_jawi.required' => 'No. pendaftaran / rujukan JAWI wajib diisi bagi kelulusan pendaftaran surau baharu.',
@@ -793,7 +960,7 @@ class PengesahanController extends Controller
             'catatan'          => 'nullable|string|max:1000',
         ]);
 
-        $application = Application::with(['jawiConfirmation', 'zonConfirmation', 'appointment'])->findOrFail($id);
+        $application = Application::with(['masjidConfirmation', 'jawiConfirmation', 'zonConfirmation', 'appointment'])->findOrFail($id);
 
         if ($application->jawiConfirmation?->status !== 'APPROVED') {
             return back()->with(
@@ -802,13 +969,19 @@ class PengesahanController extends Controller
             );
         }
 
+        if ($application->masjidConfirmation?->status !== 'APPROVED') {
+            return back()->with(
+                'error',
+                'Temujanji lawatan tapak hanya boleh ditetapkan selepas Pentadbir Masjid Kariah menyokong permohonan ini.'
+            );
+        }
+
         /*
         |--------------------------------------------------------------------------
-        | SEMAKAN PENGESAHAN ZON
+        | SEMAKAN PENGESAHAN AKHIR
         |--------------------------------------------------------------------------
-        | Selagi keputusan akhir belum dibuat (APPROVED / REJECTED),
-        | pentadbir JAWI boleh menetapkan/kemaskini temujanji baru.
-        |
+        | Selagi keputusan akhir belum disahkan, Pentadbir JAWI boleh
+        | menetapkan atau menjadualkan semula temujanji baharu.
         */
         $zonConfirmation = $application->zonConfirmation;
         if (
@@ -842,41 +1015,36 @@ class PengesahanController extends Controller
         |--------------------------------------------------------------------------
         | HANTAR EMAIL PEMAKLUMAN TEMUJANJI
         |--------------------------------------------------------------------------
-        | TO : Pemohon
-        | CC : Pentadbir Sistem & Pentadbir JAWI
-        |
+        | Permohonan Baharu -> TO: Pemohon, CC: Pentadbir Masjid kariah berkaitan
+        | Permohonan Kemaskini -> TO: Pemohon, CC: Pentadbir Sistem & JAWI
         */
         $pemohonEmail = (!empty($application->pemohon_email) && filter_var($application->pemohon_email, FILTER_VALIDATE_EMAIL))
             ? $application->pemohon_email : null;
 
         $toEmails = $pemohonEmail ? [$pemohonEmail] : [];
 
-        $adminEmails = User::whereHas('roles', function ($q) {
-            $q->where('slug', 'admin');
-        })
-            ->where('is_active', true)
-            ->whereNotNull('email')
-            ->pluck('email')
-            ->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))
-            ->unique()->values()->toArray();
+        if (!$application->isRevision()) {
+            $ccEmails = array_values(array_diff($application->masjidAdminEmails(), $toEmails));
+        } else {
+            $adminEmails = User::whereHas('roles', fn ($q) => $q->where('slug', 'admin'))
+                ->where('is_active', true)
+                ->whereNotNull('email')
+                ->pluck('email')
+                ->filter(fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL))
+                ->unique()->values()->toArray();
 
-        $jawiEmails = User::whereHas('roles', function ($q) {
-            $q->where('slug', 'jawi');
-        })
-            ->where('is_active', true)
-            ->whereNotNull('email')
-            ->pluck('email')
-            ->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))
-            ->unique()->values()->toArray();
+            $jawiEmails = Application::jawiAdminEmails();
+            if (Auth::check() && filter_var(Auth::user()->email, FILTER_VALIDATE_EMAIL)) {
+                $jawiEmails[] = Auth::user()->email;
+            }
 
-        if (Auth::check() && filter_var(Auth::user()->email, FILTER_VALIDATE_EMAIL)) {
-            $jawiEmails[] = Auth::user()->email;
+            $ccEmails = array_values(array_diff(array_unique(array_filter(array_merge(
+                $adminEmails,
+                $jawiEmails
+            ))), $toEmails));
         }
 
-        $ccEmails = array_values(array_diff(array_unique(array_filter(array_merge(
-            $adminEmails,
-            $jawiEmails
-        ))), $toEmails));
+        $subjectTemujanji = 'Temujanji Lawatan Tapak Permohonan Surau - ' . $application->reference_no;
 
         try {
             if (!empty($toEmails)) {
@@ -885,14 +1053,38 @@ class PengesahanController extends Controller
                     $mail->cc($ccEmails);
                 }
                 $mail->send(new TemujanjiLawatanTapakMail($application, $appointment));
+
+                EmailLog::create([
+                    'application_id' => $application->id,
+                    'mail_type'      => 'TEMUJANJI_LAWATAN',
+                    'to_email'       => json_encode($toEmails),
+                    'cc_email'       => !empty($ccEmails) ? json_encode($ccEmails) : null,
+                    'bcc_email'      => null,
+                    'subject'        => $subjectTemujanji,
+                    'status'         => 'SENT',
+                    'sent_at'        => now(),
+                ]);
             }
         } catch (\Exception $e) {
+            EmailLog::create([
+                'application_id' => $application->id,
+                'mail_type'      => 'TEMUJANJI_LAWATAN',
+                'to_email'       => json_encode($toEmails),
+                'cc_email'       => !empty($ccEmails) ? json_encode($ccEmails) : null,
+                'bcc_email'      => null,
+                'subject'        => $subjectTemujanji,
+                'status'         => 'FAILED',
+                'error_message'  => $e->getMessage(),
+                'sent_at'        => null,
+            ]);
             \Illuminate\Support\Facades\Log::error('Gagal hantar email Temujanji: ' . $e->getMessage());
         }
 
         return back()->with(
             'success',
-            'Temujanji lawatan tapak telah berjaya ditetapkan! E-mel pemakluman telah dihantar kepada Pemohon, Pentadbir Sistem, dan Pentadbir JAWI.'
+            !$application->isRevision()
+                ? 'Temujanji lawatan tapak telah berjaya ditetapkan! E-mel pemakluman telah dihantar kepada Pemohon dan CC kepada Pentadbir Masjid.'
+                : 'Temujanji lawatan tapak telah berjaya ditetapkan! E-mel pemakluman telah dihantar kepada Pemohon, Pentadbir Sistem, dan Pentadbir JAWI.'
         );
     }
 }

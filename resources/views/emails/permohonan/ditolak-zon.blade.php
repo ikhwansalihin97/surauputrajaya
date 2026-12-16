@@ -13,7 +13,7 @@
                     <!-- HEADER -->
                     <tr>
                         <td style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%); padding:28px 30px; text-align:center; color:#ffffff;">
-                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN E-SURAU JAWI</div>
+                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN SURAU JUMAAT DAN SURAU KOMUNITI JAWI PUTRAJAYA</div>
                             <h2 style="margin:0; font-size:22px; font-weight:bold; color:#ffffff;">Permohonan Dipulangkan untuk Pembetulan</h2>
                             <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">Peringkat Keputusan Akhir JAWI (Fasa 3)</div>
                         </td>
@@ -60,7 +60,7 @@
 
                             <!-- CTA BUTTON -->
                             <div style="text-align:center; margin:30px 0;">
-                                <a href="{{ $pembetulanUrl ?? route('permohonan.semak', ['reference_no' => $application->reference_no]) }}" style="background-color:#d97706; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(217,119,6,0.25);">
+                                <a href="{{ $pembetulanUrl ?? route('permohonan.semak') }}" style="background-color:#d97706; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(217,119,6,0.25);">
                                     Betulkan &amp; Hantar Semula Permohonan &rarr;
                                 </a>
                             </div>
@@ -76,7 +76,7 @@
                     <!-- FOOTER -->
                     <tr>
                         <td style="background-color:#f8fafc; padding:16px 30px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;">
-                            E-mel ini dijana secara automatik oleh <strong>Sistem e-Surau JAWI</strong>.<br>
+                            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.<br>
                             Sila jangan balas e-mel ini.
                         </td>
                     </tr>

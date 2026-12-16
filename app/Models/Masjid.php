@@ -34,6 +34,14 @@ class Masjid extends Model
     }
 
     /**
+     * Surau rasmi berdaftar dalam kariah masjid
+     */
+    public function suraus(): HasMany
+    {
+        return $this->hasMany(Surau::class, 'masjid_id');
+    }
+
+    /**
      * Permohonan surau dalam kariah masjid
      */
     public function applications(): HasMany

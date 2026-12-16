@@ -183,6 +183,20 @@ class JawatankuasaController extends Controller
             return back()->withInput()->with('error', 'No. K/P (' . $duplikasiIc->implode(', ') . ') didaftarkan untuk lebih daripada satu jawatan. Sila pastikan setiap AJK adalah individu yang berbeza.');
         }
 
+        $senaraiEmel = $rows->pluck('email')->map(fn ($e) => strtolower(trim((string) $e)))->filter();
+        $duplikasiEmel = $senaraiEmel->duplicates()->unique();
+        if ($duplikasiEmel->isNotEmpty()) {
+            return back()->withInput()->with('error', 'Alamat e-mel (' . $duplikasiEmel->implode(', ') . ') didaftarkan untuk lebih daripada satu jawatan. Sila pastikan setiap AJK menggunakan e-mel tersendiri.');
+        }
+
+        // Semakan: Elakkan pertindihan No. K/P <-> E-mel dengan akaun pengguna sedia ada dalam pangkalan data
+        foreach ($rows as $row) {
+            $ralatKonflik = \App\Models\User::semakKonflikIcEmel($row['ic_no'] ?? null, $row['email'] ?? null);
+            if ($ralatKonflik !== null) {
+                return back()->withInput()->with('error', "{$row['jawatan']} ({$row['nama']}): {$ralatKonflik}");
+            }
+        }
+
         // Semakan: Hanya yang hadir ke mesyuarat Bil. 1 boleh dilantik sebagai AJK
         if ($bil1 && $bil1->kehadiran()->exists()) {
             $kehadiranNama = $bil1->kehadiran()->pluck('nama')->map(fn ($n) => mb_strtolower(trim($n)))->all();

@@ -13,9 +13,9 @@
                     <!-- HEADER -->
                     <tr>
                         <td style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%); padding:28px 30px; text-align:center; color:#ffffff;">
-                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN E-SURAU JAWI</div>
+                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN SURAU JUMAAT DAN SURAU KOMUNITI JAWI PUTRAJAYA</div>
                             <h2 style="margin:0; font-size:22px; font-weight:bold; color:#ffffff;">{{ !empty($isResubmission) ? 'Pembetulan Permohonan Dihantar Semula' : ($application->isRevision() ? 'Permohonan Kemaskini Maklumat Surau' : 'Permohonan Pendaftaran Surau Baharu') }}</h2>
-                            <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">Menunggu Semakan &amp; Pengesahan Pentadbir Masjid</div>
+                            <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">{{ $application->isRevision() ? 'Menunggu Semakan & Pengesahan Pentadbir Masjid' : 'Menunggu Semakan & Penetapan Kariah Pentadbir JAWI' }}</div>
                         </td>
                     </tr>
 
@@ -23,8 +23,13 @@
                     <tr>
                         <td style="padding:30px;">
                             <p style="margin-top:0;">Assalamu'alaikum WBT dan Salam Sejahtera,</p>
-                            <p>Tuan/Puan <strong>Pentadbir Masjid / Imam Kariah</strong>,</p>
-                            <p>Dimaklumkan bahawa {{ !empty($isResubmission) ? 'pembetulan permohonan pendaftaran surau yang dipulangkan sebelum ini telah dikemaskini dan dihantar semula oleh pemohon' : ($application->isRevision() ? 'permohonan kemaskini maklumat bagi surau berdaftar' : 'permohonan pendaftaran surau baharu') . ' berikut telah berjaya dihantar oleh pemohon' }} dan kini <strong>memerlukan semakan serta pengesahan</strong> daripada pihak Pentadbir Masjid di bawah kariah anda:</p>
+                            @if($application->isRevision())
+                                <p>Tuan/Puan <strong>Pentadbir Masjid / Imam Kariah</strong>,</p>
+                                <p>Dimaklumkan bahawa {{ !empty($isResubmission) ? 'pembetulan permohonan pendaftaran surau yang dipulangkan sebelum ini telah dikemaskini dan dihantar semula oleh pemohon' : 'permohonan kemaskini maklumat bagi surau berdaftar berikut telah berjaya dihantar oleh pemohon' }} dan kini <strong>memerlukan semakan serta pengesahan</strong> daripada pihak Pentadbir Masjid di bawah kariah anda:</p>
+                            @else
+                                <p>Tuan/Puan <strong>Pentadbir JAWI</strong>,</p>
+                                <p>Dimaklumkan bahawa permohonan pendaftaran surau baharu berikut telah berjaya dihantar oleh pemohon dan kini <strong>memerlukan semakan maklumat, pengesahan dokumen sokongan serta penetapan Kariah Masjid</strong> oleh pihak Pentadbir JAWI:</p>
+                            @endif
 
                             <!-- SUMMARY TABLE -->
                             <table width="100%" cellpadding="10" cellspacing="0" style="border-collapse:collapse; margin:20px 0; font-size:14px; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">
@@ -42,7 +47,7 @@
                                 </tr>
                                 <tr style="border-bottom:1px solid #e2e8f0;">
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Kariah Masjid</td>
-                                    <td>{{ $application->masjid?->nama_masjid ?? $application->kariah_masjid }}</td>
+                                    <td>{{ $application->masjid?->nama_masjid ?? $application->kariah_masjid ?? 'Belum ditetapkan (untuk penetapan JAWI)' }}</td>
                                 </tr>
                                 <tr style="border-bottom:1px solid #e2e8f0;">
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Nama Pemohon Utama</td>
@@ -58,16 +63,16 @@
                                 </tr>
                                 <tr>
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Status Semasa</td>
-                                    <td><span style="background-color:#fef3c7; color:#92400e; padding:4px 12px; border-radius:6px; font-weight:700; font-size:12px; border:1px solid #fcd34d;">MENUNGGU PENGESAHAN MASJID</span></td>
+                                    <td><span style="background-color:#fef3c7; color:#92400e; padding:4px 12px; border-radius:6px; font-weight:700; font-size:12px; border:1px solid #fcd34d;">{{ $application->isRevision() ? 'MENUNGGU PENGESAHAN MASJID' : 'MENUNGGU SEMAKAN JAWI' }}</span></td>
                                 </tr>
                             </table>
 
-                            <p>Sila log masuk ke <strong>Sistem Pengurusan e-Surau JAWI</strong> untuk menyemak maklumat lengkap permohonan, dokumen sokongan, dan membuat pengesahan kariah.</p>
+                            <p>Sila log masuk ke <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong> untuk menyemak maklumat lengkap permohonan{{ $application->isRevision() ? ', dokumen sokongan, dan membuat pengesahan kariah.' : ', dokumen sokongan, dan menetapkan Kariah Masjid.' }}</p>
 
                             <!-- CTA BUTTON -->
                             <div style="text-align:center; margin:30px 0;">
-                                <a href="{{ route('login') }}" style="background-color:#1e40af; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
-                                    Log Masuk Sistem &rarr;
+                                <a href="{{ $application->isRevision() ? route('login') : route('admin.jawi.pengesahan.show', $application->id) }}" style="background-color:#1e40af; color:#ffffff; padding:13px 32px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:15px; display:inline-block; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
+                                    {{ $application->isRevision() ? 'Log Masuk Sistem →' : 'Semak Permohonan Sekarang →' }}
                                 </a>
                             </div>
 
@@ -82,7 +87,7 @@
                     <!-- FOOTER -->
                     <tr>
                         <td style="background-color:#f8fafc; padding:16px 30px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;">
-                            E-mel ini dijana secara automatik oleh <strong>Sistem e-Surau JAWI</strong>.<br>
+                            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.<br>
                             Sila jangan balas e-mel ini.
                         </td>
                     </tr>

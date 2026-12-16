@@ -135,21 +135,14 @@
                             value="BELUM_DISAHKAN"
                             {{ request('status') === 'BELUM_DISAHKAN' ? 'selected' : '' }}
                         >
-                            Belum Disahkan
+                            Menunggu Sokongan
                         </option>
 
                         <option
                             value="DISAHKAN"
                             {{ request('status') === 'DISAHKAN' ? 'selected' : '' }}
                         >
-                            Telah Disahkan
-                        </option>
-
-                        <option
-                            value="DITOLAK"
-                            {{ request('status') === 'DITOLAK' ? 'selected' : '' }}
-                        >
-                            Dipulangkan untuk Pembetulan
+                            Telah Disokong
                         </option>
 
                     </select>
@@ -329,83 +322,25 @@
                                 $peringkatSemasa = 'PENTADBIR MASJID';
 
 
-                                /*
-                                |--------------------------------------------------------------------------
-                                | MASJID
-                                |--------------------------------------------------------------------------
-                                */
-
-                                if ($masjidConfirmation) {
-
-                                    if ($masjidConfirmation->status === 'REJECTED') {
-
-                                        if ($application->status === 'PENDING') {
-                                            $statusSemasa = 'BELUM_DISAHKAN';
-                                            $peringkatSemasa = 'DIHANTAR SEMULA PEMOHON';
-                                        } else {
-                                            $statusSemasa = 'REJECTED';
-                                            $peringkatSemasa = 'DIPULANGKAN KE PEMOHON';
-                                        }
-
-                                    } elseif ($masjidConfirmation->status === 'APPROVED') {
-
-                                        $statusSemasa = 'PENDING';
-                                        $peringkatSemasa = 'KEPUTUSAN AKHIR JAWI';
-
-                                    }
-
-                                }
-
-
-                                /*
-                                |--------------------------------------------------------------------------
-                                | ZON
-                                |--------------------------------------------------------------------------
-                                */
-
-                                if (
-                                    $masjidConfirmation?->status === 'APPROVED'
-                                    && $zonConfirmation
-                                ) {
-
-                                    if ($zonConfirmation->status === 'REJECTED') {
-
+                                if ($application->status === 'APPROVED' || $zonConfirmation?->status === 'APPROVED') {
+                                    $statusSemasa = 'APPROVED';
+                                    $peringkatSemasa = 'DILULUSKAN JAWI';
+                                } elseif ($masjidConfirmation?->status === 'APPROVED') {
+                                    $statusSemasa = 'PENDING';
+                                    $peringkatSemasa = !$application->isRevision()
+                                        ? 'LAWATAN & PENGESAHAN JAWI'
+                                        : 'SEMAKAN JAWI';
+                                } elseif ($masjidConfirmation?->status === 'REJECTED') {
+                                    if ($application->status === 'PENDING') {
+                                        $statusSemasa = 'BELUM_DISAHKAN';
+                                        $peringkatSemasa = 'DIHANTAR SEMULA PEMOHON';
+                                    } else {
                                         $statusSemasa = 'REJECTED';
-                                        $peringkatSemasa = 'KEPUTUSAN AKHIR JAWI';
-
-                                    } elseif ($zonConfirmation->status === 'APPROVED') {
-
-                                        $statusSemasa = 'PENDING';
-                                        $peringkatSemasa = 'PENTADBIR JAWI';
-
+                                        $peringkatSemasa = 'DIPULANGKAN KE PEMOHON';
                                     }
-
-                                }
-
-
-                                /*
-                                |--------------------------------------------------------------------------
-                                | JAWI
-                                |--------------------------------------------------------------------------
-                                */
-
-                                if (
-                                    $zonConfirmation?->status === 'APPROVED'
-                                    && $jawiConfirmation
-                                ) {
-
-                                    if ($jawiConfirmation->status === 'REJECTED') {
-
-                                        $statusSemasa = 'REJECTED';
-                                        $peringkatSemasa = 'PENTADBIR JAWI';
-
-                                    } elseif ($jawiConfirmation->status === 'APPROVED') {
-
-                                        $statusSemasa = 'APPROVED';
-                                        $peringkatSemasa = 'PENTADBIR JAWI';
-
-                                    }
-
+                                } else {
+                                    $statusSemasa = 'BELUM_DISAHKAN';
+                                    $peringkatSemasa = 'MENUNGGU SOKONGAN MASJID';
                                 }
 
                             @endphp

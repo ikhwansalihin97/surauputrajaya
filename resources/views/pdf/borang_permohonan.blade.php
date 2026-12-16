@@ -243,7 +243,7 @@
                 <tr>
                     <td style="width: 62%;">
                         4. Dalam kariah masjid : 
-                        <span class="dotted-fill">{{ $application->kariah_masjid ?? $application->masjid?->nama ?? '-' }}</span>
+                        <span class="dotted-fill">{{ $application->masjid?->nama_masjid ?? $application->kariah_masjid ?? 'Belum Ditetapkan' }}</span>
                     </td>
                     <td style="width: 38%; text-align: right;">
                         No. Telefon (Jika Ada): 

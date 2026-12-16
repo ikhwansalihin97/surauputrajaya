@@ -33,7 +33,7 @@
                     <!-- HEADER -->
                     <tr>
                         <td style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%); padding:28px 30px; text-align:center; color:#ffffff;">
-                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN E-SURAU JAWI</div>
+                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN SURAU JUMAAT DAN SURAU KOMUNITI JAWI PUTRAJAYA</div>
                             <h2 style="margin:0; font-size:22px; font-weight:bold; color:#ffffff;">{{ $tajukHeader }}</h2>
                             <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">{{ $subHeader }}</div>
                         </td>
@@ -120,7 +120,7 @@
                                 @endif
 
                                 @if($m->bilangan === 1)
-                                    <p style="font-size:13px; color:#334155;">Surat Pentauliahan Anggota Jawatankuasa kini boleh dicetak melalui portal Sistem e-Surau JAWI pada menu Status Pengesahan.</p>
+                                    <p style="font-size:13px; color:#334155;">Surat Pentauliahan Anggota Jawatankuasa kini boleh dicetak melalui portal Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya pada menu Status Pengesahan.</p>
                                 @endif
                             @else
                                 <div style="background-color:#fef2f2; border-left:4px solid #dc2626; border-top:1px solid #fecaca; border-right:1px solid #fecaca; border-bottom:1px solid #fecaca; padding:14px 16px; margin:20px 0; border-radius:0 8px 8px 0; color:#991b1b; font-size:13px;">
@@ -147,7 +147,7 @@
                     <!-- FOOTER -->
                     <tr>
                         <td style="background-color:#f8fafc; padding:16px 30px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;">
-                            E-mel ini dijana secara automatik oleh <strong>Sistem e-Surau JAWI</strong>.<br>
+                            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.<br>
                             Sila jangan balas e-mel ini.
                         </td>
                     </tr>

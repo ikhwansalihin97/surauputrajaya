@@ -13,7 +13,7 @@
                     <!-- HEADER -->
                     <tr>
                         <td style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%); padding:28px 30px; text-align:center; color:#ffffff;">
-                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN E-SURAU JAWI</div>
+                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN SURAU JUMAAT DAN SURAU KOMUNITI JAWI PUTRAJAYA</div>
                             <h2 style="margin:0; font-size:22px; font-weight:bold; color:#ffffff;">Minit Mesyuarat Dihantar Semula</h2>
                             <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">Menunggu Semakan Pentadbir JAWI</div>
                         </td>
@@ -46,7 +46,7 @@
                                 </tr>
                             </table>
 
-                            <p>Sila log masuk ke dalam <strong>Sistem Pengurusan e-Surau JAWI</strong> untuk melihat fail PDF minit mesyuarat baharu dan mengemaskini status pengesahan.</p>
+                            <p>Sila log masuk ke dalam <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong> untuk melihat fail PDF minit mesyuarat baharu dan mengemaskini status pengesahan.</p>
 
                             <!-- CTA BUTTON -->
                             <div style="text-align:center; margin:30px 0;">
@@ -66,7 +66,7 @@
                     <!-- FOOTER -->
                     <tr>
                         <td style="background-color:#f8fafc; padding:16px 30px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;">
-                            E-mel ini dijana secara automatik oleh <strong>Sistem e-Surau JAWI</strong>.<br>
+                            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.<br>
                             Sila jangan balas e-mel ini.
                         </td>
                     </tr>

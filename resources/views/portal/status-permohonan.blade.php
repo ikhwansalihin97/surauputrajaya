@@ -56,34 +56,22 @@
 @endphp
 
 <style>
-    /* ── Hero Banner Status ── */
+    /* ── Kad Ringkasan Status Korporat ── */
     .hero-status-card {
-        background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 60%, #0284c7 100%);
-        color: #ffffff;
-        border-radius: 12px;
+        background: #ffffff;
+        color: #0f172a;
+        border-radius: 0.95rem;
         position: relative;
         overflow: hidden;
-        border: 1px solid #bfdbfe;
+        border: 1px solid #e2e8f0;
+        border-top: 4px solid #1e3a8a;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.045);
     }
-    .hero-shape-1 {
-        position: absolute;
-        right: -30px;
-        top: -40px;
-        width: 190px;
-        height: 190px;
-        background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0) 70%);
-        border-radius: 50%;
-        pointer-events: none;
-    }
-    .hero-shape-2 {
-        position: absolute;
-        right: 90px;
-        bottom: -50px;
-        width: 140px;
-        height: 140px;
-        background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(56, 189, 248, 0) 70%);
-        border-radius: 50%;
-        pointer-events: none;
+
+    .status-toolbar-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 0.85rem;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
     }
 
     .stepper-node {
@@ -133,17 +121,16 @@
     }
 
     @media print {
-        /* Sembunyikan navbar, footer web, butang & alert */
+        /* Sembunyikan navbar, subpage banner, footer web, butang & alert */
         nav,
         footer,
         .navbar,
         #navbarPortal,
+        .portal-sub-banner,
         .d-print-none,
         .btn,
         .alert,
-        #formReupload,
-        .hero-shape-1,
-        .hero-shape-2 {
+        #formReupload {
             display: none !important;
         }
 
@@ -182,24 +169,26 @@
             color: #475569 !important;
         }
 
-        /* Padatkan Hero Banner untuk Cetakan A4 */
+        /* Padatkan Kad Status untuk Cetakan A4 */
         .hero-status-card {
-            background: #0369a1 !important;
-            color: #ffffff !important;
+            background: #f8fafc !important;
+            color: #0f172a !important;
             padding: 10px 14px !important;
             border-radius: 6px !important;
             border: 1px solid #cbd5e1 !important;
+            border-top: 3px solid #1e3a8a !important;
             box-shadow: none !important;
             margin-bottom: 8px !important;
         }
 
+        .hero-status-card h3,
         .hero-status-card h4 {
             font-size: 13pt !important;
             margin: 0 !important;
         }
 
         .hero-status-card .badge {
-            border: 1px solid #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
             font-size: 8pt !important;
             padding: 2px 6px !important;
         }
@@ -275,23 +264,39 @@
     }
 </style>
 
+{{-- ── HEADER BANNER SEMAKAN STATUS (WEB SAHAJA, TERSEMBUNYI SEMASA CETAK A4) ── --}}
+@include('portal._subpage-banner', [
+    'sectionClass' => 'd-print-none',
+    'image' => 'images/banners/banner-1-portal.jpg',
+    'imageAlt' => 'Pemandangan seni bina masjid dan tasik Putrajaya',
+    'theme' => 'blue',
+    'breadcrumb' => 'Semakan Status Permohonan',
+    'icon' => 'fa-magnifying-glass',
+    'eyebrow' => 'Semakan Status Rasmi JAWI',
+    'title' => 'Status Permohonan Pendaftaran Surau',
+    'description' => 'Pantau perkembangan semasa semakan Kariah Masjid, temujanji lawatan tapak, dan keputusan kelulusan JAWI Putrajaya.',
+])
+
 <div class="container py-4">
 
     <!-- ── 1. BAR ALATAN ATAS (CARIAN RUJUKAN & BUTANG TINDAKAN - WEB SAHAJA) ── -->
     <div class="d-print-none mb-3">
-        <div class="card border-0 shadow-sm rounded-3 bg-white" style="border-left: 5px solid #0284c7 !important;">
+        <div class="card status-toolbar-card bg-white">
             <div class="card-body p-3">
                 <div class="row g-2 align-items-center justify-content-between">
-                    {{-- Form Carian Rujukan Lain --}}
-                    <div class="col-lg-7">
-                        <form action="{{ route('permohonan.semak') }}" method="GET" class="d-flex align-items-center gap-2">
+                    {{-- Form Carian Rujukan Lain (POST + No. K/P Penuh) --}}
+                    <div class="col-lg-8">
+                        <form action="{{ route('permohonan.semak.submit') }}" method="POST" class="d-flex flex-column flex-md-row align-items-md-center gap-2">
+                            @csrf
                             <span class="fw-bold text-dark small text-nowrap">
-                                <i class="fa-solid fa-magnifying-glass me-1" style="color: #0284c7;"></i> Semak Rujukan Lain:
+                                <i class="fa-solid fa-magnifying-glass me-1" style="color: #1e3a8a;"></i> Semak Rujukan Lain:
                             </span>
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text bg-light text-muted font-monospace"><i class="fa-solid fa-ticket"></i></span>
-                                <input type="text" name="reference_no" class="form-control font-monospace text-uppercase fw-bold" placeholder="SURAU-XXXXXX" value="{{ $application->reference_no }}" required>
-                                <button type="submit" class="btn btn-primary fw-semibold" style="background-color:#0284c7; border-color:#0284c7;">
+                                <input type="text" name="reference_no" class="form-control font-monospace text-uppercase fw-bold" placeholder="SURAU-XXXXXX" value="{{ $application->reference_no }}" autocomplete="off" required>
+                                <span class="input-group-text bg-light text-muted font-monospace"><i class="fa-solid fa-id-card"></i></span>
+                                <input type="text" name="pemohon_ic" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" class="form-control font-monospace" placeholder="No. K/P (12 digit)" autocomplete="off" oninput="this.value=this.value.replace(/\D+/g,'').slice(0,12)" required>
+                                <button type="submit" class="btn btn-primary fw-semibold px-3" style="background: linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%); border: none;">
                                     <i class="fa-solid fa-arrow-right"></i>
                                 </button>
                             </div>
@@ -299,12 +304,12 @@
                     </div>
 
                     {{-- Butang Cetak A4 & Kembali Ke Portal --}}
-                    <div class="col-lg-5 text-lg-end d-flex gap-2 justify-content-lg-end">
-                        <a href="{{ route('portal') }}" class="btn btn-sm btn-outline-secondary px-3">
+                    <div class="col-lg-4 text-lg-end d-flex gap-2 justify-content-lg-end">
+                        <a href="{{ route('portal') }}" class="btn btn-sm btn-outline-secondary px-3 rounded-2 fw-semibold">
                             <i class="fa-solid fa-arrow-left me-1"></i> Utama
                         </a>
-                        <button onclick="window.print()" class="btn btn-sm btn-primary fw-bold px-3.5 shadow-sm hover-lift" style="background-color: #0284c7; border-color: #0284c7;">
-                            <i class="fa-solid fa-print me-1.5"></i> Cetak Slip (1 Muka Surat A4)
+                        <button onclick="window.print()" class="btn btn-sm text-white fw-bold px-3 rounded-2 shadow-sm hover-lift" style="background: linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%); border: none;">
+                            <i class="fa-solid fa-print me-2"></i> Cetak Slip (1 Muka Surat A4)
                         </button>
                     </div>
                 </div>
@@ -357,63 +362,61 @@
         </div>
     </div>
 
-    <!-- ── 2. HERO STATUS PERMOHONAN (DIREKA SEMULA DENGAN KEMAS & MENARIK) ── -->
-    <div class="hero-status-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="row align-items-center position-relative">
+    <!-- ── 2. KAD RINGKASAN STATUS PERMOHONAN (GAYA KORPORAT SERAGAM) ── -->
+    <div class="hero-status-card p-4 mb-4">
+        <div class="row align-items-center">
             <div class="col-lg-8">
                 <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                    <span class="badge bg-white bg-opacity-25 px-2.5 py-1 text-white fw-semibold" style="font-size:0.72rem; letter-spacing:0.04em;">
-                        <i class="fa-solid fa-shield-halved me-1"></i> STATUS PERMOHONAN SURAU
+                    <span class="badge px-3 py-1 fw-semibold" style="background-color: #eff6ff; color: #1e3a8a; border: 1px solid #dbeafe; font-size: 0.72rem; letter-spacing: 0.04em;">
+                        <i class="fa-solid fa-shield-halved me-1"></i> SLIP STATUS PERMOHONAN
                     </span>
-                    <span class="badge bg-white text-primary font-monospace px-2.5 py-1 fw-bold" style="font-size:0.75rem;">
+                    <span class="badge bg-light text-primary border font-monospace px-3 py-1 fw-bold" style="font-size: 0.76rem;">
                         <i class="fa-solid fa-ticket me-1"></i> {{ $application->reference_no }}
                     </span>
-                    <span class="badge bg-white bg-opacity-25 px-2.5 py-1 text-white" style="font-size:0.72rem;">
+                    <span class="badge bg-light text-secondary border px-3 py-1" style="font-size: 0.72rem;">
                         <i class="fa-regular fa-calendar-check me-1"></i> {{ $application->created_at ? $application->created_at->format('d/m/Y h:i A') : '-' }}
                     </span>
                 </div>
-                <h3 class="fw-bold text-white mb-1" style="letter-spacing: -0.01em;">{{ $application->nama_surau }}</h3>
-                <p class="mb-0 text-white-50" style="font-size: 0.85rem;">
-                    Kariah Masjid: <strong class="text-white">{{ $application->masjid?->nama_masjid ?? $application->kariah_masjid ?? '-' }}</strong>
-                    <span class="mx-1.5">•</span>
-                    Kategori: <strong class="text-white">{{ $application->kategori_surau ?? '-' }}</strong>
+                <h3 class="fw-bold text-dark mb-1" style="letter-spacing: -0.01em;">{{ $application->nama_surau }}</h3>
+                <p class="mb-0 text-muted" style="font-size: 0.86rem;">
+                    Kariah Masjid: <strong class="text-dark">{{ $application->masjid?->nama_masjid ?? $application->kariah_masjid ?? 'Belum ditetapkan oleh JAWI' }}</strong>
+                    <span class="mx-2">&bull;</span>
+                    Kategori: <strong class="text-dark">{{ $application->kategori_surau ?? '-' }}</strong>
                 </p>
             </div>
 
             {{-- Lencana Status Utama di Sebelah Kanan --}}
             <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
                 @if($isOverallApproved)
-                    <div class="d-inline-flex align-items-center gap-2 bg-white text-success px-3.5 py-2.5 rounded-3 shadow-sm">
+                    <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 border" style="background-color: #f0fdf4; border-color: #bbf7d0 !important; color: #15803d;">
                         <i class="fa-solid fa-circle-check fs-4"></i>
                         <div class="text-start">
-                            <div class="fw-bold font-monospace" style="font-size: 0.90rem; line-height: 1.1;">LULUS &amp; DISAHKAN</div>
-                            <small class="text-muted" style="font-size: 0.70rem;">Pendaftaran Selesai</small>
+                            <div class="fw-bold font-monospace" style="font-size: 0.88rem; line-height: 1.15;">LULUS &amp; DISAHKAN</div>
+                            <small class="text-muted" style="font-size: 0.72rem;">Pendaftaran Selesai</small>
                         </div>
                     </div>
                 @elseif($perluPembetulan)
-                    <div class="d-inline-flex align-items-center gap-2 bg-white text-warning-emphasis px-3.5 py-2.5 rounded-3 shadow-sm">
+                    <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 border" style="background-color: #fffbeb; border-color: #fde68a !important; color: #b45309;">
                         <i class="fa-solid fa-rotate-left fs-4 text-warning"></i>
                         <div class="text-start">
-                            <div class="fw-bold font-monospace" style="font-size: 0.90rem; line-height: 1.1;">PERLU PEMBETULAN</div>
-                            <small class="text-muted" style="font-size: 0.70rem;">{{ $perluPembetulanJawi ? 'Dipulangkan oleh JAWI' : 'Dipulangkan oleh Masjid' }}</small>
+                            <div class="fw-bold font-monospace" style="font-size: 0.88rem; line-height: 1.15;">PERLU PEMBETULAN</div>
+                            <small class="text-muted" style="font-size: 0.72rem;">{{ $perluPembetulanJawi ? 'Dipulangkan oleh JAWI' : 'Dipulangkan oleh Masjid' }}</small>
                         </div>
                     </div>
                 @elseif($isOverallRejected)
-                    <div class="d-inline-flex align-items-center gap-2 bg-white text-danger px-3.5 py-2.5 rounded-3 shadow-sm">
+                    <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 border" style="background-color: #fef2f2; border-color: #fecaca !important; color: #b91c1c;">
                         <i class="fa-solid fa-circle-xmark fs-4"></i>
                         <div class="text-start">
-                            <div class="fw-bold font-monospace" style="font-size: 0.90rem; line-height: 1.1;">PERMOHONAN DITOLAK</div>
-                            <small class="text-muted" style="font-size: 0.70rem;">Tidak Diluluskan</small>
+                            <div class="fw-bold font-monospace" style="font-size: 0.88rem; line-height: 1.15;">PERMOHONAN DITOLAK</div>
+                            <small class="text-muted" style="font-size: 0.72rem;">Tidak Diluluskan</small>
                         </div>
                     </div>
                 @else
-                    <div class="d-inline-flex align-items-center gap-2 bg-white px-3.5 py-2.5 rounded-3 shadow-sm" style="color: #0284c7;">
+                    <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 border" style="background-color: #f0f9ff; border-color: #bae6fd !important; color: #0369a1;">
                         <i class="fa-solid fa-clock-rotate-left fs-4"></i>
                         <div class="text-start">
-                            <div class="fw-bold font-monospace" style="font-size: 0.90rem; line-height: 1.1;">DALAM PROSES</div>
-                            <small class="text-muted" style="font-size: 0.70rem;">Menunggu Pengesahan</small>
+                            <div class="fw-bold font-monospace" style="font-size: 0.88rem; line-height: 1.15;">DALAM PROSES</div>
+                            <small class="text-muted" style="font-size: 0.72rem;">Menunggu Pengesahan</small>
                         </div>
                     </div>
                 @endif
@@ -429,67 +432,145 @@
             <div class="text-uppercase fw-bold text-muted mb-2 small" style="letter-spacing: 0.05em; font-size: 0.75rem;">
                 <i class="fa-solid fa-diagram-project me-1" style="color:#0284c7;"></i> Aliran Peringkat Pengesahan Pendaftaran Surau:
             </div>
-            <div class="row text-center g-2">
-                <!-- STEP 1: Permohonan Dihantar -->
-                <div class="col-4">
-                    <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3" style="border-top-color: #0284c7 !important;">
-                        <div class="stepper-node text-white shadow-sm" style="background-color: #0284c7;">
-                            <i class="fa-solid fa-file-signature"></i>
-                        </div>
-                        <div class="fw-bold stepper-title text-dark">1. Permohonan</div>
-                        <small class="text-muted d-block font-monospace d-print-none" style="font-size: 0.70rem;">{{ $application->created_at ? $application->created_at->format('d/m/Y') : '-' }}</small>
-                        <span class="badge border stepper-badge" style="background-color: #e0f2fe; color: #0369a1; border-color: #bae6fd !important;">SELESAI</span>
-                    </div>
-                </div>
-
-                <!-- STEP 2: Masjid Kariah -->
-                <div class="col-4">
-                    <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $masjidLulus ? 'border-success' : ($perluPembetulanMasjid ? 'border-warning' : ($masjidDitolak ? 'border-danger' : '')) }}" style="{{ !$masjidLulus && !$masjidDitolak && !$perluPembetulanMasjid ? 'border-top-color: #0284c7 !important;' : '' }}">
-                        <div class="stepper-node {{ $masjidLulus ? 'bg-success text-white' : ($perluPembetulanMasjid ? 'bg-warning text-dark' : ($masjidDitolak ? 'bg-danger text-white' : 'text-white')) }} shadow-sm" style="{{ !$masjidLulus && !$masjidDitolak && !$perluPembetulanMasjid ? 'background-color: #0284c7;' : '' }}">
-                            <i class="fa-solid {{ $masjidLulus ? 'fa-check' : ($perluPembetulanMasjid ? 'fa-rotate-left' : ($masjidDitolak ? 'fa-xmark' : 'fa-mosque')) }}"></i>
-                        </div>
-                        <div class="fw-bold stepper-title text-dark">2. Kariah Masjid</div>
-                        <small class="text-muted d-block text-truncate d-print-none" style="font-size: 0.70rem;">{{ $application->masjid?->nama_masjid ?? 'Masjid' }}</small>
-                        @if($masjidLulus)
-                            <span class="badge bg-success text-white stepper-badge"><i class="fa-solid fa-check"></i> DISAHKAN</span>
-                        @elseif($perluPembetulanMasjid)
-                            <span class="badge bg-warning text-dark stepper-badge"><i class="fa-solid fa-rotate-left"></i> DIPULANGKAN</span>
-                        @elseif($masjidDitolak)
-                            <span class="badge bg-danger text-white stepper-badge"><i class="fa-solid fa-xmark"></i> DITOLAK</span>
-                        @else
-                            <span class="badge border stepper-badge" style="background-color: #e0f2fe; color: #0369a1; border-color: #bae6fd !important;"><i class="fa-solid fa-clock"></i> PROSES</span>
-                        @endif
-                    </div>
-                </div>
-
-                <!-- STEP 3: Semakan JAWI (Semakan & Keputusan Akhir Pentadbir JAWI) -->
+            @if(!$application->isRevision())
                 @php
-                    $semakanJawiLulus   = $zonLulus;
-                    $semakanJawiDitolak = $jawiDitolak || $zonDitolak;
+                    $semakanJawiAkhirLulus = $zonLulus || $appStatus === 'APPROVED';
+                    $sedangTungguMasjid = $jawiLulus && !$masjidLulus && !$semakanJawiAkhirLulus;
+                    $sedangTungguLawatan = $jawiLulus && $masjidLulus && !$semakanJawiAkhirLulus;
                 @endphp
-                <div class="col-4">
-                    <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $semakanJawiLulus ? 'border-success' : ($perluPembetulanJawi ? 'border-warning' : ($semakanJawiDitolak ? 'border-danger' : 'border-secondary')) }}">
-                        <div class="stepper-node {{ $semakanJawiLulus ? 'bg-success text-white' : ($perluPembetulanJawi ? 'bg-warning text-dark' : ($semakanJawiDitolak ? 'bg-danger text-white' : 'bg-secondary text-white')) }} shadow-sm">
-                            <i class="fa-solid {{ $semakanJawiLulus ? 'fa-award' : ($perluPembetulanJawi ? 'fa-rotate-left' : ($semakanJawiDitolak ? 'fa-xmark' : 'fa-building-columns')) }}"></i>
+                <div class="row text-center g-2">
+                    <!-- STEP 1: Permohonan Dihantar -->
+                    <div class="col-6 col-md-3">
+                        <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3" style="border-top-color: #0284c7 !important;">
+                            <div class="stepper-node text-white shadow-sm" style="background-color: #0284c7;">
+                                <i class="fa-solid fa-file-signature"></i>
+                            </div>
+                            <div class="fw-bold stepper-title text-dark">1. Permohonan</div>
+                            <small class="text-muted d-block font-monospace d-print-none" style="font-size: 0.70rem;">{{ $application->created_at ? $application->created_at->format('d/m/Y') : '-' }}</small>
+                            <span class="badge border stepper-badge" style="background-color: #e0f2fe; color: #0369a1; border-color: #bae6fd !important;">SELESAI</span>
                         </div>
-                        <div class="fw-bold stepper-title text-dark">3. Semakan JAWI</div>
-                        <small class="text-muted d-block d-print-none" style="font-size: 0.70rem;">Kelulusan Akhir</small>
-                        @if($semakanJawiLulus)
-                            <span class="badge bg-success text-white stepper-badge"><i class="fa-solid fa-check"></i> DILULUSKAN</span>
-                        @elseif($perluPembetulanJawi)
-                            <span class="badge bg-warning text-dark stepper-badge"><i class="fa-solid fa-rotate-left"></i> DIPULANGKAN</span>
-                        @elseif($semakanJawiDitolak)
-                            <span class="badge bg-danger text-white stepper-badge"><i class="fa-solid fa-xmark"></i> DITOLAK</span>
-                        @else
-                            <span class="badge bg-secondary text-white stepper-badge"><i class="fa-solid fa-clock"></i> MENUNGGU</span>
-                        @endif
+                    </div>
+
+                    <!-- STEP 2: Semakan JAWI (Dokumen & Penetapan Kariah) -->
+                    <div class="col-6 col-md-3">
+                        <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $jawiLulus ? 'border-success' : ($perluPembetulanJawi ? 'border-warning' : '') }}" style="{{ !$jawiLulus && !$perluPembetulanJawi ? 'border-top-color: #0284c7 !important;' : '' }}">
+                            <div class="stepper-node {{ $jawiLulus ? 'bg-success text-white' : ($perluPembetulanJawi ? 'bg-warning text-dark' : 'text-white') }} shadow-sm" style="{{ !$jawiLulus && !$perluPembetulanJawi ? 'background-color: #0284c7;' : '' }}">
+                                <i class="fa-solid {{ $jawiLulus ? 'fa-check' : ($perluPembetulanJawi ? 'fa-rotate-left' : 'fa-building-columns') }}"></i>
+                            </div>
+                            <div class="fw-bold stepper-title text-dark">2. Semakan JAWI</div>
+                            <small class="text-muted d-block d-print-none" style="font-size: 0.70rem;">Dokumen &amp; Kariah</small>
+                            @if($jawiLulus)
+                                <span class="badge bg-success text-white stepper-badge"><i class="fa-solid fa-check"></i> DISAHKAN</span>
+                            @elseif($perluPembetulanJawi)
+                                <span class="badge bg-warning text-dark stepper-badge"><i class="fa-solid fa-rotate-left"></i> DIPULANGKAN</span>
+                            @else
+                                <span class="badge border stepper-badge" style="background-color: #e0f2fe; color: #0369a1; border-color: #bae6fd !important;"><i class="fa-solid fa-clock"></i> PROSES</span>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- STEP 3: Sokongan Masjid Kariah -->
+                    <div class="col-6 col-md-3">
+                        <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $masjidLulus ? 'border-success' : ($sedangTungguMasjid ? '' : 'border-secondary') }}" style="{{ $sedangTungguMasjid ? 'border-top-color: #0284c7 !important;' : '' }}">
+                            <div class="stepper-node {{ $masjidLulus ? 'bg-success text-white' : ($sedangTungguMasjid ? 'text-white' : 'bg-secondary text-white') }} shadow-sm" style="{{ $sedangTungguMasjid ? 'background-color: #0284c7;' : '' }}">
+                                <i class="fa-solid {{ $masjidLulus ? 'fa-check' : 'fa-mosque' }}"></i>
+                            </div>
+                            <div class="fw-bold stepper-title text-dark">3. Sokongan Masjid</div>
+                            <small class="text-muted d-block text-truncate d-print-none" style="font-size: 0.70rem;">{{ $application->masjid?->nama_masjid ?? $application->kariah_masjid ?? 'Ditetapkan JAWI' }}</small>
+                            @if($masjidLulus)
+                                <span class="badge bg-success text-white stepper-badge"><i class="fa-solid fa-check"></i> DISOKONG</span>
+                            @elseif($sedangTungguMasjid)
+                                <span class="badge border stepper-badge" style="background-color: #e0f2fe; color: #0369a1; border-color: #bae6fd !important;"><i class="fa-solid fa-clock"></i> PROSES</span>
+                            @else
+                                <span class="badge bg-secondary text-white stepper-badge"><i class="fa-solid fa-clock"></i> MENUNGGU</span>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- STEP 4: Lawatan Tapak & Pengesahan Akhir JAWI -->
+                    <div class="col-6 col-md-3">
+                        <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $semakanJawiAkhirLulus ? 'border-success' : ($sedangTungguLawatan ? '' : 'border-secondary') }}" style="{{ $sedangTungguLawatan ? 'border-top-color: #0284c7 !important;' : '' }}">
+                            <div class="stepper-node {{ $semakanJawiAkhirLulus ? 'bg-success text-white' : ($sedangTungguLawatan ? 'text-white' : 'bg-secondary text-white') }} shadow-sm" style="{{ $sedangTungguLawatan ? 'background-color: #0284c7;' : '' }}">
+                                <i class="fa-solid {{ $semakanJawiAkhirLulus ? 'fa-award' : 'fa-clipboard-check' }}"></i>
+                            </div>
+                            <div class="fw-bold stepper-title text-dark">4. Lawatan &amp; Pengesahan</div>
+                            <small class="text-muted d-block d-print-none" style="font-size: 0.70rem;">Pengesahan Akhir JAWI</small>
+                            @if($semakanJawiAkhirLulus)
+                                <span class="badge bg-success text-white stepper-badge"><i class="fa-solid fa-check"></i> DILULUSKAN</span>
+                            @elseif($sedangTungguLawatan)
+                                <span class="badge border stepper-badge" style="background-color: #e0f2fe; color: #0369a1; border-color: #bae6fd !important;"><i class="fa-solid fa-clock"></i> {{ $application->appointment ? 'LAWATAN TAPAK' : 'PROSES' }}</span>
+                            @else
+                                <span class="badge bg-secondary text-white stepper-badge"><i class="fa-solid fa-clock"></i> MENUNGGU</span>
+                            @endif
+                        </div>
                     </div>
                 </div>
-            </div>
+            @else
+                <div class="row text-center g-2">
+                    <!-- STEP 1: Permohonan Dihantar -->
+                    <div class="col-4">
+                        <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3" style="border-top-color: #0284c7 !important;">
+                            <div class="stepper-node text-white shadow-sm" style="background-color: #0284c7;">
+                                <i class="fa-solid fa-file-signature"></i>
+                            </div>
+                            <div class="fw-bold stepper-title text-dark">1. Permohonan</div>
+                            <small class="text-muted d-block font-monospace d-print-none" style="font-size: 0.70rem;">{{ $application->created_at ? $application->created_at->format('d/m/Y') : '-' }}</small>
+                            <span class="badge border stepper-badge" style="background-color: #e0f2fe; color: #0369a1; border-color: #bae6fd !important;">SELESAI</span>
+                        </div>
+                    </div>
+
+                    <!-- STEP 2: Masjid Kariah -->
+                    <div class="col-4">
+                        <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $masjidLulus ? 'border-success' : ($perluPembetulanMasjid ? 'border-warning' : ($masjidDitolak ? 'border-danger' : '')) }}" style="{{ !$masjidLulus && !$masjidDitolak && !$perluPembetulanMasjid ? 'border-top-color: #0284c7 !important;' : '' }}">
+                            <div class="stepper-node {{ $masjidLulus ? 'bg-success text-white' : ($perluPembetulanMasjid ? 'bg-warning text-dark' : ($masjidDitolak ? 'bg-danger text-white' : 'text-white')) }} shadow-sm" style="{{ !$masjidLulus && !$masjidDitolak && !$perluPembetulanMasjid ? 'background-color: #0284c7;' : '' }}">
+                                <i class="fa-solid {{ $masjidLulus ? 'fa-check' : ($perluPembetulanMasjid ? 'fa-rotate-left' : ($masjidDitolak ? 'fa-xmark' : 'fa-mosque')) }}"></i>
+                            </div>
+                            <div class="fw-bold stepper-title text-dark">2. Kariah Masjid</div>
+                            <small class="text-muted d-block text-truncate d-print-none" style="font-size: 0.70rem;">{{ $application->masjid?->nama_masjid ?? 'Masjid' }}</small>
+                            @if($masjidLulus)
+                                <span class="badge bg-success text-white stepper-badge"><i class="fa-solid fa-check"></i> DISAHKAN</span>
+                            @elseif($perluPembetulanMasjid)
+                                <span class="badge bg-warning text-dark stepper-badge"><i class="fa-solid fa-rotate-left"></i> DIPULANGKAN</span>
+                            @elseif($masjidDitolak)
+                                <span class="badge bg-danger text-white stepper-badge"><i class="fa-solid fa-xmark"></i> DITOLAK</span>
+                            @else
+                                <span class="badge border stepper-badge" style="background-color: #e0f2fe; color: #0369a1; border-color: #bae6fd !important;"><i class="fa-solid fa-clock"></i> PROSES</span>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- STEP 3: Semakan JAWI (Semakan & Keputusan Akhir Pentadbir JAWI) -->
+                    @php
+                        $semakanJawiLulus   = $zonLulus;
+                        $semakanJawiDitolak = $jawiDitolak || $zonDitolak;
+                    @endphp
+                    <div class="col-4">
+                        <div class="p-2 border rounded-2 bg-white h-100 stepper-card-item border-top border-3 {{ $semakanJawiLulus ? 'border-success' : ($perluPembetulanJawi ? 'border-warning' : ($semakanJawiDitolak ? 'border-danger' : 'border-secondary')) }}">
+                            <div class="stepper-node {{ $semakanJawiLulus ? 'bg-success text-white' : ($perluPembetulanJawi ? 'bg-warning text-dark' : ($semakanJawiDitolak ? 'bg-danger text-white' : 'bg-secondary text-white')) }} shadow-sm">
+                                <i class="fa-solid {{ $semakanJawiLulus ? 'fa-award' : ($perluPembetulanJawi ? 'fa-rotate-left' : ($semakanJawiDitolak ? 'fa-xmark' : 'fa-building-columns')) }}"></i>
+                            </div>
+                            <div class="fw-bold stepper-title text-dark">3. Semakan JAWI</div>
+                            <small class="text-muted d-block d-print-none" style="font-size: 0.70rem;">Kelulusan Akhir</small>
+                            @if($semakanJawiLulus)
+                                <span class="badge bg-success text-white stepper-badge"><i class="fa-solid fa-check"></i> DILULUSKAN</span>
+                            @elseif($perluPembetulanJawi)
+                                <span class="badge bg-warning text-dark stepper-badge"><i class="fa-solid fa-rotate-left"></i> DIPULANGKAN</span>
+                            @elseif($semakanJawiDitolak)
+                                <span class="badge bg-danger text-white stepper-badge"><i class="fa-solid fa-xmark"></i> DITOLAK</span>
+                            @else
+                                <span class="badge bg-secondary text-white stepper-badge"><i class="fa-solid fa-clock"></i> MENUNGGU</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @endif
         </div>
 
         @if($perluPembetulan)
-            @php $catatanPembetulan = $application->correctionReturnNotes(); @endphp
+            @php
+                $catatanPembetulan = $application->correctionReturnNotes();
+                $sudahSahSesiPembetulan = session("permohonan_pembetulan_{$application->id}") === true;
+            @endphp
             <div class="p-3 p-md-4 bg-warning bg-opacity-10 border-bottom border-warning d-print-none">
                 <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
                     <div>
@@ -501,23 +582,34 @@
                             <div class="small text-danger bg-white border border-danger-subtle rounded p-2 mb-2" style="white-space: pre-wrap;"><strong>{{ $perluPembetulanJawi ? 'Catatan JAWI:' : 'Catatan Masjid:' }}</strong> {{ $catatanPembetulan }}</div>
                         @endif
                         <div class="small text-muted">
-                            Sila masukkan <strong>No. Kad Pengenalan Pemohon Utama</strong> untuk membuka semula borang permohonan, membuat pembetulan, dan {{ $perluPembetulanJawi ? 'menghantar semula terus ke pihak JAWI.' : 'menghantar semula ke pihak Masjid.' }}
+                            @if($sudahSahSesiPembetulan)
+                                Identiti pemohon anda telah disahkan. Klik butang di sebelah untuk membuka semula borang permohonan, membuat pembetulan, dan {{ $perluPembetulanJawi ? 'menghantar semula terus ke pihak JAWI.' : 'menghantar semula ke pihak Masjid.' }}
+                            @else
+                                Sila masukkan <strong>No. Kad Pengenalan Pemohon Utama</strong> untuk membuka semula borang permohonan, membuat pembetulan, dan {{ $perluPembetulanJawi ? 'menghantar semula terus ke pihak JAWI.' : 'menghantar semula ke pihak Masjid.' }}
+                            @endif
                         </div>
                     </div>
-                    <form action="{{ route('permohonan.pembetulan.verify', $application->id) }}" method="POST" class="d-flex flex-column flex-sm-row gap-2 flex-shrink-0">
-                        @csrf
-                        <input type="text"
-                               name="pemohon_ic"
-                               inputmode="numeric"
-                               maxlength="14"
-                               class="form-control form-control-sm font-monospace"
-                               placeholder="No. K/P Pemohon Utama"
-                               required
-                               style="min-width: 210px;">
-                        <button type="submit" class="btn btn-warning text-dark fw-bold btn-sm text-nowrap shadow-sm">
+                    @if($sudahSahSesiPembetulan)
+                        <a href="{{ route('permohonan.pembetulan.edit', $application->id) }}" class="btn btn-warning text-dark fw-bold btn-sm text-nowrap shadow-sm flex-shrink-0 px-3 py-2">
                             <i class="fa-solid fa-pen-to-square me-1"></i> Betulkan &amp; Hantar Semula
-                        </button>
-                    </form>
+                        </a>
+                    @else
+                        <form action="{{ route('permohonan.pembetulan.verify', $application->id) }}" method="POST" class="d-flex flex-column flex-sm-row gap-2 flex-shrink-0">
+                            @csrf
+                            <input type="text"
+                                   name="pemohon_ic"
+                                   inputmode="numeric"
+                                   maxlength="12"
+                                   class="form-control form-control-sm font-monospace"
+                                   placeholder="No. K/P Pemohon Utama"
+                                   oninput="this.value=this.value.replace(/\D+/g,'').slice(0,12)"
+                                   required
+                                   style="min-width: 210px;">
+                            <button type="submit" class="btn btn-warning text-dark fw-bold btn-sm text-nowrap shadow-sm">
+                                <i class="fa-solid fa-pen-to-square me-1"></i> Betulkan &amp; Hantar Semula
+                            </button>
+                        </form>
+                    @endif
                 </div>
             </div>
         @endif

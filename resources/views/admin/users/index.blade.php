@@ -52,7 +52,7 @@
         <div class="card-body p-3 bg-light rounded-3">
             <form action="{{ route('admin.users.index') }}" method="GET" class="row g-2 align-items-center">
                 <!-- Carian Teks -->
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label small fw-bold text-muted mb-1">Carian Teks</label>
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
@@ -60,17 +60,17 @@
                             type="text"
                             name="search"
                             class="form-control"
-                            placeholder="Cari nama, no. kad pengenalan atau e-mel..."
+                            placeholder="Nama, No. KP atau e-mel..."
                             value="{{ request('search') }}"
                         >
                     </div>
                 </div>
 
                 <!-- Penapis Peranan (Role) -->
-                <div class="col-md-3">
-                    <label class="form-label small fw-bold text-muted mb-1">Peranan (*Role*)</label>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1">Peranan</label>
                     <select name="role_id" class="form-select form-select-sm">
-                        <option value="">-- Semua Peranan --</option>
+                        <option value="">-- Semua --</option>
                         @foreach($roles as $r)
                             <option value="{{ $r->id }}" {{ request('role_id') == $r->id ? 'selected' : '' }}>
                                 {{ $r->name }}
@@ -83,15 +83,25 @@
                 <div class="col-md-2">
                     <label class="form-label small fw-bold text-muted mb-1">Status Akaun</label>
                     <select name="status" class="form-select form-select-sm">
-                        <option value="">-- Semua Status --</option>
+                        <option value="">-- Semua --</option>
                         <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>AKTIF</option>
                         <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>NYAHAKTIF</option>
                     </select>
                 </div>
 
+                <!-- Penapis Status 2FA -->
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted mb-1">Status 2FA</label>
+                    <select name="two_fa" class="form-select form-select-sm">
+                        <option value="">-- Semua --</option>
+                        <option value="enabled" {{ request('two_fa') === 'enabled' ? 'selected' : '' }}>2FA AKTIF</option>
+                        <option value="disabled" {{ request('two_fa') === 'disabled' ? 'selected' : '' }}>BELUM 2FA</option>
+                    </select>
+                </div>
+
                 <!-- Bilangan Rekod Per Page -->
                 <div class="col-md-1">
-                    <label class="form-label small fw-bold text-muted mb-1">Paparan</label>
+                    <label class="form-label small fw-bold text-muted mb-1">Papar</label>
                     <select name="per_page" class="form-select form-select-sm font-monospace" onchange="this.form.submit()">
                         <option value="10" {{ request('per_page', 10) == 10 ? 'selected' : '' }}>10</option>
                         <option value="25" {{ request('per_page') == 25 ? 'selected' : '' }}>25</option>
@@ -106,7 +116,7 @@
                         <i class="fa-solid fa-filter me-1"></i> Tapis
                     </button>
                     <a href="{{ route('admin.users.index') }}" class="btn btn-sm btn-outline-secondary w-100 fw-medium" title="Sifarkan Penapis">
-                        <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                        <i class="fa-solid fa-rotate-left"></i>
                     </a>
                 </div>
             </form>
@@ -199,6 +209,28 @@
                                     @else
                                         <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1"><i class="fa-solid fa-circle-xmark me-1"></i> NYAHAKTIF</span>
                                     @endif
+
+                                    <div class="mt-1">
+                                        @if(!empty($u->activation_token))
+                                            @if($u->isActivationTokenExpired())
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1" style="font-size: 0.68rem;">
+                                                    <i class="fa-solid fa-clock me-1"></i> PAUTAN TAMAT TEMPOH
+                                                </span>
+                                            @else
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1" style="font-size: 0.68rem;">
+                                                    <i class="fa-solid fa-envelope-open-text me-1"></i> BELUM DIAKTIFKAN
+                                                </span>
+                                            @endif
+                                        @elseif($u->google2fa_enabled)
+                                            <span class="badge px-2 py-1" style="background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 0.68rem;">
+                                                <i class="fa-solid fa-shield-halved me-1"></i> 2FA AKTIF
+                                            </span>
+                                        @else
+                                            <span class="badge bg-light text-muted border px-2 py-1" style="font-size: 0.68rem;">
+                                                <i class="fa-solid fa-shield me-1"></i> 2FA TIADA
+                                            </span>
+                                        @endif
+                                    </div>
                                 </td>
                                 <td class="text-center pe-4">
                                     <div class="d-flex justify-content-center gap-1">
@@ -233,6 +265,36 @@
                                         >
                                             <i class="fa-solid fa-pen-to-square"></i>
                                         </button>
+
+                                        <!-- Butang Hantar Semula Pautan Pengaktifan -->
+                                        @if(!empty($u->activation_token))
+                                            <form action="{{ route('admin.users.resendActivation', $u->id) }}"
+                                                  method="POST"
+                                                  onsubmit="return confirm('Hantar semula pautan pengaktifan baharu (sah 7 hari) kepada {{ addslashes($u->name) }} ({{ $u->email }})?')">
+                                                @csrf
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-info"
+                                                        title="Hantar Semula Pautan Pengaktifan Akaun (Sah 7 Hari)">
+                                                    <i class="fa-solid fa-paper-plane"></i>
+                                                </button>
+                                            </form>
+                                        @endif
+
+                                        <!-- Butang Reset 2FA -->
+                                        @if($u->google2fa_enabled || !empty($u->google2fa_secret))
+                                            <form action="{{ route('admin.users.reset2fa', $u->id) }}"
+                                                  method="POST"
+                                                  class="form-reset-2fa"
+                                                  data-user-name="{{ $u->name }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-warning"
+                                                        title="Tetapkan Semula Google Authenticator (2FA)">
+                                                    <i class="fa-solid fa-qrcode"></i>
+                                                </button>
+                                            </form>
+                                        @endif
 
                                         <!-- Butang Status (Activate / Deactivate) -->
                                         @if(auth()->id() !== $u->id)
@@ -307,3 +369,39 @@
         });
     </script>
 @endif
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.form-reset-2fa').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const userName = form.getAttribute('data-user-name') || 'pengguna ini';
+
+                if (typeof Swal !== 'undefined') {
+                    const safeName = userName
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;');
+
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Tetapkan Semula 2FA?',
+                        html: 'Pengesahan Google Authenticator (2FA) bagi <strong>' + safeName + '</strong> akan dinyahaktifkan dan kunci rahsia sedia ada akan dipadam.<br><small class="text-muted">Pengguna boleh log masuk semula dan mengimbas Kod QR baharu.</small>',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d97706',
+                        cancelButtonColor: '#64748b',
+                        confirmButtonText: 'Ya, Reset 2FA',
+                        cancelButtonText: 'Batal'
+                    }).then(function (result) {
+                        if (result.isConfirmed) {
+                            form.submit();
+                        }
+                    });
+                } else if (confirm('Adakah anda pasti mahu menetapkan semula Google Authenticator (2FA) bagi ' + userName + '?')) {
+                    form.submit();
+                }
+            });
+        });
+    });
+</script>

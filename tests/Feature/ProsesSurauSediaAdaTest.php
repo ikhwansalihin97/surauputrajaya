@@ -103,11 +103,12 @@ class ProsesSurauSediaAdaTest extends TestCase
 
     public function test_pengaktifan_token_tidak_sah_alih_ke_login_dan_token_sah_aktifkan_akaun(): void
     {
-        // Token tidak sah -> alih ke /login dengan mesej ralat
+        // Token tidak sah -> alih ke halaman mohon semula pautan pengaktifan dengan mesej ralat
         $this->get('/activate/token-palsu-123')
-            ->assertRedirect(route('login'))
+            ->assertRedirect(route('account.activate.resend.form'))
             ->assertSessionHas('error');
 
+        // 1. Akaun tanpa No. K/P -> perlu sahkan alamat e-mel berdaftar
         $token = Str::random(64);
         $user = User::create([
             'name'             => 'Calon Aktif',
@@ -118,15 +119,110 @@ class ProsesSurauSediaAdaTest extends TestCase
             'activation_token' => $token,
         ]);
 
+        // E-mel salah ditolak
         $this->post('/activate/' . $token, [
+            'email'                 => 'salah@test.my',
+            'password'              => 'KataLaluan89!',
+            'password_confirmation' => 'KataLaluan89!',
+        ])->assertSessionHasErrors('email');
+
+        // E-mel sepadan -> berjaya aktifkan akaun & bersihkan token + tempoh sah
+        $this->post('/activate/' . $token, [
+            'email'                 => 'calon@test.my',
             'password'              => 'KataLaluan89!',
             'password_confirmation' => 'KataLaluan89!',
         ])->assertRedirect(route('dashboard'));
 
         $user->refresh();
         $this->assertNull($user->activation_token);
+        $this->assertNull($user->activation_token_expires_at);
         $this->assertFalse((bool) $user->is_first_login);
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_pengaktifan_sahkan_ic_tamat_tempoh_7_hari_serta_hantar_semula_layan_diri_dan_admin(): void
+    {
+        Mail::fake();
+
+        $tokenLama = Str::random(64);
+        $calon = User::create([
+            'name'                        => 'Setiausaha Baharu',
+            'no_kad_pengenalan'           => '850101145678',
+            'email'                       => 'su.aktif@test.my',
+            'password'                    => Hash::make('sementara123'),
+            'is_active'                   => true,
+            'is_first_login'              => true,
+            'activation_token'            => $tokenLama,
+            'activation_token_expires_at' => now()->subDay(),
+        ]);
+
+        // 1. Token tamat tempoh -> alih ke borang mohon semula dengan amaran
+        $this->get('/activate/' . $tokenLama)
+            ->assertRedirect(route('account.activate.resend.form'))
+            ->assertSessionHas('warning');
+
+        // 2. Layan diri dengan No. K/P salah -> mesej generik (anti-enumeration) & tiada e-mel dihantar
+        $this->post(route('account.activate.resend.send'), [
+            'email'             => 'su.aktif@test.my',
+            'no_kad_pengenalan' => '999999999999',
+        ])->assertRedirect(route('account.activate.resend.form'))
+            ->assertSessionHas('status');
+
+        Mail::assertNotSent(\App\Mail\HantarSemulaPengaktifanMail::class);
+
+        // 3. Layan diri dengan E-mel + No. K/P sepadan -> token baharu 7 hari & e-mel dihantar
+        $this->post(route('account.activate.resend.send'), [
+            'email'             => 'su.aktif@test.my',
+            'no_kad_pengenalan' => '850101145678',
+        ])->assertRedirect(route('account.activate.resend.form'))
+            ->assertSessionHas('status');
+
+        Mail::assertSent(\App\Mail\HantarSemulaPengaktifanMail::class, 1);
+
+        $calon->refresh();
+        $this->assertNotSame($tokenLama, $calon->activation_token);
+        $this->assertFalse($calon->isActivationTokenExpired());
+
+        // 4. Admin Sistem juga boleh hantar semula pautan pengaktifan daripada /admin/users
+        $admin = $this->buatPenggunaDenganPeranan('admin', 'Pentadbir Sistem', 'admin.aktif@test.my');
+        $tokenSebelumAdmin = $calon->activation_token;
+
+        $this->actingAs($admin)
+            ->withSession(['active_role' => 'admin'])
+            ->post(route('admin.users.resendActivation', $calon->id))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        Mail::assertSent(\App\Mail\HantarSemulaPengaktifanMail::class, 2);
+
+        $calon->refresh();
+        $tokenSah = $calon->activation_token;
+        $this->assertNotSame($tokenSebelumAdmin, $tokenSah);
+        $this->assertFalse($calon->isActivationTokenExpired());
+
+        // Log keluar admin, uji pengaktifan oleh calon dengan IC salah dahulu kemudian IC betul
+        auth()->logout();
+
+        $this->get('/activate/' . $tokenSah)
+            ->assertOk()
+            ->assertSee('No. Kad Pengenalan');
+
+        $this->post('/activate/' . $tokenSah, [
+            'no_kad_pengenalan'     => '850101149999',
+            'password'              => 'RahsiaBaharu99!',
+            'password_confirmation' => 'RahsiaBaharu99!',
+        ])->assertSessionHasErrors('no_kad_pengenalan');
+
+        $this->post('/activate/' . $tokenSah, [
+            'no_kad_pengenalan'     => '850101145678',
+            'password'              => 'RahsiaBaharu99!',
+            'password_confirmation' => 'RahsiaBaharu99!',
+        ])->assertRedirect(route('dashboard'));
+
+        $calon->refresh();
+        $this->assertNull($calon->activation_token);
+        $this->assertNull($calon->activation_token_expires_at);
+        $this->assertAuthenticatedAs($calon);
     }
 
     public function test_middleware_wajibkan_pentadbir_surau_lengkapkan_profil_sebelum_akses_dashboard(): void
@@ -149,13 +245,23 @@ class ProsesSurauSediaAdaTest extends TestCase
             ->get(route('dashboard'))
             ->assertRedirect(route('surau.maklumat.edit'));
 
-        // Lengkapkan profil penuh surau terus ke D1 (tanpa kelulusan JAWI)
+        // Halaman maklumat surau memaparkan Kariah Masjid secara baca-sahaja tanpa dropdown ubah suai
+        $this->actingAs($user)
+            ->withSession(['active_role' => 'surau'])
+            ->get(route('surau.maklumat.edit'))
+            ->assertOk()
+            ->assertSee($masjid->nama_masjid)
+            ->assertDontSee('name="masjid_id"', false);
+
+        $masjidLain = Masjid::create(['nama_masjid' => 'Masjid Lain Putrajaya', 'is_active' => true]);
+
+        // Lengkapkan profil penuh surau terus ke D1 (cubaan tukar masjid_id mesti diabaikan)
         $this->actingAs($user)
             ->withSession(['active_role' => 'surau'])
             ->put(route('surau.maklumat.update'), [
                 'nama_surau'             => 'Surau Presint 18',
                 'kategori_surau'         => 'Surau Komuniti',
-                'masjid_id'              => $masjid->id,
+                'masjid_id'              => $masjidLain->id,
                 'no_tel_surau'           => '0388881234',
                 'alamat_surau'           => 'Jalan P18, Putrajaya',
                 'alamat_surat'           => 'Jalan P18, Putrajaya',
@@ -174,11 +280,88 @@ class ProsesSurauSediaAdaTest extends TestCase
 
         $surau->refresh();
         $this->assertSame('DIKEMASKINI_SEPENUHNYA', $surau->status_maklumat);
+        $this->assertSame($masjid->id, (int) $surau->masjid_id);
 
         // Selepas lengkap -> boleh akses dashboard
         $this->actingAs($user)
             ->withSession(['active_role' => 'surau'])
             ->get(route('dashboard'))
             ->assertOk();
+    }
+
+    public function test_semakan_pertindihan_no_kp_dan_emel_sekat_sebelum_simpan_ajk(): void
+    {
+        $su = $this->buatPenggunaDenganPeranan('surau', 'Setiausaha Surau', 'su.konflik@test.my');
+        $masjid = Masjid::create(['nama_masjid' => 'Masjid Putra', 'is_active' => true]);
+
+        $surau = Surau::create([
+            'user_id'          => $su->id,
+            'masjid_id'        => $masjid->id,
+            'nama_surau'       => 'Surau Al-Qamar',
+            'kategori_surau'   => 'Surau Komuniti',
+            'alamat_surau'     => 'Presint 5',
+            'alamat_surat'     => 'Presint 5',
+            'kawasan_surau'    => 'Kawasan Perumahan',
+            'taraf_tapak'      => 'Hak Milik Kerajaan',
+            'jenis_bangunan'   => 'Bangunan Tetap',
+            'tingkat_bangunan' => '1 Tingkat',
+            'tahun_didirikan'  => 2021,
+            'status_maklumat'  => 'DIKEMASKINI_SEPENUHNYA',
+        ]);
+
+        \App\Models\SurauAgmSesi::create([
+            'surau_id'    => $surau->id,
+            'tahun_mula'  => 2026,
+            'tahun_tamat' => 2028,
+            'created_by'  => $su->id,
+        ]);
+
+        // Pengguna sedia ada dalam DB dengan IC 777777777777 & e-mel asal@test.my
+        User::create([
+            'name'              => 'Pengguna Sedia Ada',
+            'no_kad_pengenalan' => '777777777777',
+            'email'             => 'asal@test.my',
+            'password'          => Hash::make('Rahsia123!'),
+            'is_active'         => true,
+        ]);
+
+        $payload = function (string $icPengerusi, string $emelPengerusi): array {
+            return [
+                'utama' => [
+                    ['nama' => 'Pengerusi Uji', 'ic_no' => $icPengerusi, 'no_tel' => '0123000001', 'email' => $emelPengerusi],
+                    ['nama' => 'Timbalan Uji', 'ic_no' => '820101145002', 'no_tel' => '0123000002', 'email' => 'timb.uji@test.my'],
+                    ['nama' => 'Setiausaha Uji', 'ic_no' => '830101145003', 'no_tel' => '0123000003', 'email' => 'su.konflik@test.my'],
+                    ['nama' => 'Bendahari Uji', 'ic_no' => '840101145004', 'no_tel' => '0123000004', 'email' => 'ben.uji@test.my'],
+                ],
+            ];
+        };
+
+        // 1. IC sedia ada (777777777777) dengan e-mel berbeza -> DISEKAT sebelum simpan
+        $this->actingAs($su)->withSession(['active_role' => 'surau'])
+            ->put(route('surau.jawatankuasa.update'), $payload('777777777777', 'pengerusi.lain@test.my'))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('surau_committees', ['email' => 'pengerusi.lain@test.my']);
+
+        // 2. E-mel sedia ada (asal@test.my) dengan IC berbeza -> DISEKAT sebelum simpan
+        $this->actingAs($su)->withSession(['active_role' => 'surau'])
+            ->put(route('surau.jawatankuasa.update'), $payload('810101145999', 'asal@test.my'))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('surau_committees', ['ic_no' => '810101145999']);
+
+        // 3. IC + E-mel sepadan dengan akaun sedia ada (individu yang sama) -> DIBENARKAN
+        $this->actingAs($su)->withSession(['active_role' => 'surau'])
+            ->put(route('surau.jawatankuasa.update'), $payload('777777777777', 'asal@test.my'))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('surau_committees', [
+            'surau_id' => $surau->id,
+            'ic_no'    => '777777777777',
+            'email'    => 'asal@test.my',
+        ]);
     }
 }

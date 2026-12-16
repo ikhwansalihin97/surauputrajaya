@@ -1,9 +1,115 @@
 @extends('layouts.app')
 
+@push('styles')
+<style>
+    .surau-corp-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.85rem;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .surau-corp-card.is-clickable:hover {
+        transform: translateY(-2px);
+        border-color: #93c5fd;
+        box-shadow: 0 12px 24px rgba(30, 58, 138, 0.08);
+    }
+
+    .surau-kpi-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 0.65rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .surau-action-row {
+        transition: background-color 0.15s ease;
+    }
+
+    .surau-action-row:hover {
+        background-color: #f8fafc;
+    }
+
+    .surau-step-num {
+        width: 32px;
+        height: 32px;
+        border-radius: 0.55rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.74rem;
+        font-weight: 700;
+        flex-shrink: 0;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .surau-phase-box {
+        border-radius: 0.75rem;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .btn-hero-glass-dash {
+        background: rgba(255, 255, 255, 0.15);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        transition: background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .btn-hero-glass-dash:hover {
+        background: rgba(255, 255, 255, 0.26);
+        border-color: rgba(255, 255, 255, 0.6);
+        color: #ffffff;
+    }
+
+    .surau-side-tabs .nav-link {
+        color: #475569;
+        font-size: 0.8rem;
+        font-weight: 700;
+        border-radius: 0.55rem;
+        padding: 0.5rem 0.65rem;
+        transition: all 0.15s ease;
+    }
+
+    .surau-side-tabs .nav-link:hover:not(.active) {
+        background-color: #e2e8f0;
+        color: #1e293b;
+    }
+
+    .surau-side-tabs .nav-link.active {
+        background-color: #1e3a8a;
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(30, 58, 138, 0.22);
+    }
+
+    .surau-side-scroll {
+        max-height: 360px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+    }
+
+    .surau-side-scroll::-webkit-scrollbar {
+        width: 5px;
+    }
+
+    .surau-side-scroll::-webkit-scrollbar-thumb {
+        background-color: #cbd5e1;
+        border-radius: 999px;
+    }
+</style>
+@endpush
+
 @section('content')
+<div class="container-fluid py-3 px-3 px-md-4">
 
 @if(isset($surau) && $surau && (!$application || $application->status === 'APPROVED'))
-    {{-- ── Surau Berdaftar (Didaftar JAWI atau Permohonan Diluluskan) ── --}}
+    {{-- ── SURAU BERDAFTAR (DIDAFTAR JAWI ATAU PERMOHONAN DILULUSKAN) ── --}}
     @php
         $surau->load('committees');
         $wajibProfil = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan', 'tahun_didirikan'];
@@ -17,42 +123,56 @@
         $bilVariansKew = $bulanBankVariansV2 ?? 0;
         $auditLengkapKew = $sudahLengkapAuditV2 ?? ($penyataTahunanV2?->sudahLengkapDiaudit() ?? false);
         $statusKew = $penyataTahunanV2?->status_keseluruhan ?? 'DRAF';
+
+        $stPengerusi = $penyataTahunanV2?->status_pengerusi ?? 'DRAF';
+        $stP1 = $penyataTahunanV2?->status_pemeriksa_1 ?? 'DRAF';
+        $stP2 = $penyataTahunanV2?->status_pemeriksa_2 ?? 'DRAF';
+        $pengerusiOk = $stPengerusi === 'DISAHKAN';
+        $p1Ok = in_array($stP1, ['DIPERAKUKAN', 'DISAHKAN'], true);
+        $p2Ok = in_array($stP2, ['DIPERAKUKAN', 'DISAHKAN'], true);
+        $bilPemeriksaOk = ($p1Ok ? 1 : 0) + ($p2Ok ? 1 : 0);
+
+        $jumlahTindakanSurau = isset($tindakanPenting) ? $tindakanPenting->count() : 0;
+        $tabTindakanSurauAktif = $jumlahTindakanSurau > 0;
     @endphp
 
     @include('surau._pemilih')
 
     @if(session('success'))
-        <div class="alert alert-success border-0 shadow-sm mb-4 alert-dismissible fade show">
+        <div class="alert alert-success border-0 shadow-sm rounded-3 mb-4 alert-dismissible fade show">
             <i class="fa-solid fa-circle-check me-2"></i> {{ session('success') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif
     @if(session('error'))
-        <div class="alert alert-danger border-0 shadow-sm mb-4 alert-dismissible fade show">
+        <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-4 alert-dismissible fade show">
             <i class="fa-solid fa-circle-exclamation me-2"></i> {{ session('error') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif
 
+    {{-- ── 1. HERO WELCOME BANNER PENTADBIR SURAU ── --}}
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
         <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
             <div>
                 <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                    <span class="badge bg-white bg-opacity-25 px-2.5 py-1 text-white fw-semibold" style="font-size:0.72rem; letter-spacing:0.04em;">
+                    <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
                         <i class="fa-solid fa-kaaba me-1"></i> DASHBOARD SETIAUSAHA / PENTADBIR SURAU
                     </span>
-                    <span class="badge bg-white text-success px-2.5 py-1 fw-bold" style="font-size:0.72rem;">
+                    <span class="badge bg-white text-success fw-bold" style="font-size: 0.72rem;">
                         <i class="fa-solid fa-circle-check me-1"></i> SURAU BERDAFTAR
                     </span>
-                    @if(isset($tindakanPenting) && $tindakanPenting->isNotEmpty())
-                        <span class="badge bg-danger text-white px-2.5 py-1 fw-bold animate-pulse" style="font-size:0.72rem;">
-                            <i class="fa-solid fa-bell me-1"></i> {{ $tindakanPenting->count() }} TINDAKAN PERLU DISELESAIKAN
-                        </span>
+                    @if($jumlahTindakanSurau > 0)
+                        <a href="#widgetTindakanPautanSurau"
+                           id="btnHeroTindakanSurau"
+                           class="badge bg-danger text-white fw-bold text-decoration-none shadow-sm"
+                           style="font-size: 0.72rem; cursor: pointer;"
+                           title="Klik untuk lihat senarai tindakan segera">
+                            <i class="fa-solid fa-bell me-1"></i> {{ $jumlahTindakanSurau }} TINDAKAN SEGERA
+                        </a>
                     @else
-                        <span class="badge bg-white bg-opacity-25 text-white px-2.5 py-1 fw-semibold" style="font-size:0.72rem;">
-                            <i class="fa-solid fa-check-double me-1"></i> TIADA TINDAKAN TERTUNGGAK
+                        <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 fw-semibold" style="font-size: 0.72rem;">
+                            <i class="fa-solid fa-check-double me-1"></i> Tiada Tindakan Tertunggak
                         </span>
                     @endif
                 </div>
@@ -63,81 +183,96 @@
                     &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
                 </div>
             </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <a href="{{ route('surau.agm.index') }}" class="btn btn-light btn-sm fw-bold shadow-sm">
-                    <i class="fa-solid fa-people-roof text-primary me-1"></i> Mesyuarat AGM
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                <a href="{{ route('surau.agm.index') }}" class="btn btn-light btn-sm fw-bold px-3 py-2 rounded-3 shadow-sm" style="color: #1e3a8a;">
+                    <i class="fa-solid fa-people-roof me-1"></i> Mesyuarat AGM
                 </a>
-                <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahunKew) }}" class="btn btn-light btn-sm fw-bold shadow-sm">
-                    <i class="fa-solid fa-file-invoice-dollar text-success me-1"></i> Penyata Kewangan {{ $tahunKew }}
+                <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahunKew) }}" class="btn btn-hero-glass-dash btn-sm fw-semibold px-3 py-2 rounded-3">
+                    <i class="fa-solid fa-file-invoice-dollar me-1"></i> Penyata Kewangan {{ $tahunKew }}
                 </a>
             </div>
         </div>
     </div>
 
-    {{-- ── KAD KPI RINGKAS PENTADBIRAN & KESEDIAAN KEWANGAN ── --}}
+    {{-- ── 2. BAR 4 KAD KPI FULL-WIDTH (SENTIASA KELIHATAN DI ATAS) ── --}}
     <div class="row g-3 mb-4">
+        {{-- KPI 1: Sesi & Jawatankuasa --}}
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left: 4px solid {{ $sesiSemasa ? '#16a34a' : '#f59e0b' }} !important;">
-                <div class="card-body p-3">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="text-muted small fw-semibold">Sesi &amp; Jawatankuasa</span>
-                        <div class="rounded-circle p-2 bg-success bg-opacity-10 text-success">
+            <a href="{{ route('surau.agm.index') }}" class="text-decoration-none d-block h-100">
+                <div class="surau-corp-card is-clickable p-3 h-100">
+                    <div class="d-flex align-items-start justify-content-between mb-3">
+                        <span class="surau-kpi-icon" style="background-color: #eff6ff; color: #1e3a8a; border: 1px solid #dbeafe;">
                             <i class="fa-solid fa-users"></i>
-                        </div>
+                        </span>
+                        <span class="badge rounded-pill fw-semibold"
+                              style="{{ $ajkLengkap ? 'background-color:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;' : 'background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;' }} font-size: 0.7rem;">
+                            {{ $surau->committees->count() }} AJK Direkod
+                        </span>
                     </div>
-                    <h5 class="fw-bold mb-0 text-dark">
-                        {{ $sesiSemasa ? 'Sesi ' . $sesiSemasa->label : 'Tiada Sesi' }}
+                    <div class="text-muted small fw-semibold">Sesi &amp; Jawatankuasa</div>
+                    <h5 class="fw-bold text-dark mb-1 mt-1">
+                        {{ $sesiSemasa ? 'Sesi ' . $sesiSemasa->label : 'Tiada Sesi Aktif' }}
                     </h5>
-                    <small class="text-muted">{{ $surau->committees->count() }} orang AJK direkodkan</small>
+                    <div class="text-muted" style="font-size: 0.74rem;">
+                        {{ $sesiSemasa ? 'Pelantikan AJK melalui AGM Bil. 1' : 'Rekod sesi AGM baharu di modul AGM' }}
+                    </div>
                 </div>
-            </div>
+            </a>
         </div>
 
+        {{-- KPI 2: Status Mesyuarat AGM --}}
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left: 4px solid #2563eb !important;">
-                <div class="card-body p-3">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="text-muted small fw-semibold">Status Mesyuarat AGM</span>
-                        <div class="rounded-circle p-2 bg-primary bg-opacity-10 text-primary">
+            <a href="{{ route('surau.agm.index') }}" class="text-decoration-none d-block h-100">
+                <div class="surau-corp-card is-clickable p-3 h-100">
+                    <div class="d-flex align-items-start justify-content-between mb-3">
+                        <span class="surau-kpi-icon" style="background-color: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd;">
                             <i class="fa-solid fa-people-roof"></i>
-                        </div>
+                        </span>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-muted opacity-50" style="font-size: 0.72rem;"></i>
                     </div>
-                    <div class="d-flex flex-column gap-1 mt-1" style="font-size: 0.78rem;">
-                        <div>
-                            <strong>Bil. 1:</strong>
-                            @if($mesyuaratBil1 ?? null)
-                                <span class="badge {{ $mesyuaratBil1->status_pengesahan === 'DISAHKAN' ? 'bg-success' : ($mesyuaratBil1->status_pengesahan === 'MENUNGGU' ? 'bg-warning text-dark' : ($mesyuaratBil1->status_pengesahan === 'PERLU_PEMBETULAN' ? 'bg-danger' : 'bg-secondary')) }}">
-                                    {{ $mesyuaratBil1->status_pengesahan ? str_replace('_', ' ', $mesyuaratBil1->status_pengesahan) : 'DRAF' }}
-                                </span>
-                            @else
-                                <span class="text-muted">Belum Direkod</span>
-                            @endif
-                        </div>
-                        <div>
-                            <strong>Bil. 2:</strong>
-                            @if($mesyuaratBil2 ?? null)
-                                <span class="badge {{ $mesyuaratBil2->status_pengesahan === 'DISAHKAN' ? 'bg-success' : ($mesyuaratBil2->status_pengesahan === 'MENUNGGU' ? 'bg-warning text-dark' : ($mesyuaratBil2->status_pengesahan === 'PERLU_PEMBETULAN' ? 'bg-danger' : 'bg-secondary')) }}">
-                                    {{ $mesyuaratBil2->status_pengesahan ? str_replace('_', ' ', $mesyuaratBil2->status_pengesahan) : 'DRAF' }}
-                                </span>
-                            @else
-                                <span class="text-muted">Belum Direkod</span>
-                            @endif
-                        </div>
+                    <div class="text-muted small fw-semibold mb-2">Status Mesyuarat AGM</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        @php
+                            $b1Status = $mesyuaratBil1?->status_pengesahan;
+                            $b1Style = match($b1Status) {
+                                'DISAHKAN' => 'background-color:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;',
+                                'MENUNGGU' => 'background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;',
+                                'PERLU_PEMBETULAN' => 'background-color:#fef2f2; color:#b91c1c; border:1px solid #fecaca;',
+                                default => 'background-color:#f8fafc; color:#475569; border:1px solid #e2e8f0;',
+                            };
+                            $b2Status = $mesyuaratBil2?->status_pengesahan;
+                            $b2Style = match($b2Status) {
+                                'DISAHKAN' => 'background-color:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;',
+                                'MENUNGGU' => 'background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;',
+                                'PERLU_PEMBETULAN' => 'background-color:#fef2f2; color:#b91c1c; border:1px solid #fecaca;',
+                                default => 'background-color:#f8fafc; color:#475569; border:1px solid #e2e8f0;',
+                            };
+                        @endphp
+                        <span class="badge fw-semibold px-2 py-1" style="font-size: 0.72rem; {{ $b1Style }}">
+                            Bil. 1: {{ ($mesyuaratBil1 ?? null) ? ($b1Status ? str_replace('_', ' ', $b1Status) : 'DRAF') : 'Belum Direkod' }}
+                        </span>
+                        <span class="badge fw-semibold px-2 py-1" style="font-size: 0.72rem; {{ $b2Style }}">
+                            Bil. 2: {{ ($mesyuaratBil2 ?? null) ? ($b2Status ? str_replace('_', ' ', $b2Status) : 'DRAF') : 'Belum Direkod' }}
+                        </span>
                     </div>
                 </div>
-            </div>
+            </a>
         </div>
 
+        {{-- KPI 3: Audit Penyata Tahunan --}}
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left: 4px solid {{ $auditLengkapKew ? '#16a34a' : '#0284c7' }} !important;">
-                <div class="card-body p-3">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="text-muted small fw-semibold">Audit Penyata ({{ $tahunKew }})</span>
-                        <div class="rounded-circle p-2 {{ $auditLengkapKew ? 'bg-success bg-opacity-10 text-success' : 'bg-info bg-opacity-10 text-info' }}">
+            <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahunKew) }}" class="text-decoration-none d-block h-100">
+                <div class="surau-corp-card is-clickable p-3 h-100">
+                    <div class="d-flex align-items-start justify-content-between mb-3">
+                        <span class="surau-kpi-icon" style="{{ $auditLengkapKew ? 'background-color:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;' : 'background-color:#f0fdfa; color:#0f766e; border:1px solid #ccfbf1;' }}">
                             <i class="fa-solid fa-file-signature"></i>
-                        </div>
+                        </span>
+                        <span class="badge rounded-pill font-monospace fw-semibold bg-light text-secondary border" style="font-size: 0.7rem;">
+                            {{ $bilSahKew }}/{{ $bilAktifKew }} Bln
+                        </span>
                     </div>
-                    <h5 class="fw-bold mb-0 {{ $auditLengkapKew ? 'text-success' : 'text-primary' }}">
+                    <div class="text-muted small fw-semibold">Audit Penyata ({{ $tahunKew }})</div>
+                    <h5 class="fw-bold mb-1 mt-1 {{ $auditLengkapKew ? 'text-success' : ($statusKew === 'KUIRI' ? 'text-danger' : 'text-dark') }}">
                         @if($auditLengkapKew)
                             Lengkap Diaudit
                         @elseif($statusKew === 'MENUNGGU_AUDIT')
@@ -150,392 +285,443 @@
                             Dalam Penyediaan
                         @endif
                     </h5>
-                    <small class="text-muted">{{ $bilSahKew }}/{{ $bilAktifKew }} bln disahkan Pengerusi</small>
+                    <div class="text-muted" style="font-size: 0.74rem;">{{ $bilSahKew }}/{{ $bilAktifKew }} bulan disahkan Pengerusi</div>
                 </div>
-            </div>
+            </a>
         </div>
 
+        {{-- KPI 4: Baki Kewangan --}}
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left: 4px solid {{ $bilVariansKew > 0 ? '#dc2626' : '#0f766e' }} !important;">
-                <div class="card-body p-3">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="text-muted small fw-semibold">Baki Kewangan ({{ $tahunKew }})</span>
-                        <div class="rounded-circle p-2 bg-primary bg-opacity-10 text-primary">
+            <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahunKew) }}" class="text-decoration-none d-block h-100">
+                <div class="surau-corp-card is-clickable p-3 h-100">
+                    <div class="d-flex align-items-start justify-content-between mb-3">
+                        <span class="surau-kpi-icon" style="background-color: #f0fdf4; color: #0f766e; border: 1px solid #ccfbf1;">
                             <i class="fa-solid fa-wallet"></i>
-                        </div>
+                        </span>
+                        @if($bilVariansKew > 0)
+                            <span class="badge rounded-pill fw-semibold" style="background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-size: 0.7rem;">
+                                {{ $bilVariansKew }} Varians
+                            </span>
+                        @else
+                            <span class="badge rounded-pill fw-semibold" style="background-color: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; font-size: 0.7rem;">
+                                Seimbang
+                            </span>
+                        @endif
                     </div>
-                    <h5 class="fw-bold mb-0 text-dark">
+                    <div class="text-muted small fw-semibold">Baki Kewangan ({{ $tahunKew }})</div>
+                    <h5 class="fw-bold font-monospace text-dark mb-1 mt-1">
                         RM {{ number_format($bakiSemasaV2 ?? 0, 2) }}
                     </h5>
-                    <div class="small text-muted" style="font-size: 0.75rem;">
-                        Tunai: <strong>RM {{ number_format($bakiTunaiV2 ?? 0, 2) }}</strong> &bull;
-                        Bank: <strong>RM {{ number_format($bakiBankV2 ?? 0, 2) }}</strong>
+                    <div class="text-muted" style="font-size: 0.74rem;">
+                        Tunai: <strong class="text-dark">RM {{ number_format($bakiTunaiV2 ?? 0, 2) }}</strong> &bull;
+                        Bank: <strong class="text-dark">RM {{ number_format($bakiBankV2 ?? 0, 2) }}</strong>
                     </div>
-                    <small class="{{ $bilVariansKew > 0 ? 'text-danger fw-semibold' : 'text-success' }}" style="font-size: 0.72rem;">
-                        {{ $bilVariansKew > 0 ? "{$bilVariansKew} bln ada varians bank" : 'Rekod bank seimbang' }}
-                    </small>
                 </div>
-            </div>
+            </a>
         </div>
     </div>
 
-    {{-- ── SEKSYEN TINDAKAN-TINDAKAN PENTING ── --}}
-    @if(isset($tindakanPenting) && $tindakanPenting->isNotEmpty())
-        <div class="card border-0 shadow-sm rounded-3 mb-4" style="border-top: 4px solid #dc2626 !important;">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 2px solid #fee2e2;">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="rounded-circle bg-danger bg-opacity-10 text-danger d-inline-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                        <i class="fa-solid fa-bell-concierge"></i>
-                    </span>
+    {{-- ── 3. SUSUN ATUR 2 KOLUM SEIMBANG (8 + 4) ── --}}
+    <div class="row g-4 align-items-start">
+
+        {{-- ================================================================= --}}
+        {{-- KOLUM KIRI / UTAMA                                                --}}
+        {{-- ================================================================= --}}
+        <div class="col-xl-8 col-lg-8">
+
+            {{-- A. PIPELINE 4 LANGKAH: KESEDIAAN PENYATA KEWANGAN & AGM BIL. 2 --}}
+            <div class="surau-corp-card overflow-hidden mb-4">
+                <div class="bg-white py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2" style="border-bottom: 1px solid #f1f5f9;">
                     <div>
-                        <h6 class="fw-bold text-dark mb-0">Tindakan Penting Yang Perlu Diselesaikan</h6>
-                        <small class="text-muted">Sila selesaikan senarai tindakan berikut untuk melancarkan urusan tatakelola dan semakan JAWI.</small>
+                        <div class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.9rem;">
+                            <i class="fa-solid fa-file-invoice-dollar" style="color: #1e3a8a;"></i>
+                            <span>Kesediaan Penyata Kewangan {{ $tahunKew }} &amp; AGM Bil. 2</span>
+                        </div>
+                        <small class="text-muted">Penyata tahunan wajib disahkan Pengerusi &amp; diperakukan 2 Pemeriksa sebelum dibentangkan di AGM Bil. 2.</small>
                     </div>
+                    @php
+                        $kewBadgeStyle = $auditLengkapKew
+                            ? 'background-color:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;'
+                            : ($statusKew === 'MENUNGGU_AUDIT'
+                                ? 'background-color:#eff6ff; color:#1e3a8a; border:1px solid #bfdbfe;'
+                                : ($statusKew === 'MENUNGGU_PENGERUSI'
+                                    ? 'background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;'
+                                    : ($statusKew === 'KUIRI'
+                                        ? 'background-color:#fef2f2; color:#b91c1c; border:1px solid #fecaca;'
+                                        : 'background-color:#f8fafc; color:#475569; border:1px solid #e2e8f0;')));
+                    @endphp
+                    <span class="badge rounded-pill px-3 py-2 fw-bold" style="font-size: 0.7rem; {{ $kewBadgeStyle }}">
+                        {{ str_replace('_', ' ', $statusKew) }}
+                    </span>
                 </div>
-                <span class="badge bg-danger rounded-pill px-2.5 py-1 fw-bold">
-                    {{ $tindakanPenting->count() }} Perkara
-                </span>
-            </div>
-            <div class="card-body p-3 p-md-4">
-                <div class="row g-3">
-                    @foreach($tindakanPenting as $tindakan)
-                        @php
-                            $borderCol = match($tindakan['tahap']) {
-                                'danger' => '#ef4444',
-                                'warning' => '#f59e0b',
-                                'primary' => '#3b82f6',
-                                default => '#6b7280',
-                            };
-                            $bgCol = match($tindakan['tahap']) {
-                                'danger' => '#fef2f2',
-                                'warning' => '#fffbeb',
-                                'primary' => '#eff6ff',
-                                default => '#f9fafb',
-                            };
-                            $badgeClass = match($tindakan['tahap']) {
-                                'danger' => 'bg-danger text-white',
-                                'warning' => 'bg-warning text-dark',
-                                'primary' => 'bg-primary text-white',
-                                default => 'bg-secondary text-white',
-                            };
-                        @endphp
-                        <div class="col-12">
-                            <div class="p-3 rounded-3 border d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3"
-                                 style="background-color: {{ $bgCol }}; border-left: 5px solid {{ $borderCol }} !important;">
-                                <div class="d-flex align-items-start gap-3">
-                                    <div class="rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0 mt-1 mt-md-0"
-                                         style="width: 40px; height: 40px; background-color: {{ $borderCol }}20; color: {{ $borderCol }};">
-                                        <i class="fa-solid {{ $tindakan['ikon'] }} fa-lg"></i>
-                                    </div>
-                                    <div>
-                                        <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                                            <span class="badge {{ $badgeClass }}" style="font-size: 10.5px;">
-                                                {{ $tindakan['kategori'] }}
-                                            </span>
-                                            <span class="fw-bold text-dark" style="font-size: 0.95rem;">
-                                                {{ $tindakan['tajuk'] }}
-                                            </span>
-                                        </div>
-                                        <div class="text-secondary small" style="line-height: 1.5;">
-                                            {{ $tindakan['penerangan'] }}
-                                        </div>
-                                    </div>
+
+                <div class="p-3 p-md-4">
+                    <div class="row g-3 mb-4">
+                        {{-- Langkah 01 --}}
+                        <div class="col-md-3 col-6">
+                            @php $step1Done = $bilSahKew >= $bilAktifKew && $bilAktifKew > 0; @endphp
+                            <div class="surau-phase-box p-3 h-100" style="{{ $step1Done ? 'background-color:#f0fdf4; border:1px solid #bbf7d0;' : 'background-color:#eff6ff; border:1px solid #bfdbfe;' }}">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold {{ $step1Done ? 'text-success' : 'text-primary' }}" style="font-size: 0.7rem;">01</span>
+                                    <i class="fa-solid fa-arrow-right opacity-50 d-none d-md-inline {{ $step1Done ? 'text-success' : 'text-primary' }}" style="font-size: 0.7rem;"></i>
                                 </div>
-                                <div class="text-md-end flex-shrink-0">
-                                    <a href="{{ $tindakan['pautan'] }}" class="btn btn-sm btn-{{ $tindakan['tahap'] }} fw-bold px-3 py-2 shadow-sm rounded-pill text-nowrap">
-                                        {{ $tindakan['label_butang'] }} <i class="fa-solid fa-arrow-right ms-1"></i>
-                                    </a>
+                                <div class="fw-bold text-dark" style="font-size: 0.78rem;">Penutupan Bulanan</div>
+                                <div class="fw-semibold mt-1 {{ $step1Done ? 'text-success' : 'text-primary' }}" style="font-size: 0.74rem;">
+                                    {{ $bilSahKew }}/{{ $bilAktifKew }} Disahkan
                                 </div>
                             </div>
                         </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-    @else
-        <div class="card border-0 shadow-sm rounded-3 mb-4" style="border-left: 4px solid #16a34a !important;">
-            <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px;">
-                        <i class="fa-solid fa-circle-check fa-xl"></i>
-                    </div>
-                    <div>
-                        <h6 class="fw-bold text-success mb-0">Semua Tindakan Utama Selesai</h6>
-                        <small class="text-muted">Tiada tindakan tertunggak pada masa ini. Profil lengkap dan urusan mesyuarat berjalan lancar.</small>
-                    </div>
-                </div>
-                <div class="small text-muted font-monospace">
-                    Status: <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">KEMASKINI</span>
-                </div>
-            </div>
-        </div>
-    @endif
 
-    {{-- ── SEKSYEN STATUS TINDAKAN OLEH PENTADBIR JAWI ── --}}
-    @if(isset($tindakanJawi) && $tindakanJawi->isNotEmpty())
-        <div class="card border-0 shadow-sm rounded-3 mb-4" style="border-top: 4px solid #1e40af !important;">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 2px solid #eff6ff;">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                        <i class="fa-solid fa-stamp"></i>
-                    </span>
-                    <div>
-                        <h6 class="fw-bold text-dark mb-0">Status Tindakan Oleh Pentadbir JAWI</h6>
-                        <small class="text-muted">Perkara yang sedang disemak, disahkan atau tindakan rasmi yang dikeluarkan oleh pihak JAWI.</small>
-                    </div>
-                </div>
-                <span class="badge bg-primary rounded-pill px-2.5 py-1 fw-bold">
-                    {{ $tindakanJawi->count() }} Perkara
-                </span>
-            </div>
-            <div class="card-body p-3 p-md-4">
-                <div class="row g-3">
-                    @foreach($tindakanJawi as $itemJawi)
-                        <div class="col-12">
-                            <div class="p-3 rounded-3 border d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 bg-white"
-                                 style="border-left: 5px solid {{ $itemJawi['tahap'] === 'success' ? '#16a34a' : ($itemJawi['tahap'] === 'warning' ? '#f59e0b' : '#3b82f6') }} !important;">
-                                <div class="d-flex align-items-start gap-3">
-                                    <div class="rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0 mt-1 mt-md-0"
-                                         style="width: 40px; height: 40px; background-color: {{ $itemJawi['tahap'] === 'success' ? '#dcfce7' : ($itemJawi['tahap'] === 'warning' ? '#fef3c7' : '#eff6ff') }}; color: {{ $itemJawi['tahap'] === 'success' ? '#16a34a' : ($itemJawi['tahap'] === 'warning' ? '#d97706' : '#1e40af') }};">
-                                        <i class="fa-solid {{ $itemJawi['ikon'] }} fa-lg"></i>
-                                    </div>
-                                    <div>
-                                        <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                                            <span class="badge {{ $itemJawi['badge_class'] ?? 'bg-secondary' }}" style="font-size: 10.5px;">
-                                                {{ $itemJawi['status_badge'] ?? $itemJawi['kategori'] }}
-                                            </span>
-                                            <span class="fw-bold text-dark" style="font-size: 0.95rem;">
-                                                {{ $itemJawi['tajuk'] }}
-                                            </span>
-                                        </div>
-                                        <div class="text-secondary small" style="line-height: 1.5;">
-                                            {{ $itemJawi['penerangan'] }}
-                                        </div>
-                                    </div>
+                        {{-- Langkah 02 --}}
+                        <div class="col-md-3 col-6">
+                            <div class="surau-phase-box p-3 h-100" style="{{ $pengerusiOk ? 'background-color:#f0fdf4; border:1px solid #bbf7d0;' : ($stPengerusi === 'MENUNGGU' ? 'background-color:#fffbeb; border:1px solid #fde68a;' : ($stPengerusi === 'KUIRI' ? 'background-color:#fef2f2; border:1px solid #fecaca;' : 'background-color:#f8fafc; border:1px solid #e2e8f0;')) }}">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold {{ $pengerusiOk ? 'text-success' : ($stPengerusi === 'KUIRI' ? 'text-danger' : 'text-secondary') }}" style="font-size: 0.7rem;">02</span>
+                                    <i class="fa-solid fa-arrow-right opacity-50 d-none d-md-inline text-secondary" style="font-size: 0.7rem;"></i>
                                 </div>
-                                <div class="text-md-end flex-shrink-0">
-                                    <a href="{{ $itemJawi['pautan'] }}" class="btn btn-sm btn-outline-primary fw-bold px-3 py-2 shadow-sm rounded-pill text-nowrap">
-                                        {{ $itemJawi['label_butang'] }} <i class="fa-solid fa-arrow-right ms-1"></i>
-                                    </a>
+                                <div class="fw-bold text-dark" style="font-size: 0.78rem;">Pengesahan Pengerusi</div>
+                                <div class="fw-semibold mt-1 {{ $pengerusiOk ? 'text-success' : ($stPengerusi === 'KUIRI' ? 'text-danger' : ($stPengerusi === 'MENUNGGU' ? 'text-warning-emphasis' : 'text-muted')) }}" style="font-size: 0.74rem;">
+                                    {{ $pengerusiOk ? 'Disahkan' : ($stPengerusi === 'MENUNGGU' ? 'Menunggu' : ($stPengerusi === 'KUIRI' ? 'Kuiri' : 'Belum Dihantar')) }}
                                 </div>
                             </div>
                         </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-    @endif
 
-    {{-- ── KAD STATUS PENYATA KEWANGAN & KESEDIAAN AGM BIL. 2 ── --}}
-    <div class="card border-0 shadow-sm rounded-3 mb-4" style="border-left: 4px solid {{ $auditLengkapKew ? '#16a34a' : '#2563eb' }} !important;">
-        <div class="card-header bg-white py-3 border-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div class="d-flex align-items-center gap-2">
-                <span class="rounded-circle {{ $auditLengkapKew ? 'bg-success bg-opacity-10 text-success' : 'bg-primary bg-opacity-10 text-primary' }} d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;">
-                    <i class="fa-solid fa-file-invoice-dollar"></i>
-                </span>
-                <div>
-                    <h6 class="fw-bold text-dark mb-0">Status Penyata Kewangan {{ $tahunKew }} &amp; Kesediaan AGM Bil. 2</h6>
-                    <small class="text-muted">Penyata kewangan tahunan wajib disahkan Pengerusi dan diperakukan kedua-dua Pemeriksa Kira-Kira sebelum dibentangkan di AGM Bil. 2.</small>
-                </div>
-            </div>
-            <span class="badge {{ $auditLengkapKew ? 'bg-success' : ($statusKew === 'MENUNGGU_AUDIT' ? 'bg-info text-dark' : ($statusKew === 'MENUNGGU_PENGERUSI' ? 'bg-warning text-dark' : ($statusKew === 'KUIRI' ? 'bg-danger' : 'bg-secondary'))) }} px-2.5 py-1.5">
-                {{ str_replace('_', ' ', $statusKew) }}
-            </span>
-        </div>
-        <div class="card-body p-3 pt-0">
-            @php
-                $stPengerusi = $penyataTahunanV2?->status_pengerusi ?? 'DRAF';
-                $stP1 = $penyataTahunanV2?->status_pemeriksa_1 ?? 'DRAF';
-                $stP2 = $penyataTahunanV2?->status_pemeriksa_2 ?? 'DRAF';
-                $pengerusiOk = $stPengerusi === 'DISAHKAN';
-                $p1Ok = in_array($stP1, ['DIPERAKUKAN', 'DISAHKAN'], true);
-                $p2Ok = in_array($stP2, ['DIPERAKUKAN', 'DISAHKAN'], true);
-            @endphp
-            <div class="row g-2 p-3 bg-light rounded-3 mb-3 small">
-                <div class="col-md-3">
-                    <div class="text-muted fw-semibold">1. Penutupan Bulanan</div>
-                    <div class="mt-1">
-                        <span class="badge {{ $bilSahKew >= $bilAktifKew ? 'bg-success' : 'bg-primary' }}">
-                            {{ $bilSahKew }}/{{ $bilAktifKew }} Bulan Disahkan
-                        </span>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="text-muted fw-semibold">2. Pengesahan Pengerusi</div>
-                    <div class="mt-1">
-                        <span class="badge {{ $pengerusiOk ? 'bg-success' : ($stPengerusi === 'MENUNGGU' ? 'bg-warning text-dark' : ($stPengerusi === 'KUIRI' ? 'bg-danger' : 'bg-secondary')) }}">
-                            {{ $pengerusiOk ? 'Disahkan' : ($stPengerusi === 'MENUNGGU' ? 'Menunggu' : ($stPengerusi === 'KUIRI' ? 'Kuiri' : 'Belum Dihantar')) }}
-                        </span>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="text-muted fw-semibold">3. Perakuan Pemeriksa 1 &amp; 2</div>
-                    <div class="mt-1 d-flex flex-wrap gap-1">
-                        <span class="badge {{ $p1Ok ? 'bg-success' : ($stP1 === 'KUIRI' ? 'bg-danger' : 'bg-secondary') }}">
-                            P1: {{ $p1Ok ? 'Lulus' : ($stP1 === 'KUIRI' ? 'Kuiri' : 'Belum') }}
-                        </span>
-                        <span class="badge {{ $p2Ok ? 'bg-success' : ($stP2 === 'KUIRI' ? 'bg-danger' : 'bg-secondary') }}">
-                            P2: {{ $p2Ok ? 'Lulus' : ($stP2 === 'KUIRI' ? 'Kuiri' : 'Belum') }}
-                        </span>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="text-muted fw-semibold">4. Pembentangan AGM Bil. 2</div>
-                    <div class="mt-1">
-                        @if($auditLengkapKew)
-                            <span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Sedia Dibentangkan</span>
-                        @else
-                            <span class="badge bg-secondary"><i class="fa-solid fa-lock me-1"></i>Menunggu Audit</span>
-                        @endif
-                    </div>
-                </div>
-            </div>
-
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-                <div class="small">
-                    @if($auditLengkapKew)
-                        <span class="text-success fw-semibold">
-                            <i class="fa-solid fa-circle-check me-1"></i>Penyata kewangan {{ $tahunKew }} telah lengkap diaudit dan sedia untuk dibentangkan dalam Mesyuarat AGM Bil. 2.
-                        </span>
-                    @elseif($pengerusiOk)
-                        <span class="text-primary fw-semibold">
-                            <i class="fa-solid fa-hourglass-half me-1"></i>Menunggu perakuan Pemeriksa Kira-Kira ({{ ($p1Ok ? 1 : 0) + ($p2Ok ? 1 : 0) }}/2 selesai) sebelum boleh dibentangkan &amp; dicetak rasmi.
-                        </span>
-                    @elseif($stPengerusi === 'MENUNGGU')
-                        <span class="text-warning-emphasis fw-semibold">
-                            <i class="fa-solid fa-clock me-1"></i>Menunggu pengesahan Penyata Tahunan oleh Pengerusi Surau sebelum semakan Pemeriksa Kira-Kira.
-                        </span>
-                    @else
-                        <span class="text-muted">
-                            <i class="fa-solid fa-circle-info me-1"></i>Bendahari sedang melengkapkan penutupan bulanan sebelum penyata tahunan dihantar untuk pengesahan &amp; audit.
-                        </span>
-                    @endif
-                </div>
-                <div class="d-flex flex-wrap gap-2 flex-shrink-0">
-                    <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahunKew) }}" class="btn btn-sm btn-outline-primary fw-semibold">
-                        <i class="fa-solid fa-eye me-1"></i> Semak Penyata {{ $tahunKew }}
-                    </a>
-                    @if($auditLengkapKew)
-                        <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunKew]) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold">
-                            <i class="fa-solid fa-file-pdf me-1"></i> Cetak PDF Diaudit
-                        </a>
-                        @if($mesyuaratBil2 ?? null)
-                            <a href="{{ route('surau.agm.keputusan.index', $mesyuaratBil2) }}" class="btn btn-sm btn-success fw-bold">
-                                <i class="fa-solid fa-people-roof me-1"></i> Urus AGM Bil. 2
-                            </a>
-                        @endif
-                    @else
-                        <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold opacity-75" disabled
-                                title="PDF Rasmi hanya dibuka selepas pengesahan Pengerusi serta perakuan Pemeriksa 1 &amp; 2 selesai">
-                            <i class="fa-solid fa-lock me-1"></i> PDF Rasmi Terkunci
-                        </button>
-                    @endif
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- ── KAD MODUL UTAMA SURAU ── --}}
-    <div class="row g-4 mb-4">
-        <div class="col-lg-4 col-md-6">
-            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left:4px solid {{ $sesiSemasa ? '#16a34a' : '#d97706' }} !important;">
-                <div class="card-body p-4 d-flex flex-column justify-content-between">
-                    <div>
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <div class="fw-bold"><i class="fa-solid fa-people-roof me-2 text-primary"></i>Mesyuarat Agung Tahunan</div>
-                            <span class="badge {{ $sesiSemasa ? 'bg-success' : 'bg-warning text-dark' }}">{{ $sesiSemasa ? 'SESI ' . $sesiSemasa->label : 'BELUM DIREKOD' }}</span>
+                        {{-- Langkah 03 --}}
+                        <div class="col-md-3 col-6">
+                            <div class="surau-phase-box p-3 h-100" style="{{ ($p1Ok && $p2Ok) ? 'background-color:#f0fdf4; border:1px solid #bbf7d0;' : ($pengerusiOk ? 'background-color:#eff6ff; border:1px solid #93c5fd;' : 'background-color:#f8fafc; border:1px solid #e2e8f0;') }}">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold {{ ($p1Ok && $p2Ok) ? 'text-success' : ($pengerusiOk ? 'text-primary' : 'text-secondary') }}" style="font-size: 0.7rem;">03</span>
+                                    <i class="fa-solid fa-arrow-right opacity-50 d-none d-md-inline text-secondary" style="font-size: 0.7rem;"></i>
+                                </div>
+                                <div class="fw-bold text-dark" style="font-size: 0.78rem;">Pemeriksa 1 &amp; 2</div>
+                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                    <span class="badge" style="font-size: 0.66rem; {{ $p1Ok ? 'background-color:#dcfce7; color:#15803d;' : ($stP1 === 'KUIRI' ? 'background-color:#fee2e2; color:#b91c1c;' : 'background-color:#e2e8f0; color:#475569;') }}">
+                                        P1: {{ $p1Ok ? 'Lulus' : ($stP1 === 'KUIRI' ? 'Kuiri' : 'Belum') }}
+                                    </span>
+                                    <span class="badge" style="font-size: 0.66rem; {{ $p2Ok ? 'background-color:#dcfce7; color:#15803d;' : ($stP2 === 'KUIRI' ? 'background-color:#fee2e2; color:#b91c1c;' : 'background-color:#e2e8f0; color:#475569;') }}">
+                                        P2: {{ $p2Ok ? 'Lulus' : ($stP2 === 'KUIRI' ? 'Kuiri' : 'Belum') }}
+                                    </span>
+                                </div>
+                            </div>
                         </div>
-                        <p class="small text-muted mb-3">Rekod sesi AGM (cth. 2026/2028) beserta tarikh, masa dan lokasi Mesyuarat Bil. 1 dan Bil. 2.</p>
-                        @if($sesiSemasa && isset($statistikSurau['agm_perlu_tindakan_count']) && $statistikSurau['agm_perlu_tindakan_count'] > 0)
-                            <div class="mb-3">
-                                <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle small">
-                                    <i class="fa-solid fa-circle-exclamation me-1"></i> {{ $statistikSurau['agm_perlu_tindakan_count'] }} mesyuarat perlukan tindakan
+
+                        {{-- Langkah 04 --}}
+                        <div class="col-md-3 col-6">
+                            <div class="surau-phase-box p-3 h-100" style="{{ $auditLengkapKew ? 'background-color:#f0fdf4; border:1px solid #bbf7d0;' : 'background-color:#f8fafc; border:1px solid #e2e8f0;' }}">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold {{ $auditLengkapKew ? 'text-success' : 'text-secondary' }}" style="font-size: 0.7rem;">04</span>
+                                    <i class="fa-solid {{ $auditLengkapKew ? 'fa-check text-success' : 'fa-lock text-muted opacity-50' }}" style="font-size: 0.7rem;"></i>
+                                </div>
+                                <div class="fw-bold text-dark" style="font-size: 0.78rem;">AGM Bil. 2</div>
+                                <div class="fw-semibold mt-1 {{ $auditLengkapKew ? 'text-success' : 'text-muted' }}" style="font-size: 0.74rem;">
+                                    {{ $auditLengkapKew ? 'Sedia Dibentangkan' : 'Menunggu Audit' }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Bar Status & Butang Tindakan Bawah Pipeline --}}
+                    <div class="pt-3 border-top d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                        <div class="small">
+                            @if($auditLengkapKew)
+                                <span class="text-success fw-semibold">
+                                    <i class="fa-solid fa-circle-check me-1"></i>Penyata kewangan {{ $tahunKew }} lengkap diaudit dan sedia untuk dibentangkan dalam Mesyuarat AGM Bil. 2.
                                 </span>
-                            </div>
-                        @endif
-                    </div>
-                    <div>
-                        <a href="{{ route('surau.agm.index') }}" class="btn btn-sm btn-primary fw-semibold">
-                            <i class="fa-solid fa-calendar-days me-1"></i> {{ $sesiSemasa ? 'Urus' : 'Rekod' }} Mesyuarat AGM
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-4 col-md-6">
-            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left:4px solid {{ $maklumatLengkap ? '#16a34a' : '#d97706' }} !important;">
-                <div class="card-body p-4 d-flex flex-column justify-content-between">
-                    <div>
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <div class="fw-bold"><i class="fa-solid fa-circle-info me-2 text-primary"></i>Maklumat Surau</div>
-                            <span class="badge {{ $maklumatLengkap ? 'bg-success' : 'bg-warning text-dark' }}">{{ $maklumatLengkap ? 'LENGKAP' : 'BELUM LENGKAP' }}</span>
-                        </div>
-                        <p class="small text-muted mb-2">Alamat, tapak &amp; bangunan, maklumat bank, sumber kewangan, penduduk dan aktiviti surau.</p>
-                        <div class="small mb-3">
-                            <span class="badge {{ $akaunBankLengkap ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' }}">
-                                <i class="fa-solid fa-building-columns me-1"></i>
-                                {{ $akaunBankLengkap ? $surau->nama_bank : 'Akaun Bank Belum Diisi' }}
-                            </span>
-                        </div>
-                    </div>
-                    <div>
-                        <a href="{{ route('surau.maklumat.edit') }}" class="btn btn-sm btn-primary fw-semibold">
-                            <i class="fa-solid fa-pen-to-square me-1"></i> {{ $maklumatLengkap ? 'Kemaskini' : 'Lengkapkan' }} Maklumat Surau
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-4 col-md-6">
-            <div class="card border-0 shadow-sm rounded-3 h-100" style="border-left:4px solid {{ $ajkLengkap ? '#16a34a' : '#d97706' }} !important;">
-                <div class="card-body p-4 d-flex flex-column justify-content-between">
-                    <div>
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <div class="fw-bold"><i class="fa-solid fa-users me-2 text-primary"></i>Maklumat Jawatankuasa</div>
-                            <span class="badge {{ $ajkLengkap ? 'bg-success' : 'bg-warning text-dark' }}">{{ $ajkLengkap ? $surau->committees->count() . ' AJK' : 'BELUM DIISI' }}</span>
-                        </div>
-                        <p class="small text-muted mb-3">Senarai Ahli Jawatankuasa surau: Pengerusi, Timbalan Pengerusi, Setiausaha, Bendahari dan AJK (sehingga 8 orang).</p>
-                    </div>
-                    <div>
-                        @if($sesiSemasa && ($mesyuaratBil1 ?? null))
-                            <a href="{{ route('surau.agm.keputusan.index', $mesyuaratBil1) }}" class="btn btn-sm btn-outline-primary fw-semibold mb-2">
-                                <i class="fa-solid fa-users-gear me-1"></i> Urus AJK (AGM Bil. 1)
-                            </a>
-                        @endif
-                        <div class="p-2 rounded-2 bg-light border small text-muted">
-                            <i class="fa-solid fa-lock me-1 text-secondary"></i>
-                            @if($sesiSemasa)
-                                Pelantikan &amp; pengemaskinian AJK diuruskan melalui <strong>Mesyuarat AGM Bil. 1</strong>.
+                            @elseif($pengerusiOk)
+                                <span class="fw-semibold" style="color: #1e3a8a;">
+                                    <i class="fa-solid fa-hourglass-half me-1"></i>Menunggu perakuan Pemeriksa Kira-Kira ({{ $bilPemeriksaOk }}/2 selesai) sebelum PDF rasmi dibuka.
+                                </span>
+                            @elseif($stPengerusi === 'MENUNGGU')
+                                <span class="text-warning-emphasis fw-semibold">
+                                    <i class="fa-solid fa-clock me-1"></i>Menunggu pengesahan Penyata Tahunan oleh Pengerusi Surau sebelum semakan Pemeriksa Kira-Kira.
+                                </span>
                             @else
-                                Rekod Sesi &amp; Mesyuarat AGM Bil. 1 terlebih dahulu untuk pelantikan AJK.
+                                <span class="text-muted">
+                                    <i class="fa-solid fa-circle-info me-1"></i>Bendahari sedang melengkapkan penutupan bulanan sebelum penyata tahunan dihantar untuk pengesahan &amp; audit.
+                                </span>
+                            @endif
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+                            <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahunKew) }}" class="btn btn-sm btn-outline-primary fw-semibold rounded-2">
+                                <i class="fa-solid fa-eye me-1"></i> Semak Penyata {{ $tahunKew }}
+                            </a>
+                            @if($auditLengkapKew)
+                                <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunKew]) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold rounded-2">
+                                    <i class="fa-solid fa-file-pdf me-1"></i> Cetak PDF Diaudit
+                                </a>
+                                @if($mesyuaratBil2 ?? null)
+                                    <a href="{{ route('surau.agm.keputusan.index', $mesyuaratBil2) }}" class="btn btn-sm text-white fw-bold rounded-2 shadow-sm" style="background-color: #1e3a8a; border-color: #1e3a8a;">
+                                        <i class="fa-solid fa-people-roof me-1"></i> Urus AGM Bil. 2
+                                    </a>
+                                @endif
+                            @else
+                                <button type="button" class="btn btn-sm btn-light border text-muted fw-semibold rounded-2" disabled
+                                        title="PDF Rasmi hanya dibuka selepas pengesahan Pengerusi serta perakuan Pemeriksa 1 &amp; 2 selesai">
+                                    <i class="fa-solid fa-lock me-1"></i> PDF Rasmi Terkunci
+                                </button>
                             @endif
                         </div>
                     </div>
                 </div>
             </div>
+
+            {{-- B. STATUS TINDAKAN OLEH PENTADBIR JAWI --}}
+            <div class="surau-corp-card overflow-hidden">
+                <div class="bg-white py-3 px-4 d-flex align-items-center justify-content-between" style="border-bottom: 1px solid #f1f5f9;">
+                    <div>
+                        <div class="fw-bold text-dark" style="font-size: 0.9rem;">
+                            <i class="fa-solid fa-stamp me-2" style="color: #1e3a8a;"></i>Status Semakan &amp; Pengesahan JAWI
+                        </div>
+                        <small class="text-muted" style="font-size: 0.74rem;">Rekod semakan keputusan AGM, surat pentauliahan dan status terkini daripada JAWI.</small>
+                    </div>
+                    <span class="badge rounded-pill font-monospace fw-bold px-3 py-1" style="background-color: #eff6ff; color: #1e3a8a; border: 1px solid #dbeafe; font-size: 0.72rem;">
+                        {{ isset($tindakanJawi) ? $tindakanJawi->count() : 0 }} Rekod
+                    </span>
+                </div>
+
+                <div class="p-3 p-md-4">
+                    @if(isset($tindakanJawi) && $tindakanJawi->isNotEmpty())
+                        <div class="d-flex flex-column gap-2">
+                            @foreach($tindakanJawi as $itemJawi)
+                                @php
+                                    $jawiBorder = $itemJawi['tahap'] === 'success' ? '#16a34a' : ($itemJawi['tahap'] === 'warning' ? '#d97706' : '#1e40af');
+                                    $jawiBadgeStyle = $itemJawi['tahap'] === 'success'
+                                        ? 'background-color:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;'
+                                        : ($itemJawi['tahap'] === 'warning'
+                                            ? 'background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;'
+                                            : 'background-color:#eff6ff; color:#1e3a8a; border:1px solid #bfdbfe;');
+                                @endphp
+                                <div class="p-3 rounded-3" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid {{ $jawiBorder }} !important;">
+                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1 flex-wrap">
+                                        <span class="badge fw-bold" style="font-size: 0.68rem; {{ $jawiBadgeStyle }}">
+                                            {{ $itemJawi['status_badge'] ?? $itemJawi['kategori'] }}
+                                        </span>
+                                        <a href="{{ $itemJawi['pautan'] }}" class="text-decoration-none fw-semibold" style="font-size: 0.76rem; color: #1e40af;">
+                                            {{ $itemJawi['label_butang'] }} <i class="fa-solid fa-arrow-right fa-xs ms-1"></i>
+                                        </a>
+                                    </div>
+                                    <div class="fw-bold text-dark" style="font-size: 0.85rem;">{{ $itemJawi['tajuk'] }}</div>
+                                    <div class="text-muted mt-1" style="font-size: 0.76rem; line-height: 1.45;">{{ $itemJawi['penerangan'] }}</div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <div class="text-center py-4 text-muted small">
+                            <i class="fa-solid fa-stamp fa-2x mb-2 d-block opacity-25"></i>
+                            Tiada semakan aktif oleh pihak JAWI buat masa ini.
+                        </div>
+                    @endif
+                </div>
+            </div>
+
         </div>
+
+        {{-- ================================================================= --}}
+        {{-- SIDE PANEL KANAN (STICKY): TAB TINDAKAN SEGERA & PAUTAN PANTAS    --}}
+        {{-- ================================================================= --}}
+        <div class="col-xl-4 col-lg-4">
+            <div class="position-sticky d-flex flex-column gap-4" style="top: 1.25rem;">
+
+                {{-- WIDGET 1: TAB TINDAKAN SEGERA & PAUTAN PANTAS SURAU --}}
+                <div class="surau-corp-card overflow-hidden" id="widgetTindakanPautanSurau" style="scroll-margin-top: 84px;">
+                    <div class="p-2 bg-light border-bottom">
+                        <ul class="nav nav-pills nav-fill gap-1 surau-side-tabs" id="surauSidePanelTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link {{ $tabTindakanSurauAktif ? 'active' : '' }}"
+                                        id="tab-surau-tindakan"
+                                        data-bs-toggle="tab"
+                                        data-bs-target="#pane-surau-tindakan"
+                                        type="button"
+                                        role="tab"
+                                        aria-controls="pane-surau-tindakan"
+                                        aria-selected="{{ $tabTindakanSurauAktif ? 'true' : 'false' }}">
+                                    <i class="fa-solid fa-bell me-1"></i> Tindakan Segera
+                                    <span class="badge rounded-pill ms-1 font-monospace {{ $jumlahTindakanSurau > 0 ? 'bg-danger text-white' : 'bg-secondary bg-opacity-25 text-dark' }}" style="font-size: 0.68rem;">
+                                        {{ $jumlahTindakanSurau }}
+                                    </span>
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link {{ !$tabTindakanSurauAktif ? 'active' : '' }}"
+                                        id="tab-surau-pautan"
+                                        data-bs-toggle="tab"
+                                        data-bs-target="#pane-surau-pautan"
+                                        type="button"
+                                        role="tab"
+                                        aria-controls="pane-surau-pautan"
+                                        aria-selected="{{ !$tabTindakanSurauAktif ? 'true' : 'false' }}">
+                                    <i class="fa-solid fa-bolt me-1"></i> Pautan Pantas
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="tab-content" id="surauSidePanelTabContent">
+                        {{-- TAB 1: TINDAKAN SEGERA --}}
+                        <div class="tab-pane fade {{ $tabTindakanSurauAktif ? 'show active' : '' }}" id="pane-surau-tindakan" role="tabpanel" aria-labelledby="tab-surau-tindakan">
+                            @if($jumlahTindakanSurau > 0)
+                                <div class="list-group list-group-flush surau-side-scroll">
+                                    @foreach($tindakanPenting as $tindakan)
+                                        @php
+                                            $accentCol = match($tindakan['tahap']) {
+                                                'danger'  => '#dc2626',
+                                                'warning' => '#d97706',
+                                                'primary' => '#1e40af',
+                                                default   => '#0284c7',
+                                            };
+                                            $pillStyle = match($tindakan['tahap']) {
+                                                'danger'  => 'background-color:#fef2f2; color:#b91c1c; border:1px solid #fecaca;',
+                                                'warning' => 'background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;',
+                                                'primary' => 'background-color:#eff6ff; color:#1e3a8a; border:1px solid #bfdbfe;',
+                                                default   => 'background-color:#f0f9ff; color:#0369a1; border:1px solid #bae6fd;',
+                                            };
+                                        @endphp
+                                        <a href="{{ $tindakan['pautan'] }}"
+                                           class="list-group-item list-group-item-action surau-action-row px-3 py-2.5 text-decoration-none"
+                                           style="border-left: 4px solid {{ $accentCol }} !important;">
+                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                                <span class="badge fw-bold" style="font-size: 0.64rem; {{ $pillStyle }}">
+                                                    {{ str_replace('_', ' ', $tindakan['kategori']) }}
+                                                </span>
+                                                <span class="fw-semibold text-nowrap" style="font-size: 0.72rem; color: #1e40af;">
+                                                    {{ $tindakan['label_butang'] }} <i class="fa-solid fa-arrow-right fa-xs ms-0.5"></i>
+                                                </span>
+                                            </div>
+                                            <div class="fw-bold text-dark" style="font-size: 0.82rem; line-height: 1.3;">
+                                                {{ $tindakan['tajuk'] }}
+                                            </div>
+                                            <div class="text-muted mt-0.5" style="font-size: 0.73rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                                {{ $tindakan['penerangan'] }}
+                                            </div>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            @else
+                                <div class="p-4 text-center">
+                                    <div class="rounded-circle bg-success bg-opacity-10 text-success d-inline-flex align-items-center justify-content-center mb-2" style="width: 42px; height: 42px;">
+                                        <i class="fa-solid fa-circle-check fa-lg"></i>
+                                    </div>
+                                    <div class="fw-bold text-success small">Semua Tindakan Utama Selesai</div>
+                                    <div class="text-muted" style="font-size: 0.74rem;">Tiada tindakan tertunggak pada masa ini. Profil lengkap dan urusan mesyuarat berjalan lancar.</div>
+                                </div>
+                            @endif
+                        </div>
+
+                        {{-- TAB 2: PAUTAN PANTAS SURAU --}}
+                        <div class="tab-pane fade {{ !$tabTindakanSurauAktif ? 'show active' : '' }}" id="pane-surau-pautan" role="tabpanel" aria-labelledby="tab-surau-pautan">
+                            <div class="list-group list-group-flush">
+                                {{-- 01: Mesyuarat AGM --}}
+                                <a href="{{ route('surau.agm.index') }}"
+                                   class="list-group-item list-group-item-action surau-action-row px-4 py-3 d-flex align-items-start justify-content-between gap-2">
+                                    <div class="d-flex align-items-start gap-3">
+                                        <span class="surau-step-num mt-1" style="background-color: #eff6ff; color: #1e3a8a;">01</span>
+                                        <div>
+                                            <div class="fw-bold text-dark" style="font-size: 0.84rem;">Mesyuarat Agung Tahunan</div>
+                                            <div class="text-muted" style="font-size: 0.72rem;">Rekod sesi, jemputan, kehadiran &amp; minit</div>
+                                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                                <span class="badge rounded-pill fw-semibold" style="font-size: 0.66rem; {{ $sesiSemasa ? 'background-color:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;' : 'background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;' }}">
+                                                    {{ $sesiSemasa ? 'Sesi ' . $sesiSemasa->label : 'Belum Direkod' }}
+                                                </span>
+                                                @if($sesiSemasa && isset($statistikSurau['agm_perlu_tindakan_count']) && $statistikSurau['agm_perlu_tindakan_count'] > 0)
+                                                    <span class="badge rounded-pill fw-semibold" style="font-size: 0.66rem; background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">
+                                                        {{ $statistikSurau['agm_perlu_tindakan_count'] }} Perlu Tindakan
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right text-muted opacity-50 mt-2" style="font-size: 0.72rem;"></i>
+                                </a>
+
+                                {{-- 02: Maklumat & Profil Surau --}}
+                                <a href="{{ route('surau.maklumat.edit') }}"
+                                   class="list-group-item list-group-item-action surau-action-row px-4 py-3 d-flex align-items-start justify-content-between gap-2">
+                                    <div class="d-flex align-items-start gap-3">
+                                        <span class="surau-step-num mt-1" style="background-color: #f0fdfa; color: #0f766e;">02</span>
+                                        <div>
+                                            <div class="fw-bold text-dark" style="font-size: 0.84rem;">Maklumat &amp; Profil Surau</div>
+                                            <div class="text-muted" style="font-size: 0.72rem;">Alamat, bangunan, akaun bank &amp; aktiviti</div>
+                                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                                <span class="badge rounded-pill fw-semibold" style="font-size: 0.66rem; {{ $maklumatLengkap ? 'background-color:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;' : 'background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;' }}">
+                                                    {{ $maklumatLengkap ? 'Lengkap' : 'Belum Lengkap' }}
+                                                </span>
+                                                <span class="badge rounded-pill fw-medium" style="font-size: 0.66rem; {{ $akaunBankLengkap ? 'background-color:#f8fafc; color:#475569; border:1px solid #e2e8f0;' : 'background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;' }}">
+                                                    <i class="fa-solid fa-building-columns me-1"></i>{{ $akaunBankLengkap ? $surau->nama_bank : 'Bank Belum Diisi' }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right text-muted opacity-50 mt-2" style="font-size: 0.72rem;"></i>
+                                </a>
+
+                                {{-- 03: Maklumat Jawatankuasa --}}
+                                @php
+                                    $ajkRoute = ($sesiSemasa && ($mesyuaratBil1 ?? null))
+                                        ? route('surau.agm.keputusan.index', $mesyuaratBil1)
+                                        : route('surau.agm.index');
+                                @endphp
+                                <a href="{{ $ajkRoute }}"
+                                   class="list-group-item list-group-item-action surau-action-row px-4 py-3 d-flex align-items-start justify-content-between gap-2">
+                                    <div class="d-flex align-items-start gap-3">
+                                        <span class="surau-step-num mt-1" style="background-color: #f0f9ff; color: #0284c7;">03</span>
+                                        <div>
+                                            <div class="fw-bold text-dark" style="font-size: 0.84rem;">Maklumat Jawatankuasa</div>
+                                            <div class="text-muted" style="font-size: 0.72rem;">
+                                                {{ $sesiSemasa ? 'Pelantikan & kemaskini melalui AGM Bil. 1' : 'Rekod Sesi & AGM Bil. 1 dahulu' }}
+                                            </div>
+                                            <div class="mt-1">
+                                                <span class="badge rounded-pill fw-semibold" style="font-size: 0.66rem; {{ $ajkLengkap ? 'background-color:#eff6ff; color:#1e3a8a; border:1px solid #dbeafe;' : 'background-color:#fffbeb; color:#92400e; border:1px solid #fde68a;' }}">
+                                                    {{ $ajkLengkap ? $surau->committees->count() . ' Orang AJK' : 'Belum Diisi' }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right text-muted opacity-50 mt-2" style="font-size: 0.72rem;"></i>
+                                </a>
+
+                                {{-- 04: Pusat Laporan --}}
+                                <a href="{{ route('laporan.index') }}"
+                                   class="list-group-item list-group-item-action surau-action-row px-4 py-3 d-flex align-items-center justify-content-between gap-2">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <span class="surau-step-num" style="background-color: #f0fdf4; color: #15803d;">04</span>
+                                        <div>
+                                            <div class="fw-bold text-dark" style="font-size: 0.84rem;">Pusat Laporan Surau</div>
+                                            <div class="text-muted" style="font-size: 0.72rem;">Cetak PDF &amp; eksport Excel AGM, AJK &amp; kewangan</div>
+                                        </div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right text-muted opacity-50" style="font-size: 0.72rem;"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
     </div>
 
 @elseif(!$application)
-    {{-- ── Tiada Permohonan ── --}}
+    {{-- ── TIADA PERMOHONAN ── --}}
     <div class="d-flex align-items-center justify-content-center" style="min-height: 60vh;">
-        <div class="card border-0 shadow-sm rounded-3 text-center p-5 hover-lift" style="max-width:540px;width:100%;border-top:4px solid #d97706 !important;">
-            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mx-auto mb-4"
-                 style="width:72px;height:72px;background-color:#fffbeb;border:1px solid #fef3c7;">
-                <i class="fa-solid fa-kaaba fa-2x" style="color:#d97706;"></i>
+        <div class="surau-corp-card text-center p-5" style="max-width: 540px; width: 100%; border-top: 4px solid #1e3a8a;">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-3 mx-auto mb-4"
+                 style="width: 64px; height: 64px; background-color: #eff6ff; border: 1px solid #dbeafe;">
+                <i class="fa-solid fa-kaaba fa-2x" style="color: #1e3a8a;"></i>
             </div>
             <h5 class="fw-bold text-dark mb-2">Pendaftaran Surau Belum Ditemui</h5>
-            <p class="text-muted mb-4" style="font-size:0.875rem;line-height:1.6;">
+            <p class="text-muted mb-4" style="font-size: 0.875rem; line-height: 1.6;">
                 Akaun anda belum mempunyai sebarang rekod permohonan pendaftaran surau yang dipautkan.
                 Sila semak status permohonan anda atau hantar permohonan baharu.
             </p>
             <div class="d-flex align-items-center justify-content-center gap-2 flex-wrap">
                 <a href="{{ route('permohonan.form') }}"
-                   class="btn fw-bold px-4 py-2 hover-lift"
-                   style="background-color:#1e40af;color:#fff;border:none;border-radius:8px;">
+                   class="btn fw-bold px-4 py-2 rounded-3 text-white shadow-sm"
+                   style="background: linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%); border: none;">
                     <i class="fa-solid fa-plus-circle me-2"></i>Borang Permohonan Surau Baharu
                 </a>
-                <a href="{{ route('portal') }}" class="btn btn-outline-secondary px-3 py-2 small fw-semibold">
+                <a href="{{ route('portal') }}" class="btn btn-outline-secondary px-3 py-2 small fw-semibold rounded-3">
                     Ke Portal Awam
                 </a>
             </div>
@@ -545,7 +731,7 @@
 @else
     @include('surau._pemilih')
 
-    {{-- ── 1. Hero Welcome Banner Surau ── --}}
+    {{-- ── 1. HERO WELCOME BANNER SURAU (PERMOHONAN DALAM PROSES) ── --}}
     @php
         $finalStatus = $application->status ?? 'PENDING';
         [$hdrBg, $hdrColor, $hdrIcon, $hdrLabel] = match($finalStatus) {
@@ -556,15 +742,13 @@
     @endphp
 
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="row align-items-center position-relative">
+        <div class="row align-items-center g-3 position-relative">
             <div class="col-lg-8">
                 <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                    <span class="badge bg-white bg-opacity-25 px-2.5 py-1 text-white fw-semibold" style="font-size:0.72rem; letter-spacing:0.04em;">
+                    <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
                         <i class="fa-solid fa-kaaba me-1"></i> DASHBOARD PENTADBIR SURAU
                     </span>
-                    <span class="badge bg-white text-primary px-2.5 py-1 fw-bold" style="font-size:0.72rem;">
+                    <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
                         <i class="fa-solid fa-calendar-day me-1"></i> {{ now()->translatedFormat('l, d F Y') }}
                     </span>
                 </div>
@@ -575,50 +759,47 @@
                     Kariah: <strong class="text-white">{{ $surau?->masjid?->nama_masjid ?? $application->masjid?->nama_masjid ?? $application->kariah_masjid ?? '-' }}</strong>
                 </div>
             </div>
-            <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
-                <span class="badge fw-bold px-3 py-2 shadow-sm rounded-2"
-                      style="background-color:{{ $hdrBg }};color:{{ $hdrColor }};border:1px solid {{ $hdrColor }}40;font-size:0.83rem;letter-spacing:0.05em;">
+            <div class="col-lg-4 text-lg-end">
+                <span class="badge fw-bold px-3 py-2 shadow-sm rounded-3"
+                      style="background-color: {{ $hdrBg }}; color: {{ $hdrColor }}; border: 1px solid {{ $hdrColor }}40; font-size: 0.82rem; letter-spacing: 0.05em;">
                     <i class="fa-solid {{ $hdrIcon }} me-1"></i> {{ $hdrLabel }}
                 </span>
             </div>
         </div>
     </div>
 
-    {{-- ── Kemaskini Maklumat Surau ── --}}
     @if(session('kemaskini_success'))
-        <div class="alert alert-success border-0 shadow-sm mb-4 alert-dismissible fade show">
+        <div class="alert alert-success border-0 shadow-sm rounded-3 mb-4 alert-dismissible fade show">
             <i class="fa-solid fa-circle-check me-2"></i> {{ session('kemaskini_success') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif
     @if(session('kemaskini_error'))
-        <div class="alert alert-danger border-0 shadow-sm mb-4 alert-dismissible fade show">
+        <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-4 alert-dismissible fade show">
             <i class="fa-solid fa-triangle-exclamation me-2"></i> {{ session('kemaskini_error') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif
 
-    {{-- Kad "Kemaskini AJK & Pentadbir Surau" dibuang: maklumat surau, AJK dan pentadbir dikemaskini melalui menu Kemaskini Maklumat Surau dan modul AGM --}}
-
-    {{-- ── 2. Status Tracker (Horizontal Stepper) ── --}}
-    <div class="card border-0 shadow-sm rounded-3 mb-4">
-        <div class="card-header bg-white py-3" style="border-bottom:2px solid #eff6ff;">
-            <div class="fw-bold" style="font-size:0.875rem;color:#0f172a;">
-                <i class="fa-solid fa-bars-progress me-2" style="color:#1e40af;"></i>Status Peringkat Permohonan Pendaftaran Surau
+    {{-- ── 2. STATUS TRACKER (HORIZONTAL STEPPER) ── --}}
+    <div class="surau-corp-card overflow-hidden mb-4">
+        <div class="bg-white py-3 px-4" style="border-bottom: 1px solid #f1f5f9;">
+            <div class="fw-bold text-dark" style="font-size: 0.9rem;">
+                <i class="fa-solid fa-bars-progress me-2" style="color: #1e3a8a;"></i>Status Peringkat Permohonan Pendaftaran Surau
             </div>
         </div>
-        <div class="card-body px-4 py-4">
+        <div class="px-4 py-4">
             @php
-                $masjidConf = $application->masjidConfirmation ?? $application->confirmations->where('peringkat','MASJID')->first();
-                $jawiConf   = $application->jawiConfirmation   ?? $application->confirmations->where('peringkat','JAWI')->first();
-                $zonConf    = $application->zonConfirmation    ?? $application->confirmations->where('peringkat','ZON')->first();
+                $masjidConf = $application->masjidConfirmation ?? $application->confirmations->where('peringkat', 'MASJID')->first();
+                $jawiConf   = $application->jawiConfirmation   ?? $application->confirmations->where('peringkat', 'JAWI')->first();
+                $zonConf    = $application->zonConfirmation    ?? $application->confirmations->where('peringkat', 'ZON')->first();
 
-                $isMasjidOk  = in_array($masjidConf?->status, ['APPROVED','DISAHKAN']);
-                $isMasjidErr = in_array($masjidConf?->status, ['REJECTED','DITOLAK']);
-                $isJawiOk    = in_array($jawiConf?->status, ['APPROVED','DISAHKAN']);
-                $isJawiErr   = in_array($jawiConf?->status, ['REJECTED','DITOLAK']);
-                $isZonOk     = in_array($zonConf?->status, ['APPROVED','DISAHKAN']);
-                $isZonErr    = in_array($zonConf?->status, ['REJECTED','DITOLAK']);
+                $isMasjidOk  = in_array($masjidConf?->status, ['APPROVED', 'DISAHKAN']);
+                $isMasjidErr = in_array($masjidConf?->status, ['REJECTED', 'DITOLAK']);
+                $isJawiOk    = in_array($jawiConf?->status, ['APPROVED', 'DISAHKAN']);
+                $isJawiErr   = in_array($jawiConf?->status, ['REJECTED', 'DITOLAK']);
+                $isZonOk     = in_array($zonConf?->status, ['APPROVED', 'DISAHKAN']);
+                $isZonErr    = in_array($zonConf?->status, ['REJECTED', 'DITOLAK']);
 
                 $steps = [
                     [
@@ -651,50 +832,47 @@
                 ];
             @endphp
 
-            {{-- Stepper layout --}}
             <div class="d-flex align-items-start">
                 @foreach($steps as $i => $step)
-                    <div class="text-center flex-fill" style="min-width:0;">
-                        {{-- Circle + connector row --}}
+                    <div class="text-center flex-fill" style="min-width: 0;">
                         <div class="d-flex align-items-center mb-2">
                             @if($i > 0)
-                                <div class="flex-grow-1" style="height:3px; border-radius:2px;
+                                <div class="flex-grow-1" style="height: 3px; border-radius: 2px;
                                     background-color: {{ $steps[$i-1]['error'] ? '#fecaca' : ($steps[$i-1]['done'] ? '#86efac' : '#e2e8f0') }};
                                     margin-top: -10px;">
                                 </div>
                             @else
-                                <div style="width:0;"></div>
+                                <div style="width: 0;"></div>
                             @endif
 
                             <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 fw-bold shadow-sm"
-                                 style="width:38px;height:38px;font-size:0.85rem;
+                                 style="width: 38px; height: 38px; font-size: 0.85rem;
                                     background-color: {{ $step['error'] ? '#fef2f2' : ($step['done'] ? '#f0fdf4' : '#f8fafc') }};
                                     border: 2px solid {{ $step['error'] ? '#dc2626' : ($step['done'] ? '#16a34a' : '#cbd5e1') }};
                                     color: {{ $step['error'] ? '#dc2626' : ($step['done'] ? '#16a34a' : '#64748b') }};">
                                 @if($step['done'])
-                                    <i class="fa-solid fa-check" style="font-size:0.85rem;"></i>
+                                    <i class="fa-solid fa-check" style="font-size: 0.85rem;"></i>
                                 @elseif($step['error'])
-                                    <i class="fa-solid fa-xmark" style="font-size:0.85rem;"></i>
+                                    <i class="fa-solid fa-xmark" style="font-size: 0.85rem;"></i>
                                 @else
                                     {{ $step['num'] }}
                                 @endif
                             </div>
 
                             @if($i < count($steps) - 1)
-                                <div class="flex-grow-1" style="height:3px; border-radius:2px;
+                                <div class="flex-grow-1" style="height: 3px; border-radius: 2px;
                                     background-color: {{ $steps[$i]['error'] ? '#fecaca' : ($steps[$i]['done'] ? '#86efac' : '#e2e8f0') }};
                                     margin-top: -10px;">
                                 </div>
                             @else
-                                <div style="width:0;"></div>
+                                <div style="width: 0;"></div>
                             @endif
                         </div>
 
-                        {{-- Label --}}
-                        <div class="fw-semibold text-dark mb-1" style="font-size:0.78rem; padding:0 4px;">{{ $step['label'] }}</div>
-                        <div class="text-truncate" style="font-size:0.70rem;color:#94a3b8;padding:0 4px;" title="{{ $step['sub'] }}">{{ $step['sub'] }}</div>
+                        <div class="fw-semibold text-dark mb-1" style="font-size: 0.78rem; padding: 0 4px;">{{ $step['label'] }}</div>
+                        <div class="text-truncate" style="font-size: 0.70rem; color: #94a3b8; padding: 0 4px;" title="{{ $step['sub'] }}">{{ $step['sub'] }}</div>
                         <div class="mt-2">
-                            <span class="badge fw-bold" style="background-color:{{ $step['badgeBg'] }};font-size:0.65rem;border-radius:5px;padding:3px 8px;letter-spacing:0.04em;">
+                            <span class="badge fw-bold" style="background-color: {{ $step['badgeBg'] }}; font-size: 0.65rem; border-radius: 5px; padding: 3px 8px; letter-spacing: 0.04em;">
                                 {{ $step['badge'] }}
                             </span>
                         </div>
@@ -704,19 +882,19 @@
         </div>
     </div>
 
-    {{-- ── Temujanji Alert ── --}}
+    {{-- ── TEMUJANJI ALERT ── --}}
     @if($application->appointment)
-        <div class="d-flex align-items-center gap-3 rounded-3 p-3 mb-4 shadow-sm hover-lift"
-             style="background-color:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid #1e40af;">
-            <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
-                 style="width:46px;height:46px;background-color:#1e40af;">
-                <i class="fa-solid fa-calendar-check" style="color:#fff;font-size:1.1rem;"></i>
+        <div class="surau-corp-card p-3 mb-4 d-flex align-items-center gap-3"
+             style="background-color: #eff6ff; border-color: #bfdbfe; border-left: 4px solid #1e3a8a !important;">
+            <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                 style="width: 44px; height: 44px; background-color: #1e3a8a;">
+                <i class="fa-solid fa-calendar-check text-white"></i>
             </div>
             <div class="flex-grow-1">
-                <div class="fw-bold" style="font-size:0.875rem;color:#1e40af;">
+                <div class="fw-bold" style="font-size: 0.88rem; color: #1e3a8a;">
                     Temujanji Pemeriksaan / Semakan Ditentukan
                 </div>
-                <div style="font-size:0.80rem;color:#1e3a8a;">
+                <div style="font-size: 0.80rem; color: #1e3a8a;">
                     <strong>Tarikh &amp; Masa:</strong>
                     <span class="font-monospace">
                         {{ \Carbon\Carbon::parse($application->appointment->tarikh_temujanji)->format('d/m/Y') }}@if($application->appointment->masa_temujanji) ({{ \Carbon\Carbon::parse($application->appointment->masa_temujanji)->format('h:i A') }})@endif
@@ -732,78 +910,86 @@
         </div>
     @endif
 
-    {{-- ── 3. Minit Mesyuarat Section ── --}}
-    <div class="row g-3">
-
-        {{-- Minit AGM kini dimuat naik melalui modul Mesyuarat Agung Tahunan (Keputusan Mesyuarat) --}}
-        {{-- Senarai Minit --}}
-        <div class="col-12">
-            <div class="card border-0 shadow-sm rounded-3 h-100">
-                <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between" style="border-bottom:2px solid #eff6ff;">
-                    <div class="fw-bold" style="font-size:0.875rem;color:#0f172a;">
-                        <i class="fa-solid fa-clock-rotate-left me-2" style="color:#1e40af;"></i>Sejarah Minit Mesyuarat Yang Dihantar
-                    </div>
-                    <span class="badge fw-semibold" style="background-color:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.72rem;">
-                        {{ $minitList->count() }} rekod
-                    </span>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0 small">
-                            <thead>
-                                <tr>
-                                    <th class="ps-3">Tahun AGM</th>
-                                    <th>Fail Minit</th>
-                                    <th class="text-center">Status Semakan</th>
-                                    <th class="text-end pe-3">Tarikh Hantar</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($minitList as $minit)
-                                    <tr>
-                                        <td class="ps-3 font-monospace fw-bold" style="color:#0f172a;">{{ $minit->tahun_minit }}</td>
-                                        <td>
-                                            <a href="{{ asset('storage/' . $minit->fail_path) }}" target="_blank"
-                                               class="btn btn-sm fw-semibold hover-lift"
-                                               style="background-color:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;border-radius:6px;font-size:0.78rem;">
-                                                <i class="fa-solid fa-file-pdf me-1" style="color:#dc2626;"></i>Lihat PDF
-                                            </a>
-                                        </td>
-                                        <td class="text-center">
-                                            @if($minit->status_pengesahan == 'DISAHKAN')
-                                                <span class="badge-status" style="background-color:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;">
-                                                    <i class="fa-solid fa-check me-1"></i>Disahkan
-                                                </span>
-                                            @elseif($minit->status_pengesahan == 'DITOLAK')
-                                                <span class="badge-status" style="background-color:#fef2f2;color:#dc2626;border:1px solid #fecaca;" title="{{ $minit->catatan_semakan ?? '' }}">
-                                                    <i class="fa-solid fa-xmark me-1"></i>Ditolak
-                                                </span>
-                                            @else
-                                                <span class="badge-status" style="background-color:#fffbeb;color:#92400e;border:1px solid #fde68a;">
-                                                    <i class="fa-solid fa-clock me-1"></i>Dalam Semakan
-                                                </span>
-                                            @endif
-                                        </td>
-                                        <td class="text-end pe-3 font-monospace" style="font-size:0.78rem;color:#94a3b8;">
-                                            {{ $minit->created_at ? $minit->created_at->format('d/m/Y') : '-' }}
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="4" class="text-center py-5" style="color:#94a3b8;">
-                                            <i class="fa-solid fa-folder-open fa-2x mb-2 d-block"></i>
-                                            Tiada rekod minit mesyuarat ditemui.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+    {{-- ── 3. SEJARAH MINIT MESYUARAT ── --}}
+    <div class="surau-corp-card overflow-hidden">
+        <div class="bg-white py-3 px-4 d-flex align-items-center justify-content-between" style="border-bottom: 1px solid #f1f5f9;">
+            <div class="fw-bold text-dark" style="font-size: 0.9rem;">
+                <i class="fa-solid fa-clock-rotate-left me-2" style="color: #1e3a8a;"></i>Sejarah Minit Mesyuarat Yang Dihantar
             </div>
+            <span class="badge rounded-pill fw-semibold px-3 py-1" style="background-color: #eff6ff; color: #1e3a8a; border: 1px solid #dbeafe; font-size: 0.72rem;">
+                {{ $minitList->count() }} rekod
+            </span>
         </div>
-
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Tahun AGM</th>
+                        <th>Fail Minit</th>
+                        <th class="text-center">Status Semakan</th>
+                        <th class="text-end pe-4">Tarikh Hantar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($minitList as $minit)
+                        <tr>
+                            <td class="ps-4 font-monospace fw-bold text-dark">{{ $minit->tahun_minit }}</td>
+                            <td>
+                                <a href="{{ asset('storage/' . $minit->fail_path) }}" target="_blank"
+                                   class="btn btn-sm btn-outline-primary fw-semibold rounded-2" style="font-size: 0.78rem;">
+                                    <i class="fa-solid fa-file-pdf me-1 text-danger"></i>Lihat PDF
+                                </a>
+                            </td>
+                            <td class="text-center">
+                                @if($minit->status_pengesahan == 'DISAHKAN')
+                                    <span class="badge-status" style="background-color: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0;">
+                                        <i class="fa-solid fa-check me-1"></i>Disahkan
+                                    </span>
+                                @elseif($minit->status_pengesahan == 'DITOLAK')
+                                    <span class="badge-status" style="background-color: #fef2f2; color: #dc2626; border: 1px solid #fecaca;" title="{{ $minit->catatan_semakan ?? '' }}">
+                                        <i class="fa-solid fa-xmark me-1"></i>Ditolak
+                                    </span>
+                                @else
+                                    <span class="badge-status" style="background-color: #fffbeb; color: #92400e; border: 1px solid #fde68a;">
+                                        <i class="fa-solid fa-clock me-1"></i>Dalam Semakan
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="text-end pe-4 font-monospace text-muted" style="font-size: 0.78rem;">
+                                {{ $minit->created_at ? $minit->created_at->format('d/m/Y') : '-' }}
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="text-center py-5 text-muted">
+                                <i class="fa-solid fa-folder-open fa-2x mb-2 d-block opacity-50"></i>
+                                Tiada rekod minit mesyuarat ditemui.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
 @endif
 
+</div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const btnHero = document.getElementById('btnHeroTindakanSurau');
+    const tabBtn = document.getElementById('tab-surau-tindakan');
+    if (btnHero && tabBtn) {
+        btnHero.addEventListener('click', function () {
+            if (window.bootstrap && window.bootstrap.Tab) {
+                window.bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+            } else {
+                tabBtn.click();
+            }
+        });
+    }
+});
+</script>
+@endpush
 @endsection

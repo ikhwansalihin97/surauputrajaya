@@ -11,6 +11,22 @@
     {{-- Guna Header Portal --}}
     @include('layouts.partials.header-portal')
 
+    {{-- Sepanduk Pengumuman Rasmi Portal (diuruskan melalui /admin/tetapan) --}}
+    @php
+        $portalPengumumanAktif = \App\Models\Tetapan::ambil('portal.pengumuman_aktif', '0') === '1';
+        $portalPengumumanTeks  = trim((string) \App\Models\Tetapan::ambil('portal.pengumuman_teks', ''));
+    @endphp
+    @if($portalPengumumanAktif && $portalPengumumanTeks !== '')
+        <div class="py-2 border-bottom" style="background-color: #fffbeb; border-color: #fde68a !important;">
+            <div class="container d-flex align-items-center gap-2 small" style="color: #92400e;">
+                <span class="badge rounded-pill px-2 py-1 flex-shrink-0 fw-bold" style="background-color: #d97706; color: #ffffff; font-size: 0.68rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-bullhorn me-1"></i> MAKLUMAN
+                </span>
+                <span class="fw-semibold">{{ $portalPengumumanTeks }}</span>
+            </div>
+        </div>
+    @endif
+
     <main class="flex-shrink-0">
         @yield('content')
     </main>

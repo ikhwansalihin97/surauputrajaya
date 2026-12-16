@@ -13,7 +13,7 @@
                     <!-- HEADER -->
                     <tr>
                         <td style="background: linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%); padding:28px 30px; text-align:center; color:#ffffff;">
-                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN E-SURAU JAWI</div>
+                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN SURAU JUMAAT DAN SURAU KOMUNITI JAWI PUTRAJAYA</div>
                             <h2 style="margin:0; font-size:22px; font-weight:bold; color:#ffffff;">Notifikasi Pelantikan & Akses Sistem</h2>
                             <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">Peranan: {{ $jawatan }}</div>
                         </td>
@@ -78,7 +78,7 @@
 
                             <hr style="border:none; border-top:1px solid #e2e8f0; margin:30px 0;">
                             <p style="font-size:12px; color:#94a3b8; text-align:center; margin-bottom:0;">
-                                E-mel ini dijana secara automatik oleh Sistem e-Surau JAWI. Sila jangan balas e-mel ini.
+                                E-mel ini dijana secara automatik oleh Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya. Sila jangan balas e-mel ini.
                             </p>
                         </td>
                     </tr>

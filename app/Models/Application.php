@@ -50,6 +50,47 @@ class Application extends Model
         return $this->jenis === 'KEMASKINI';
     }
 
+    public function isNewApplication(): bool
+    {
+        return !$this->isRevision();
+    }
+
+    /**
+     * Senarai e-mel Pentadbir Masjid aktif bagi kariah masjid permohonan ini.
+     */
+    public function masjidAdminEmails(): array
+    {
+        if (empty($this->masjid_id)) {
+            return [];
+        }
+
+        return User::whereHas('roles', fn ($q) => $q->where('slug', 'masjid'))
+            ->whereDoesntHave('roles', fn ($q) => $q->where('slug', 'admin'))
+            ->whereHas('masjids', fn ($q) => $q->where('masjids.id', $this->masjid_id))
+            ->where('is_active', true)
+            ->whereNotNull('email')
+            ->pluck('email')
+            ->filter(fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL))
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
+    /**
+     * Senarai e-mel Pentadbir JAWI aktif.
+     */
+    public static function jawiAdminEmails(): array
+    {
+        return User::whereHas('roles', fn ($q) => $q->where('slug', 'jawi'))
+            ->where('is_active', true)
+            ->whereNotNull('email')
+            ->pluck('email')
+            ->filter(fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL))
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
     public function rootId(): int
     {
         return $this->parent_id ?? $this->id;

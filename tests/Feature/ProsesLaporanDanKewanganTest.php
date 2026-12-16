@@ -294,4 +294,331 @@ class ProsesLaporanDanKewanganTest extends TestCase
         $pdfResponse->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfResponse->headers->get('content-type'));
     }
+
+    public function test_semua_peranan_boleh_cetak_pdf_dan_eksport_excel_senarai_laporan_serta_kawalan_akses(): void
+    {
+        $masjidA = Masjid::create(['nama_masjid' => 'Masjid Putra', 'is_active' => true]);
+        $masjidB = Masjid::create(['nama_masjid' => 'Masjid Tuanku Mizan', 'is_active' => true]);
+
+        $jawi = $this->buatPengguna('jawi', 'Pentadbir JAWI', 'jawi.lap@test.my');
+        $adminMasjidA = $this->buatPengguna('masjid', 'Pentadbir Masjid Putra', 'masjid.lap@test.my');
+        $adminMasjidA->masjids()->attach($masjidA->id);
+
+        $setiausaha = $this->buatPengguna('surau', 'Setiausaha Surau', 'su.lap@test.my');
+        $bendahari = $this->buatPengguna('bendahari', 'Bendahari Surau', 'ben.lap@test.my');
+        $pengerusi = $this->buatPengguna('pengerusi', 'Pengerusi Surau', 'pen.lap@test.my');
+        $pemeriksa = $this->buatPengguna('pemeriksa', 'Pemeriksa Kira-Kira', 'pem.lap@test.my');
+
+        $surauA = Surau::create([
+            'user_id'         => $setiausaha->id,
+            'masjid_id'       => $masjidA->id,
+            'nama_surau'      => 'Surau Al-Falah Presint 8',
+            'kategori_surau'  => 'Surau Komuniti',
+            'alamat_surau'    => 'Presint 8, Putrajaya',
+            'no_rujukan_jawi' => 'JAWI/P/001',
+            'status_maklumat' => 'DIKEMASKINI_SEPENUHNYA',
+        ]);
+
+        foreach ([$bendahari, $pengerusi, $pemeriksa] as $u) {
+            DB::table('surau_user')->insert([
+                'surau_id'   => $surauA->id,
+                'user_id'    => $u->id,
+                'jawatan'    => $u->name,
+                'is_active'  => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        // Permohonan untuk Kariah A dan Kariah B
+        Application::create([
+            'reference_no'           => 'SURAU-LAP-A1',
+            'jenis'                  => 'BARU',
+            'status'                 => 'APPROVED',
+            'nama_surau'             => 'Surau Al-Falah Presint 8',
+            'kategori_surau'         => 'Surau Komuniti',
+            'masjid_id'              => $masjidA->id,
+            'kariah_masjid'          => $masjidA->nama_masjid,
+            'alamat_surau'           => 'Presint 8',
+            'alamat_surat'           => 'Presint 8',
+            'kawasan_surau'          => 'Kawasan Perumahan',
+            'jarak_surau_berdekatan' => 1.0,
+            'nama_surau_berdekatan'  => 'Surau Lama',
+            'taraf_tapak'            => 'Hak Milik Kerajaan',
+            'jenis_bangunan'         => 'Bangunan Tetap',
+            'tingkat_bangunan'       => '1 Tingkat',
+            'tahun_didirikan'        => 2022,
+            'jumlah_perbelanjaan'    => 10000,
+            'nama_bank'              => 'Bank Islam',
+            'penduduk_lelaki'        => 120,
+            'penduduk_perempuan'     => 110,
+            'sumber_kewangan'        => ['Sumbangan Awam'],
+            'pemohon_nama'           => 'Ahmad Kariah A',
+            'pemohon_ic'             => '880101015555',
+            'pemohon_email'          => 'ahmad@test.my',
+            'pemohon_tel'            => '0123456789',
+            'pemohon_jawatan'        => 'Setiausaha',
+            'submitted_at'           => now(),
+        ]);
+
+        Application::create([
+            'reference_no'           => 'SURAU-LAP-B1',
+            'jenis'                  => 'BARU',
+            'status'                 => 'PENDING',
+            'nama_surau'             => 'Surau Rahsia Kariah B',
+            'kategori_surau'         => 'Surau Komuniti',
+            'masjid_id'              => $masjidB->id,
+            'kariah_masjid'          => $masjidB->nama_masjid,
+            'alamat_surau'           => 'Presint 3',
+            'alamat_surat'           => 'Presint 3',
+            'kawasan_surau'          => 'Kawasan Perumahan',
+            'jarak_surau_berdekatan' => 2.0,
+            'nama_surau_berdekatan'  => 'Surau Lain',
+            'taraf_tapak'            => 'Hak Milik Kerajaan',
+            'jenis_bangunan'         => 'Bangunan Tetap',
+            'tingkat_bangunan'       => '1 Tingkat',
+            'tahun_didirikan'        => 2023,
+            'jumlah_perbelanjaan'    => 20000,
+            'nama_bank'              => 'Bank Islam',
+            'penduduk_lelaki'        => 80,
+            'penduduk_perempuan'     => 90,
+            'sumber_kewangan'        => ['Sumbangan Awam'],
+            'pemohon_nama'           => 'Bakar Kariah B',
+            'pemohon_ic'             => '890101015555',
+            'pemohon_email'          => 'bakar@test.my',
+            'pemohon_tel'            => '0129998888',
+            'pemohon_jawatan'        => 'Setiausaha',
+            'submitted_at'           => now(),
+        ]);
+
+        $sesi = \App\Models\SurauAgmSesi::create([
+            'surau_id'    => $surauA->id,
+            'tahun_mula'  => 2025,
+            'tahun_tamat' => 2027,
+            'created_by'  => $setiausaha->id,
+        ]);
+
+        \App\Models\SurauAgmMesyuarat::create([
+            'agm_sesi_id'       => $sesi->id,
+            'bilangan'          => 1,
+            'tahun'             => 2025,
+            'tarikh'            => '2025-03-15',
+            'masa'              => '09:00',
+            'lokasi'            => 'Dewan Solat Utama',
+            'status_pengesahan' => 'DISAHKAN',
+        ]);
+
+        \App\Models\SurauCommittee::create([
+            'surau_id'    => $surauA->id,
+            'agm_sesi_id' => $sesi->id,
+            'nama'        => 'Haji Ismail',
+            'ic_no'       => '750101015001',
+            'no_tel'      => '0191112222',
+            'jawatan'     => 'Pengerusi',
+            'email'       => 'ismail@test.my',
+        ]);
+
+        SurauKewanganV2Tetapan::create([
+            'surau_id'        => $surauA->id,
+            'tahun'           => 2025,
+            'bulan_mula'      => 11,
+            'baki_awal_tunai' => 200.00,
+            'baki_awal_bank'  => 1500.00,
+            'nama_bank'       => 'Bank Islam',
+            'no_akaun_bank'   => '9876543210',
+        ]);
+
+        $semakPdf = function (User $user, string $role, string $bahagian, array $query = []): void {
+            $res = $this->actingAs($user)
+                ->withSession(['active_role' => $role])
+                ->get(route('laporan.senarai.pdf', array_merge(['bahagian' => $bahagian], $query)));
+
+            $res->assertOk();
+            $this->assertStringContainsString('application/pdf', (string) $res->headers->get('content-type'));
+            $this->assertStringStartsWith('%PDF-', (string) $res->getContent());
+        };
+
+        $semakExcel = function (User $user, string $role, string $bahagian, array $query = []): string {
+            $res = $this->actingAs($user)
+                ->withSession(['active_role' => $role])
+                ->get(route('laporan.senarai.excel', array_merge(['bahagian' => $bahagian], $query)));
+
+            $res->assertOk();
+            $this->assertStringContainsString(
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                (string) $res->headers->get('content-type')
+            );
+
+            $binary = (string) $res->getContent();
+            $this->assertStringStartsWith('PK', $binary);
+
+            $tmp = tempnam(sys_get_temp_dir(), 'test_xlsx_');
+            file_put_contents($tmp, $binary);
+            $zip = new \ZipArchive();
+            $this->assertTrue($zip->open($tmp) === true);
+            $sheetXml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+            $zip->close();
+            @unlink($tmp);
+
+            $this->assertNotEmpty($sheetXml);
+
+            return $sheetXml;
+        };
+
+        // 1. JAWI: permohonan (dengan tapisan) & agm
+        $semakPdf($jawi, 'jawi', 'permohonan', ['status' => 'APPROVED']);
+        $xmlJawiPermohonan = $semakExcel($jawi, 'jawi', 'permohonan', ['status' => 'APPROVED']);
+        $this->assertStringContainsString('SURAU-LAP-A1', $xmlJawiPermohonan);
+        $this->assertStringNotContainsString('SURAU-LAP-B1', $xmlJawiPermohonan);
+
+        $semakPdf($jawi, 'jawi', 'agm', ['tahun_agm' => 2025]);
+        $xmlJawiAgm = $semakExcel($jawi, 'jawi', 'agm', ['tahun_agm' => 2025]);
+        $this->assertStringContainsString('Surau Al-Falah Presint 8', $xmlJawiAgm);
+
+        // 2. Pentadbir Masjid: permohonan & surau (hanya kariah sendiri) + sekatan 403 bahagian lain
+        $semakPdf($adminMasjidA, 'masjid', 'permohonan');
+        $xmlMasjidPermohonan = $semakExcel($adminMasjidA, 'masjid', 'permohonan');
+        $this->assertStringContainsString('SURAU-LAP-A1', $xmlMasjidPermohonan);
+        $this->assertStringNotContainsString('SURAU-LAP-B1', $xmlMasjidPermohonan);
+
+        $semakPdf($adminMasjidA, 'masjid', 'surau');
+        $xmlMasjidSurau = $semakExcel($adminMasjidA, 'masjid', 'surau');
+        $this->assertStringContainsString('Surau Al-Falah Presint 8', $xmlMasjidSurau);
+
+        $this->actingAs($adminMasjidA)->withSession(['active_role' => 'masjid'])
+            ->get(route('laporan.senarai.pdf', ['bahagian' => 'agm']))->assertForbidden();
+        $this->actingAs($adminMasjidA)->withSession(['active_role' => 'masjid'])
+            ->get(route('laporan.senarai.excel', ['bahagian' => 'bulanan']))->assertForbidden();
+
+        // 3. Pentadbir Surau: agm, ajk, bulanan + sekatan 403 permohonan
+        $semakPdf($setiausaha, 'surau', 'agm', ['sesi_id' => $sesi->id]);
+        $semakExcel($setiausaha, 'surau', 'agm', ['sesi_id' => $sesi->id]);
+
+        $semakPdf($setiausaha, 'surau', 'ajk', ['sesi_id' => $sesi->id]);
+        $xmlAjk = $semakExcel($setiausaha, 'surau', 'ajk', ['sesi_id' => $sesi->id]);
+        $this->assertStringContainsString('Haji Ismail', $xmlAjk);
+
+        $semakPdf($setiausaha, 'surau', 'bulanan', ['tahun' => 2025]);
+        $semakExcel($setiausaha, 'surau', 'bulanan', ['tahun' => 2025]);
+
+        $this->actingAs($setiausaha)->withSession(['active_role' => 'surau'])
+            ->get(route('laporan.senarai.pdf', ['bahagian' => 'permohonan']))->assertForbidden();
+
+        // 4. Bendahari, Pengerusi & Pemeriksa Kira-Kira: bulanan + sekatan 403
+        foreach ([[$bendahari, 'bendahari'], [$pengerusi, 'pengerusi'], [$pemeriksa, 'pemeriksa']] as [$user, $role]) {
+            $semakPdf($user, $role, 'bulanan', ['tahun' => 2025]);
+            $xmlBulanan = $semakExcel($user, $role, 'bulanan', ['tahun' => 2025]);
+            $this->assertStringContainsString('November 2025', $xmlBulanan);
+
+            $this->actingAs($user)->withSession(['active_role' => $role])
+                ->get(route('laporan.senarai.pdf', ['bahagian' => 'permohonan']))->assertForbidden();
+        }
+    }
+
+    public function test_dashboard_setiausaha_bendahari_pengerusi_dan_pemeriksa_memaparkan_tab_side_panel(): void
+    {
+        $masjid = Masjid::create(['nama_masjid' => 'Masjid Putra', 'is_active' => true]);
+        $setiausaha = $this->buatPengguna('surau', 'Setiausaha Surau', 'su.dash@test.my');
+        $bendahari = $this->buatPengguna('bendahari', 'Bendahari Surau', 'ben.dash@test.my');
+        $pengerusi = $this->buatPengguna('pengerusi', 'Pengerusi Surau', 'pen.dash@test.my');
+        $pemeriksa1 = $this->buatPengguna('pemeriksa', 'Pemeriksa Kira-Kira 1', 'pem1.dash@test.my');
+        $pemeriksa2 = $this->buatPengguna('pemeriksa', 'Pemeriksa Kira-Kira 2', 'pem2.dash@test.my');
+
+        $surau = Surau::create([
+            'user_id'          => $setiausaha->id,
+            'masjid_id'        => $masjid->id,
+            'nama_surau'       => 'Surau Al-Ikhlas Presint 9',
+            'kategori_surau'   => 'Surau Komuniti',
+            'alamat_surau'     => 'Presint 9, Putrajaya',
+            'alamat_surat'     => 'Presint 9, Putrajaya',
+            'kawasan_surau'    => 'Kawasan Perumahan',
+            'taraf_tapak'      => 'Hak Milik Kerajaan',
+            'jenis_bangunan'   => 'Bangunan Tetap',
+            'tingkat_bangunan' => '1 Tingkat',
+            'tahun_didirikan'  => 2020,
+            'nama_bank'        => 'Bank Islam',
+            'no_akaun_bank'    => '1200001234',
+            'status_maklumat'  => 'DIKEMASKINI_SEPENUHNYA',
+        ]);
+
+        foreach ([
+            [$bendahari->id, 'Bendahari Surau'],
+            [$pengerusi->id, 'Pengerusi Surau'],
+            [$pemeriksa1->id, 'Pemeriksa Kira-Kira 1'],
+            [$pemeriksa2->id, 'Pemeriksa Kira-Kira 2'],
+        ] as [$uid, $jawatan]) {
+            DB::table('surau_user')->insert([
+                'surau_id'   => $surau->id,
+                'user_id'    => $uid,
+                'jawatan'    => $jawatan,
+                'is_active'  => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $tahun = (int) date('Y');
+        $sesi = \App\Models\SurauAgmSesi::create([
+            'surau_id'    => $surau->id,
+            'tahun_mula'  => $tahun,
+            'tahun_tamat' => $tahun + 2,
+            'created_by'  => $setiausaha->id,
+        ]);
+
+        \App\Models\SurauCommittee::create([
+            'surau_id' => $surau->id, 'agm_sesi_id' => $sesi->id, 'nama' => 'Pemeriksa 1', 'ic_no' => '800101015001', 'no_tel' => '0123000011', 'jawatan' => 'Pemeriksa Kira-Kira 1', 'email' => 'pem1.dash@test.my',
+        ]);
+        \App\Models\SurauCommittee::create([
+            'surau_id' => $surau->id, 'agm_sesi_id' => $sesi->id, 'nama' => 'Pemeriksa 2', 'ic_no' => '800101015002', 'no_tel' => '0123000012', 'jawatan' => 'Pemeriksa Kira-Kira 2', 'email' => 'pem2.dash@test.my',
+        ]);
+
+        SurauKewanganV2PenyataTahunan::create([
+            'surau_id'           => $surau->id,
+            'tahun'              => $tahun,
+            'baki_awal_1jan'     => 1000.00,
+            'total_pendapatan'   => 500.00,
+            'total_perbelanjaan' => 200.00,
+            'lebihan_kurangan'   => 300.00,
+            'baki_akhir_31dis'   => 1300.00,
+            'status_pengerusi'   => 'DISAHKAN',
+            'status_pemeriksa_1' => 'MENUNGGU',
+            'status_pemeriksa_2' => 'MENUNGGU',
+            'status_keseluruhan' => 'MENUNGGU_AUDIT',
+        ]);
+
+        // 1. Setiausaha / Pentadbir Surau
+        $this->actingAs($setiausaha)->withSession(['active_role' => 'surau'])
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('widgetTindakanPautanSurau', false)
+            ->assertSee('Tindakan Segera')
+            ->assertSee('Pautan Pantas');
+
+        // 2. Bendahari Surau
+        $this->actingAs($bendahari)->withSession(['active_role' => 'bendahari'])
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('widgetTindakanPautanBendahari', false)
+            ->assertSee('Tindakan Segera')
+            ->assertSee('Pautan Pantas');
+
+        // 3. Pengerusi Surau
+        $this->actingAs($pengerusi)->withSession(['active_role' => 'pengerusi'])
+            ->get(route('pengerusi.dashboard'))
+            ->assertOk()
+            ->assertSee('widgetTindakanPautanPengerusi', false)
+            ->assertSee('Tindakan Segera')
+            ->assertSee('Pautan Pantas');
+
+        // 4. Pemeriksa Kira-Kira 1 & 2
+        foreach ([$pemeriksa1, $pemeriksa2] as $pem) {
+            $this->actingAs($pem)->withSession(['active_role' => 'pemeriksa'])
+                ->get(route('pemeriksa.dashboard'))
+                ->assertOk()
+                ->assertSee('widgetTindakanPautanPemeriksa', false)
+                ->assertSee('Tindakan Segera')
+                ->assertSee('Pautan Pantas')
+                ->assertSee('TINDAKAN SEGERA');
+        }
+    }
 }

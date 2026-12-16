@@ -19,11 +19,10 @@ class MaklumatController extends Controller
 {
     public function edit()
     {
-        $surau   = $this->ownedSurau();
-        $surau->load('committees');
-        $masjids = Masjid::where('is_active', true)->orderBy('nama_masjid')->get();
+        $surau = $this->ownedSurau();
+        $surau->load(['committees', 'masjid']);
 
-        return view('surau.maklumat', compact('surau', 'masjids'));
+        return view('surau.maklumat', compact('surau'));
     }
 
     public function update(Request $request)
@@ -33,7 +32,6 @@ class MaklumatController extends Controller
         $data = $request->validate([
             'nama_surau'              => ['required', 'string', 'max:255'],
             'kategori_surau'          => ['required', Rule::in(['Surau Jumaat', 'Surau Komuniti'])],
-            'masjid_id'               => ['required', 'exists:masjids,id'],
             'no_tel_surau'            => ['nullable', 'regex:/^[0-9]+$/', 'max:30'],
             'alamat_surau'            => ['required', 'string'],
             'alamat_surat'            => ['required', 'string'],

@@ -160,6 +160,72 @@ class AuditKewanganV2Controller extends Controller
         $kiraanAudit = ($p1Lulus ? 1 : 0) + ($p2Lulus ? 1 : 0);
         $korumLengkap = ($p1Lulus && $p2Lulus);
 
+        // Senarai Tindakan Segera Pemeriksa Kira-Kira (untuk tab side panel kanan)
+        $tindakanPentingPemeriksa = collect();
+        $labelSlotSaya = $slotSaya === 'PEMERIKSA_2' ? 'Pemeriksa Kira-Kira 2' : 'Pemeriksa Kira-Kira 1';
+
+        foreach ($senaraiPenyata as $pItem) {
+            if ($pItem->status_pengerusi !== 'DISAHKAN') {
+                continue;
+            }
+            $slotPemeriksaItem = $this->perananPemeriksa($surau, (int) $pItem->tahun) ?? $pemeriksaNo;
+            $statusSlotItem = $slotPemeriksaItem === 2 ? $pItem->status_pemeriksa_2 : $pItem->status_pemeriksa_1;
+
+            if (in_array($statusSlotItem, ['DIPERAKUKAN', 'DISAHKAN'], true)) {
+                continue;
+            }
+
+            if ($statusSlotItem === 'KUIRI') {
+                $tindakanPentingPemeriksa->push([
+                    'kategori'     => 'KUIRI_AUDIT',
+                    'badge'        => 'Kuiri Aktif',
+                    'tahap'        => 'warning',
+                    'ikon'         => 'fa-clipboard-question',
+                    'tajuk'        => "Pantau Kuiri Audit Penyata {$pItem->tahun}",
+                    'penerangan'   => "Anda telah merekodkan kuiri audit bagi Penyata Kewangan Tahunan {$pItem->tahun}. Menunggu maklum balas dan pembetulan Bendahari.",
+                    'pautan'       => route('pemeriksa.audit_v2.show', $pItem->tahun),
+                    'label_butang' => 'Semak Kuiri',
+                ]);
+            } else {
+                $tindakanPentingPemeriksa->push([
+                    'kategori'     => 'PERAKUAN_AUDIT',
+                    'badge'        => 'Menunggu Perakuan',
+                    'tahap'        => 'danger',
+                    'ikon'         => 'fa-scale-balanced',
+                    'tajuk'        => "Audit & Perakukan Penyata Tahunan {$pItem->tahun}",
+                    'penerangan'   => "Penyata Kewangan Tahunan {$pItem->tahun} telah disahkan Pengerusi dan sedia untuk semakan serta perakuan {$labelSlotSaya}.",
+                    'pautan'       => route('pemeriksa.audit_v2.show', $pItem->tahun),
+                    'label_butang' => 'Buka Ruang Audit',
+                ]);
+            }
+        }
+
+        if ($bulanBankVarians > 0 && !$korumLengkap) {
+            $tindakanPentingPemeriksa->push([
+                'kategori'     => 'VARIANS_BANK',
+                'badge'        => 'Risiko Bank',
+                'tahap'        => 'danger',
+                'ikon'         => 'fa-building-columns',
+                'tajuk'        => "Semak {$bulanBankVarians} Bulan Bervarians Bank ({$tahunAudit})",
+                'penerangan'   => "Terdapat perbezaan baki buku bank berbanding penyata bank rasmi bagi {$bulanBankVarians} bulan dalam tahun {$tahunAudit}.",
+                'pautan'       => route('pemeriksa.audit_v2.show', $tahunAudit),
+                'label_butang' => 'Semak Varians',
+            ]);
+        }
+
+        if ($jumlahTiadaResit > 0 && $pengerusiLulus && !$korumLengkap) {
+            $tindakanPentingPemeriksa->push([
+                'kategori'     => 'TIADA_RESIT',
+                'badge'        => 'Lampiran Resit',
+                'tahap'        => 'warning',
+                'ikon'         => 'fa-receipt',
+                'tajuk'        => "Semak {$jumlahTiadaResit} Transaksi Tanpa Resit ({$tahunAudit})",
+                'penerangan'   => "Daripada {$jumlahTransaksiAudit} transaksi tahun {$tahunAudit}, sebanyak {$jumlahTiadaResit} rekod tidak mempunyai lampiran resit digital.",
+                'pautan'       => route('pemeriksa.audit_v2.show', $tahunAudit),
+                'label_butang' => 'Semak Transaksi',
+            ]);
+        }
+
         return view('pemeriksa.dashboard', compact(
             'surau',
             'sesi',
@@ -194,7 +260,8 @@ class AuditKewanganV2Controller extends Controller
             'p1Lulus',
             'p2Lulus',
             'kiraanAudit',
-            'korumLengkap'
+            'korumLengkap',
+            'tindakanPentingPemeriksa'
         ));
     }
 

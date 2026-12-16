@@ -276,11 +276,11 @@
                                 <td>
 
                                     <div class="text-dark">
-
-                                        {{ $application->kariah_masjid
-                                            ?? $application->masjid?->nama_masjid
-                                            ?? '-' }}
-
+                                        @if($application->kariah_masjid || $application->masjid?->nama_masjid)
+                                            {{ $application->masjid?->nama_masjid ?? $application->kariah_masjid }}
+                                        @else
+                                            <span class="badge bg-warning text-dark">Belum Ditetapkan</span>
+                                        @endif
                                     </div>
 
                                 </td>
@@ -480,8 +480,15 @@
 
                                 {{-- TINDAKAN --}}
                                 <td class="text-center">
+                                    @php
+                                        $masjidSudahSokong = in_array($masjidStatus, ['APPROVED', 'DISAHKAN'], true);
+                                        $jawiSudahSemak = in_array($jawiStatus, ['APPROVED', 'DISAHKAN'], true);
+                                        $perluTindakanJawi = !$application->isRevision()
+                                            ? (!$jawiSudahSemak || $masjidSudahSokong)
+                                            : $masjidSudahSokong;
+                                    @endphp
 
-                                    @if($masjidStatus === 'APPROVED' || $masjidStatus === 'DISAHKAN')
+                                    @if($perluTindakanJawi)
                                         <a href="{{ route(
                                             'admin.jawi.pengesahan.show',
                                             $application->id
@@ -499,7 +506,7 @@
                                             $application->id
                                         ) }}"
                                         class="btn btn-sm btn-outline-secondary"
-                                        title="Menunggu tindakan Pentadbir Masjid Kariah">
+                                        title="Menunggu sokongan Pentadbir Masjid Kariah">
 
                                             <i class="fa-solid fa-eye me-1"></i>
 

@@ -270,40 +270,51 @@ class AdminPermohonanController extends Controller
 
             // B. Hantar 2 E-mel Rasmi
             if (!empty($pemohonEmail) && filter_var($pemohonEmail, FILTER_VALIDATE_EMAIL)) {
-                // Senarai kesemua pentadbir (admin, jawi, zon, masjid)
-                $allAdminEmails = User::whereHas('roles', function ($q) {
-                    $q->whereIn('slug', ['admin', 'jawi', 'masjid']);
-                })
-                ->where('is_active', true)
-                ->whereNotNull('email')
-                ->pluck('email')
-                ->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))
-                ->unique()
-                ->reject(fn($e) => strtolower($e) === strtolower($pemohonEmail))
-                ->values()
-                ->toArray();
+                // Permohonan Baharu (Langkah 6): CC Pentadbir Masjid kariah berkaitan sahaja
+                // Permohonan Kemaskini: CC kesemua pentadbir (admin, jawi, masjid)
+                if (!$application->isRevision()) {
+                    $ccLulusEmails = collect($application->masjidAdminEmails())
+                        ->reject(fn ($e) => strtolower($e) === strtolower($pemohonEmail))
+                        ->values()
+                        ->toArray();
+                } else {
+                    $ccLulusEmails = User::whereHas('roles', function ($q) {
+                        $q->whereIn('slug', ['admin', 'jawi', 'masjid']);
+                    })
+                    ->where('is_active', true)
+                    ->whereNotNull('email')
+                    ->pluck('email')
+                    ->filter(fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL))
+                    ->unique()
+                    ->reject(fn ($e) => strtolower($e) === strtolower($pemohonEmail))
+                    ->values()
+                    ->toArray();
+                }
 
-                // Senarai Pentadbir Sistem sahaja (admin)
-                $systemAdminEmails = User::whereHas('roles', function ($q) {
-                    $q->where('slug', 'admin');
-                })
-                ->where('is_active', true)
-                ->whereNotNull('email')
-                ->pluck('email')
-                ->filter(fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))
-                ->unique()
-                ->reject(fn($e) => strtolower($e) === strtolower($pemohonEmail))
-                ->values()
-                ->toArray();
+                // Senarai Pentadbir Sistem (untuk BCC pada aliran kemaskini jika perlu)
+                $systemAdminEmails = $application->isRevision()
+                    ? User::whereHas('roles', fn ($q) => $q->where('slug', 'admin'))
+                        ->where('is_active', true)
+                        ->whereNotNull('email')
+                        ->pluck('email')
+                        ->filter(fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL))
+                        ->unique()
+                        ->reject(fn ($e) => strtolower($e) === strtolower($pemohonEmail))
+                        ->values()
+                        ->toArray()
+                    : [];
 
                 // -------------------------------------------------------------
-                // 1. E-mel kelulusan permohonan kepada pemohon & CC kesemua pentadbir
+                // 1. E-mel pengesahan/kelulusan permohonan: TO Pemohon, CC Pentadbir Masjid
                 // -------------------------------------------------------------
-                $subjectLulus = 'Permohonan Pendaftaran Surau Telah Diluluskan - ' . $application->reference_no;
+                $subjectLulus = ($application->isRevision()
+                    ? 'Kemaskini Maklumat Surau Telah Diluluskan - '
+                    : 'Permohonan Pendaftaran Surau Telah Diluluskan - ')
+                    . $application->reference_no;
                 try {
                     $mailLulus = Mail::to($pemohonEmail);
-                    if (!empty($allAdminEmails)) {
-                        $mailLulus->cc($allAdminEmails);
+                    if (!empty($ccLulusEmails)) {
+                        $mailLulus->cc($ccLulusEmails);
                     }
                     $mailLulus->send(new PermohonanDisahkanZonMail($application, $catatan));
 
@@ -311,19 +322,19 @@ class AdminPermohonanController extends Controller
                         'application_id' => $application->id,
                         'mail_type'      => 'ZON_LULUS',
                         'to_email'       => json_encode([$pemohonEmail]),
-                        'cc_email'       => !empty($allAdminEmails) ? json_encode($allAdminEmails) : null,
+                        'cc_email'       => !empty($ccLulusEmails) ? json_encode($ccLulusEmails) : null,
                         'bcc_email'      => null,
                         'subject'        => $subjectLulus,
                         'status'         => 'SENT',
                         'sent_at'        => now(),
                     ]);
                 } catch (\Exception $e) {
-                    Log::error('Gagal menghantar emel kelulusan permohonan zon: ' . $e->getMessage());
+                    Log::error('Gagal menghantar emel kelulusan permohonan: ' . $e->getMessage());
                     EmailLog::create([
                         'application_id' => $application->id,
                         'mail_type'      => 'ZON_LULUS',
                         'to_email'       => json_encode([$pemohonEmail]),
-                        'cc_email'       => !empty($allAdminEmails) ? json_encode($allAdminEmails) : null,
+                        'cc_email'       => !empty($ccLulusEmails) ? json_encode($ccLulusEmails) : null,
                         'bcc_email'      => null,
                         'subject'        => $subjectLulus,
                         'status'         => 'FAILED',
@@ -332,7 +343,7 @@ class AdminPermohonanController extends Controller
                 }
 
                 // -------------------------------------------------------------
-                // 2. E-mel link pengaktifan kepada pemohon, BCC kepada pentadbir sistem
+                // 2. E-mel pautan pengaktifan akaun kepada pemohon
                 // -------------------------------------------------------------
                 $subjectAktivasi = 'Pautan Pengaktifan Akaun Pentadbir Surau - ' . $application->nama_surau;
                 // Akaun yang telah aktif tidak menerima pautan pengaktifan baharu

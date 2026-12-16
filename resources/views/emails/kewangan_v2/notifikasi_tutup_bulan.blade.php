@@ -23,7 +23,7 @@
 <body>
     <div class="card">
         <div class="header">
-            <h2>Sistem Pengurusan Surau (JAWI)</h2>
+            <h2>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</h2>
             <p>Pemberitahuan Tindakan Pengesahan Pengerusi Surau</p>
         </div>
         <div class="content">
@@ -83,7 +83,7 @@
             </p>
         </div>
         <div class="footer">
-            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau JAWI</strong>.<br>
+            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.<br>
             Sila jangan balas e-mel ini.
         </div>
     </div>

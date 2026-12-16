@@ -117,6 +117,22 @@ class UserController extends Controller
         }
 
         // ========================================================
+        // 5B. FILTER STATUS 2FA
+        // ========================================================
+
+        if ($request->filled('two_fa')) {
+
+            if ($request->two_fa === 'enabled') {
+
+                $query->where('google2fa_enabled', true);
+
+            } elseif ($request->two_fa === 'disabled') {
+
+                $query->where('google2fa_enabled', false);
+            }
+        }
+
+        // ========================================================
         // 6. PER PAGE
         // ========================================================
 
@@ -637,6 +653,142 @@ class UserController extends Controller
         return back()->with(
             'success',
             'Maklumat pengguna berjaya dikemaskini.'
+        );
+    }
+
+    /**
+     * ============================================================
+     * AKTIF / NYAHAKTIF AKAUN PENGGUNA
+     * ============================================================
+     */
+    public function toggleStatus(Request $request, User $user)
+    {
+        if ($request->user()->id === $user->id) {
+            return back()->with(
+                'error',
+                'Anda tidak dibenarkan menyahaktifkan akaun anda sendiri.'
+            );
+        }
+
+        $user->is_active = !$user->is_active;
+        $user->save();
+
+        $label = $user->is_active ? 'diaktifkan' : 'dinyahaktifkan';
+
+        activity()
+            ->useLog('kawalan_keselamatan')
+            ->causedBy($request->user())
+            ->performedOn($user)
+            ->withProperties([
+                'target_user_id' => $user->id,
+                'target_email'   => $user->email,
+                'is_active'      => $user->is_active,
+                'ip_address'     => $request->ip(),
+            ])
+            ->log("Pentadbir Sistem '{$request->user()->name}' telah menukar status akaun '{$user->name}' ({$user->email}) kepada " . strtoupper($label) . '.');
+
+        return back()->with(
+            'success',
+            "Akaun pengguna '{$user->name}' berjaya {$label}."
+        );
+    }
+
+    /**
+     * ============================================================
+     * TETAPAN SEMULA GOOGLE AUTHENTICATOR (2FA)
+     * ============================================================
+     */
+    public function reset2fa(Request $request, User $user)
+    {
+        if (!$user->google2fa_enabled && empty($user->google2fa_secret)) {
+            return back()->with(
+                'error',
+                "Pengguna '{$user->name}' belum mengaktifkan Google Authenticator (2FA)."
+            );
+        }
+
+        $user->google2fa_enabled = false;
+        $user->google2fa_secret = null;
+        $user->save();
+
+        activity()
+            ->useLog('kawalan_keselamatan')
+            ->causedBy($request->user())
+            ->performedOn($user)
+            ->withProperties([
+                'target_user_id' => $user->id,
+                'target_email'   => $user->email,
+                'ip_address'     => $request->ip(),
+            ])
+            ->log("Pentadbir Sistem '{$request->user()->name}' telah menetapkan semula Google Authenticator (2FA) bagi akaun '{$user->name}' ({$user->email}).");
+
+        return back()->with(
+            'success',
+            "Google Authenticator (2FA) bagi {$user->name} berjaya ditetapkan semula. Pengguna boleh log masuk semula dan mengaktifkan 2FA dengan Kod QR baharu."
+        );
+    }
+
+    /**
+     * ============================================================
+     * HANTAR SEMULA PAUTAN PENGAKTIFAN AKAUN (SAH 7 HARI)
+     * ============================================================
+     */
+    public function resendActivation(Request $request, User $user)
+    {
+        if (empty($user->activation_token)) {
+            return back()->with(
+                'error',
+                "Akaun pengguna '{$user->name}' telah pun diaktifkan sebelum ini."
+            );
+        }
+
+        $tokenBaharu = $user->issueActivationToken();
+        $activationUrl = route('account.activate', ['token' => $tokenBaharu]);
+        $mailable = new \App\Mail\HantarSemulaPengaktifanMail($user, $activationUrl);
+        $subjek = $mailable->envelope()->subject;
+
+        try {
+            \Illuminate\Support\Facades\Mail::to($user->email)->send($mailable);
+
+            \App\Models\EmailLog::create([
+                'recipient_email' => $user->email,
+                'subject'         => $subjek,
+                'mail_type'       => 'PENGAKTIFAN_AKAUN_SEMULA',
+                'status'          => 'SENT',
+                'sent_at'         => now(),
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Gagal menghantar semula e-mel pengaktifan (Admin): ' . $e->getMessage());
+
+            \App\Models\EmailLog::create([
+                'recipient_email' => $user->email,
+                'subject'         => $subjek,
+                'mail_type'       => 'PENGAKTIFAN_AKAUN_SEMULA',
+                'status'          => 'FAILED',
+                'error_message'   => $e->getMessage(),
+                'sent_at'         => now(),
+            ]);
+
+            return back()->with(
+                'error',
+                "Pautan pengaktifan baharu dijana tetapi e-mel gagal dihantar kepada {$user->email}."
+            );
+        }
+
+        activity()
+            ->useLog('kawalan_keselamatan')
+            ->causedBy($request->user())
+            ->performedOn($user)
+            ->withProperties([
+                'target_user_id' => $user->id,
+                'target_email'   => $user->email,
+                'ip_address'     => $request->ip(),
+            ])
+            ->log("Pentadbir Sistem '{$request->user()->name}' telah menghantar semula pautan pengaktifan akaun (sah 7 hari) kepada '{$user->name}' ({$user->email}).");
+
+        return back()->with(
+            'success',
+            "Pautan pengaktifan baharu (sah 7 hari) telah berjaya dihantar semula kepada {$user->name} ({$user->email})."
         );
     }
 }

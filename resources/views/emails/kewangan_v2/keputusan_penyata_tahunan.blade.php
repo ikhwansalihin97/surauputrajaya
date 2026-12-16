@@ -39,7 +39,7 @@
 <body>
     <div class="card">
         <div class="header">
-            <h2>Sistem Pengurusan Surau (JAWI)</h2>
+            <h2>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</h2>
             <p>Keputusan Pengesahan Penyata Tahunan &bull; AGM Bil. 2 (Tahun {{ $tahun }})</p>
         </div>
         <div class="content">
@@ -130,7 +130,7 @@
 
         </div>
         <div class="footer">
-            Dokumen dan notifikasi ini dijana secara automatik oleh Sistem Pengurusan Surau JAWI.<br>
+            Dokumen dan notifikasi ini dijana secara automatik oleh Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya.<br>
             Sebarang pertanyaan sila hubungi pentadbiran surau atau pegawai penyelaras JAWI.
         </div>
     </div>

@@ -54,34 +54,119 @@
             box-shadow: 0 10px 24px -4px rgba(30, 64, 175, 0.12), 0 6px 12px -4px rgba(30, 64, 175, 0.06) !important;
         }
 
-        /* ── Hero Welcome Banner ── */
+        /* ── Hero Welcome Banner (Seragam dengan Portal Awam, Mengikut Peranan) ── */
         .hero-welcome-card {
-            background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%);
+            --hero-bg-img: url('{{ asset('images/banners/banner-1-portal.jpg') }}');
+            --hero-scrim: linear-gradient(
+                95deg,
+                rgba(12, 34, 74, 0.92) 0%,
+                rgba(15, 52, 108, 0.78) 52%,
+                rgba(15, 52, 108, 0.36) 82%,
+                rgba(15, 52, 108, 0.16) 100%
+            );
+            --hero-scrim-mobile: linear-gradient(
+                180deg,
+                rgba(12, 34, 74, 0.88) 0%,
+                rgba(15, 52, 108, 0.80) 100%
+            );
+            background-color: #0f2754;
             color: #ffffff;
-            border-radius: 12px;
+            border-radius: 14px;
             position: relative;
             overflow: hidden;
-            border: 1px solid #bfdbfe;
+            border: 1px solid rgba(15, 39, 84, 0.12);
         }
-        .hero-shape-1 {
+
+        .hero-welcome-card::before {
+            content: "";
             position: absolute;
-            right: -30px;
-            top: -40px;
-            width: 180px;
-            height: 180px;
-            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0) 70%);
-            border-radius: 50%;
+            inset: 0;
+            background-image: var(--hero-bg-img);
+            background-size: cover;
+            background-position: center center;
+            z-index: 0;
             pointer-events: none;
         }
+
+        .hero-welcome-card::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: var(--hero-scrim);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .hero-welcome-card > * {
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Tema Peranan: Surau & Pengerusi (Gerbang & Laman Surau Putrajaya) */
+        body.role-banner-surau .hero-welcome-card {
+            --hero-bg-img: url('{{ asset('images/banners/banner-2-agm.jpg') }}');
+            --hero-scrim: linear-gradient(
+                95deg,
+                rgba(15, 23, 42, 0.90) 0%,
+                rgba(23, 37, 84, 0.74) 52%,
+                rgba(15, 23, 42, 0.30) 82%,
+                rgba(15, 23, 42, 0.12) 100%
+            );
+            --hero-scrim-mobile: linear-gradient(
+                180deg,
+                rgba(15, 23, 42, 0.86) 0%,
+                rgba(23, 37, 84, 0.78) 100%
+            );
+        }
+
+        /* Tema Peranan: Bendahari & Pemeriksa (Mashrabiya & Kaca Moden Putrajaya) */
+        body.role-banner-kewangan .hero-welcome-card {
+            --hero-bg-img: url('{{ asset('images/banners/banner-3-kewangan.jpg') }}');
+            --hero-scrim: linear-gradient(
+                95deg,
+                rgba(6, 52, 56, 0.92) 0%,
+                rgba(11, 74, 82, 0.76) 52%,
+                rgba(6, 52, 56, 0.32) 82%,
+                rgba(6, 52, 56, 0.14) 100%
+            );
+            --hero-scrim-mobile: linear-gradient(
+                180deg,
+                rgba(6, 52, 56, 0.88) 0%,
+                rgba(11, 74, 82, 0.80) 100%
+            );
+        }
+
+        .hero-shape-1,
         .hero-shape-2 {
-            position: absolute;
-            right: 80px;
-            bottom: -50px;
-            width: 140px;
-            height: 140px;
-            background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, rgba(56, 189, 248, 0) 70%);
-            border-radius: 50%;
-            pointer-events: none;
+            display: none !important;
+        }
+
+        .hero-welcome-card h3,
+        .hero-welcome-card h4 {
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
+        }
+
+        .hero-welcome-card .text-white-50 {
+            color: rgba(241, 245, 249, 0.88) !important;
+        }
+
+        .hero-welcome-card .badge {
+            padding: 0.36rem 0.75rem;
+            border-radius: 999px;
+            font-weight: 600;
+        }
+
+        .hero-welcome-card .badge.bg-white.bg-opacity-25 {
+            background-color: rgba(255, 255, 255, 0.16) !important;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        @media (max-width: 767.98px) {
+            .hero-welcome-card::after {
+                background: var(--hero-scrim-mobile);
+            }
         }
 
         /* ── Initial Avatar ── */
@@ -199,7 +284,20 @@
     @stack('styles')
 </head>
 
-<body class="d-flex flex-column min-vh-100">
+@php
+    $appLayoutRole = strtolower(
+        session('active_role')
+        ?? (auth()->check() ? auth()->user()->roles->first()?->slug : null)
+        ?? 'pengguna'
+    );
+    $roleBannerClass = match ($appLayoutRole) {
+        'surau', 'pengerusi' => 'role-banner-surau',
+        'bendahari', 'pemeriksa' => 'role-banner-kewangan',
+        default => 'role-banner-portal',
+    };
+@endphp
+
+<body class="d-flex flex-column min-vh-100 {{ $roleBannerClass }}">
 
     {{-- Top Navbar --}}
     @include('layouts.partials.header-dashboard')

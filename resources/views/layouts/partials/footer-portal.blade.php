@@ -48,21 +48,24 @@
             </div>
 
             <!-- Kolum 3: Hubungi Kami -->
+            @php
+                $footerBahagian = \App\Models\Tetapan::ambil('portal.nama_bahagian');
+                $footerAlamat   = \App\Models\Tetapan::ambil('portal.alamat_pejabat');
+                $footerTelefon  = \App\Models\Tetapan::ambil('portal.no_telefon');
+                $footerEmel     = \App\Models\Tetapan::ambil('portal.emel_rasmi');
+            @endphp
             <div class="col-lg-4 col-md-4">
                 <h6 class="fw-bold text-uppercase mb-3" style="letter-spacing: 0.5px; color: #0284c7;">
                     HUBUNGI KAMI
                 </h6>
                 <div style="font-size: 0.88rem; color: #475569;">
-                    <p class="fw-semibold text-dark mb-1">Bahagian Pengurusan Surau</p>
-                    <p class="mb-2">
-                        Jabatan Agama Islam Wilayah Persekutuan (JAWI),<br>
-                        Kuala Lumpur, Malaysia.
-                    </p>
+                    <p class="fw-semibold text-dark mb-1">{{ $footerBahagian }}</p>
+                    <p class="mb-2">{!! nl2br(e($footerAlamat)) !!}</p>
                     <p class="mb-1">
-                        <i class="fa-solid fa-phone me-2" style="color: #0284c7;"></i>Telefon: 03-2274 9333
+                        <i class="fa-solid fa-phone me-2" style="color: #0284c7;"></i>Telefon: {{ $footerTelefon }}
                     </p>
                     <p class="mb-0">
-                        <i class="fa-solid fa-envelope me-2" style="color: #0284c7;"></i>E-mel: admin@surau.gov.my
+                        <i class="fa-solid fa-envelope me-2" style="color: #0284c7;"></i>E-mel: {{ $footerEmel }}
                     </p>
                 </div>
             </div>

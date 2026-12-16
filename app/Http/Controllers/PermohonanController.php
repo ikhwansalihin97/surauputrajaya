@@ -41,12 +41,11 @@ class PermohonanController extends Controller
 
         $belumAdaBank   = $request->boolean('belum_ada_akaun_bank');
         $pemohonIdx     = (int) $request->pemohon_index;
-        $masjid         = \App\Models\Masjid::findOrFail($request->masjid_id);
 
-        $createdData = DB::transaction(function () use ($request, $pemohonIdx, $masjid, $belumAdaBank) {
+        $createdData = DB::transaction(function () use ($request, $pemohonIdx, $belumAdaBank) {
             $generatedRefNo = 'SURAU-' . strtoupper(Str::random(6));
 
-            $app = Application::create($this->applicationAttributes($request, $masjid, $pemohonIdx, $belumAdaBank) + [
+            $app = Application::create($this->applicationAttributes($request, null, $pemohonIdx, $belumAdaBank) + [
                 'reference_no' => $generatedRefNo,
                 'status'       => 'PENDING',
                 'submitted_at' => now(),
@@ -57,10 +56,11 @@ class PermohonanController extends Controller
             return $app;
         });
 
-        $this->notifyMasjidAdmins($createdData, false);
+        // Aliran permohonan baharu: dihantar terus kepada Pentadbir JAWI untuk semakan & penetapan kariah
+        $this->notifyJawiNewApplication($createdData);
 
         return redirect()->route('portal')->with([
-            'success'      => 'Permohonan pendaftaran surau anda telah berjaya dihantar untuk pengesahan Pentadbir Masjid & semakan JAWI.',
+            'success'      => 'Permohonan pendaftaran surau anda telah berjaya dihantar kepada Pentadbir JAWI untuk semakan dan penetapan kariah masjid.',
             'reference_no' => $createdData->reference_no
         ]);
     }
@@ -80,18 +80,19 @@ class PermohonanController extends Controller
             ->findOrFail($id);
 
         if (!$application->canBeCorrectedByApplicant()) {
-            return redirect()->route('permohonan.semak', ['reference_no' => $application->reference_no])
+            return redirect()->route('permohonan.semak')
                 ->with('error', 'Permohonan ini tidak berada dalam status pemulangan pembetulan.');
         }
 
         $inputIc   = preg_replace('/\D/', '', (string) $request->pemohon_ic);
         $recordIc  = preg_replace('/\D/', '', (string) $application->pemohon_ic);
 
-        if ($inputIc === '' || $inputIc !== $recordIc) {
+        if ($inputIc === '' || !hash_equals($recordIc, $inputIc)) {
             return back()->with('error', 'No. Kad Pengenalan Pemohon Utama tidak sepadan dengan rekod permohonan.');
         }
 
         $request->session()->put("permohonan_pembetulan_{$application->id}", true);
+        $request->session()->put('permohonan_semak_verified_id', $application->id);
 
         return redirect()->route('permohonan.pembetulan.edit', ['id' => $application->id]);
     }
@@ -116,7 +117,7 @@ class PermohonanController extends Controller
         }
 
         if (!$application->canBeCorrectedByApplicant()) {
-            return redirect()->route('permohonan.semak', ['reference_no' => $application->reference_no])
+            return redirect()->route('permohonan.semak')
                 ->with('info', 'Permohonan ini telah dihantar semula atau tidak lagi berada dalam status pembetulan.');
         }
 
@@ -148,7 +149,7 @@ class PermohonanController extends Controller
         }
 
         if (!$application->canBeCorrectedByApplicant()) {
-            return redirect()->route('permohonan.semak', ['reference_no' => $application->reference_no])
+            return redirect()->route('permohonan.semak')
                 ->with('info', 'Permohonan ini telah dihantar semula atau tidak lagi berada dalam status pembetulan.');
         }
 
@@ -158,7 +159,7 @@ class PermohonanController extends Controller
 
         $belumAdaBank = $request->boolean('belum_ada_akaun_bank');
         $pemohonIdx   = (int) $request->pemohon_index;
-        $masjid       = \App\Models\Masjid::findOrFail($request->masjid_id);
+        $masjid       = $application->masjid_id ? \App\Models\Masjid::find($application->masjid_id) : null;
 
         DB::transaction(function () use ($request, $application, $pemohonIdx, $masjid, $belumAdaBank) {
             $application->fill($this->applicationAttributes($request, $masjid, $pemohonIdx, $belumAdaBank) + [
@@ -171,17 +172,18 @@ class PermohonanController extends Controller
         });
 
         $request->session()->forget("permohonan_pembetulan_{$application->id}");
+        $request->session()->put('permohonan_semak_verified_id', $application->id);
 
-        if (in_array($returnStage, ['JAWI', 'ZON'], true)) {
-            $this->notifyJawiAdmins($application, $returnStage);
+        if (!$application->isRevision() || in_array($returnStage, ['JAWI', 'ZON'], true)) {
+            $this->notifyJawiAdmins($application, $returnStage ?: 'JAWI');
 
-            return redirect()->route('permohonan.semak', ['reference_no' => $application->reference_no])
-                ->with('success', 'Pembetulan permohonan berjaya disimpan dan dihantar semula terus kepada Pentadbir JAWI untuk semakan.');
+            return redirect()->route('permohonan.semak')
+                ->with('success', 'Pembetulan permohonan berjaya disimpan dan dihantar semula kepada Pentadbir JAWI untuk semakan.');
         }
 
         $this->notifyMasjidAdmins($application, true);
 
-        return redirect()->route('permohonan.semak', ['reference_no' => $application->reference_no])
+        return redirect()->route('permohonan.semak')
             ->with('success', 'Pembetulan permohonan berjaya disimpan dan dihantar semula kepada Pentadbir Masjid untuk semakan.');
     }
 
@@ -211,7 +213,6 @@ class PermohonanController extends Controller
         $validator = Validator::make($request->all(), [
             'nama_surau'        => 'required|string',
             'kategori_surau'    => 'required|string',
-            'masjid_id'         => 'required|exists:masjids,id',
             'nama_bank'         => $belumAdaBank ? 'nullable|string|max:255' : 'required|string|max:255',
             'no_akaun_bank'     => $belumAdaBank ? 'nullable|regex:/^[0-9]+$/|max:30' : 'required|regex:/^[0-9]+$/|max:30',
             'alamat_bank'       => $belumAdaBank ? 'nullable|string' : 'required|string',
@@ -254,18 +255,30 @@ class PermohonanController extends Controller
                 (array) $request->input('ajk_jawatan', []),
                 (array) $request->input('ajk_ic', [])
             );
+
+            $ics    = (array) $request->input('ajk_ic', []);
+            $emails = (array) $request->input('ajk_email', []);
+            $namas  = (array) $request->input('ajk_nama', []);
+
+            foreach ($ics as $idx => $icVal) {
+                $ralatKonflik = \App\Models\User::semakKonflikIcEmel($icVal, $emails[$idx] ?? null);
+                if ($ralatKonflik !== null) {
+                    $namaLabel = trim((string) ($namas[$idx] ?? 'AJK #' . ($idx + 1)));
+                    $validator->errors()->add("ajk_ic.{$idx}", "{$namaLabel}: {$ralatKonflik}");
+                }
+            }
         });
 
         $validator->validate();
     }
 
-    private function applicationAttributes(Request $request, \App\Models\Masjid $masjid, int $pemohonIdx, bool $belumAdaBank): array
+    private function applicationAttributes(Request $request, ?\App\Models\Masjid $masjid, int $pemohonIdx, bool $belumAdaBank): array
     {
         return [
             'nama_surau'              => $request->nama_surau,
             'kategori_surau'          => $request->kategori_surau,
-            'masjid_id'               => $masjid->id,
-            'kariah_masjid'           => $masjid->nama_masjid,
+            'masjid_id'               => $masjid?->id,
+            'kariah_masjid'           => $masjid?->nama_masjid,
             'no_tel_surau'            => $request->no_tel_surau,
             'alamat_surau'            => $request->alamat_surau,
             'alamat_surat'            => $request->alamat_surat,
@@ -450,43 +463,78 @@ class PermohonanController extends Controller
     }
 
     /**
-     * Hantar notifikasi e-mel terus kepada Pentadbir JAWI apabila pemohon menghantar semula pembetulan.
+     * Hantar notifikasi e-mel permohonan baharu terus kepada Pentadbir JAWI (TO: Pentadbir JAWI).
+     */
+    private function notifyJawiNewApplication(Application $createdData): void
+    {
+        $jawiEmails = [];
+        $subject = 'PERMOHONAN BAHARU: Permohonan Pendaftaran Surau ' . $createdData->reference_no;
+
+        try {
+            $jawiEmails = Application::jawiAdminEmails();
+
+            if (empty($jawiEmails)) {
+                throw new \Exception('Tiada Pentadbir JAWI aktif ditemui untuk menerima notifikasi permohonan baharu.');
+            }
+
+            Mail::to($jawiEmails)->send(new PermohonanBaharuMail($createdData, false));
+
+            \App\Models\EmailLog::create([
+                'application_id' => $createdData->id,
+                'mail_type'      => 'PERMOHONAN_BAHARU',
+                'to_email'       => json_encode($jawiEmails),
+                'cc_email'       => null,
+                'bcc_email'      => null,
+                'subject'        => $subject,
+                'status'         => 'SENT',
+                'error_message'  => null,
+                'sent_at'        => now(),
+            ]);
+        } catch (\Exception $e) {
+            \App\Models\EmailLog::create([
+                'application_id' => $createdData->id,
+                'mail_type'      => 'PERMOHONAN_BAHARU',
+                'to_email'       => json_encode($jawiEmails),
+                'cc_email'       => null,
+                'bcc_email'      => null,
+                'subject'        => $subject,
+                'status'         => 'FAILED',
+                'error_message'  => $e->getMessage(),
+                'sent_at'        => null,
+            ]);
+
+            \Illuminate\Support\Facades\Log::error(
+                'Gagal menghantar e-mel permohonan baharu ke JAWI: ' . $e->getMessage(),
+                [
+                    'application_id' => $createdData->id,
+                    'reference_no'   => $createdData->reference_no,
+                ]
+            );
+        }
+    }
+
+    /**
+     * Hantar notifikasi e-mel terus kepada Pentadbir JAWI apabila pemohon menghantar semula pembetulan (TO: Pentadbir JAWI).
      */
     private function notifyJawiAdmins(Application $application, string $returnStage): void
     {
+        $jawiEmails = [];
+        $subject = 'HANTAR SEMULA (PEMBETULAN JAWI): Permohonan ' . $application->reference_no;
+
         try {
-            $jawiEmails = \App\Models\User::whereHas('roles', fn ($q) => $q->where('slug', 'jawi'))
-                ->where('is_active', true)
-                ->whereNotNull('email')
-                ->pluck('email')
-                ->filter(fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL))
-                ->unique()
-                ->values()
-                ->toArray();
+            $jawiEmails = Application::jawiAdminEmails();
 
             if (empty($jawiEmails)) {
                 throw new \Exception('Tiada Pentadbir JAWI aktif ditemui untuk menerima notifikasi pembetulan.');
             }
 
-            $ccEmails = [];
-            if (!empty($application->pemohon_email) && filter_var($application->pemohon_email, FILTER_VALIDATE_EMAIL)) {
-                $ccEmails[] = $application->pemohon_email;
-            }
-            $ccEmails = array_values(array_unique($ccEmails));
-
-            $subject = 'HANTAR SEMULA (PEMBETULAN JAWI): Permohonan ' . $application->reference_no;
-
-            $mailable = Mail::to($jawiEmails);
-            if (!empty($ccEmails)) {
-                $mailable->cc($ccEmails);
-            }
-            $mailable->send(new PembetulanDihantarJawiMail($application, $returnStage));
+            Mail::to($jawiEmails)->send(new PembetulanDihantarJawiMail($application, $returnStage));
 
             \App\Models\EmailLog::create([
                 'application_id' => $application->id,
                 'mail_type'      => 'PERMOHONAN_HANTAR_SEMULA_JAWI',
                 'to_email'       => json_encode($jawiEmails),
-                'cc_email'       => json_encode($ccEmails),
+                'cc_email'       => null,
                 'bcc_email'      => null,
                 'subject'        => $subject,
                 'status'         => 'SENT',
@@ -497,10 +545,10 @@ class PermohonanController extends Controller
             \App\Models\EmailLog::create([
                 'application_id' => $application->id,
                 'mail_type'      => 'PERMOHONAN_HANTAR_SEMULA_JAWI',
-                'to_email'       => json_encode($jawiEmails ?? []),
-                'cc_email'       => json_encode($ccEmails ?? []),
+                'to_email'       => json_encode($jawiEmails),
+                'cc_email'       => null,
                 'bcc_email'      => null,
-                'subject'        => $subject ?? 'Pembetulan Permohonan Dihantar Semula ke JAWI',
+                'subject'        => $subject,
                 'status'         => 'FAILED',
                 'error_message'  => $e->getMessage(),
                 'sent_at'        => null,
@@ -516,130 +564,100 @@ class PermohonanController extends Controller
         }
     }
 
-    // Semak Status Permohonan (Portal Awam)
-    public function semakStatus(Request $request)
+    /**
+     * Sahkan No. Rujukan + No. K/P Penuh Pemohon Utama (via POST) sebelum memaparkan status permohonan.
+     */
+    public function prosesSemakStatus(Request $request)
     {
-        $request->validate([
-            'reference_no' => 'required|string',
+        $validator = Validator::make($request->all(), [
+            'reference_no' => ['required', 'string', 'max:50'],
+            'pemohon_ic'   => ['required', 'string', 'max:20'],
         ], [
-            'reference_no.required' =>
-                'Sila masukkan nombor rujukan permohonan.'
+            'reference_no.required' => 'Sila masukkan nombor rujukan permohonan.',
+            'pemohon_ic.required'   => 'Sila masukkan No. Kad Pengenalan Pemohon Utama.',
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | CARI PERMOHONAN
-        |--------------------------------------------------------------------------
-        */
-
-        $refNo = strtoupper(trim($request->reference_no));
-
-        $application = Application::with([
-            'meetingMinutes',
-            'confirmations.confirmedBy',
-            'masjidConfirmation.confirmedBy',
-            'jawiConfirmation.confirmedBy',
-            'zonConfirmation.confirmedBy',
-            'masjid',
-            'appointment',
-            'appointment.ditetapkanOleh',
-            'appointments',
-            'appointments.ditetapkanOleh',
-        ])
-            ->where('reference_no', $refNo)
-            ->first();
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | JIKA TIADA PERMOHONAN
-        |--------------------------------------------------------------------------
-        */
-
-        if (!$application) {
+        if ($validator->fails()) {
             $previous = url()->previous();
             $target = ($previous && $previous !== $request->fullUrl())
                 ? redirect()->to($previous)
                 : redirect()->route('portal');
 
             return $target
-                ->withInput()
+                ->withInput($request->only('reference_no'))
                 ->with('semak_modal_open', true)
-                ->with(
-                    'semak_error',
-                    'Nombor Rujukan Permohonan "' .
-                    $refNo .
-                    '" tidak ditemui dalam rekod.'
-                );
+                ->with('semak_error', $validator->errors()->first());
         }
 
+        $refNo   = strtoupper(trim((string) $request->reference_no));
+        $inputIc = preg_replace('/\D/', '', (string) $request->pemohon_ic);
 
-        /*
-        |--------------------------------------------------------------------------
-        | APPLICATION CONFIRMATIONS
-        |--------------------------------------------------------------------------
-        |
-        | Digunakan untuk:
-        |
-        | - Pentadbir JAWI
-        |
-        */
+        $application = Application::with(['masjidConfirmation', 'jawiConfirmation', 'zonConfirmation'])
+            ->where('reference_no', $refNo)
+            ->first();
 
-        $confirmations = $application->confirmations
-            ?? collect();
+        $recordIc = preg_replace('/\D/', '', (string) ($application?->pemohon_ic ?? ''));
 
+        if (!$application || strlen($inputIc) !== 12 || $recordIc === '' || !hash_equals($recordIc, $inputIc)) {
+            $previous = url()->previous();
+            $target = ($previous && $previous !== $request->fullUrl())
+                ? redirect()->to($previous)
+                : redirect()->route('portal');
 
-        /*
-        |--------------------------------------------------------------------------
-        | MASJID CONFIRMATION
-        |--------------------------------------------------------------------------
-        |
-        | Peringkat 1 masih menggunakan MasjidConfirmation.
-        |
-        */
+            return $target
+                ->withInput($request->only('reference_no'))
+                ->with('semak_modal_open', true)
+                ->with('semak_error', 'No. Rujukan Permohonan atau No. Kad Pengenalan Pemohon Utama tidak sepadan dengan rekod.');
+        }
 
-        $masjidConfirmation =
-            $application->masjidConfirmation;
+        $request->session()->put('permohonan_semak_verified_id', $application->id);
 
+        if ($application->canBeCorrectedByApplicant()) {
+            $request->session()->put("permohonan_pembetulan_{$application->id}", true);
+        }
 
-        /*
-        |--------------------------------------------------------------------------
-        | TAMBAHKAN MASJID CONFIRMATION KE COLLECTION
-        |--------------------------------------------------------------------------
-        |
-        | Kita tidak mengubah database.
-        |
-        | Kita cuma masukkan rekod Pentadbir Masjid ke dalam
-        | collection sementara supaya Blade boleh menggunakan
-        | satu struktur yang sama.
-        |
-        */
+        return redirect()->route('permohonan.semak');
+    }
+
+    // Papar Status Permohonan (Hanya selepas disahkan melalui POST No. Rujukan + No. K/P penuh)
+    public function semakStatus(Request $request)
+    {
+        $verifiedId = $request->session()->get('permohonan_semak_verified_id');
+
+        $application = $verifiedId
+            ? Application::with([
+                'meetingMinutes',
+                'confirmations.confirmedBy',
+                'masjidConfirmation.confirmedBy',
+                'jawiConfirmation.confirmedBy',
+                'zonConfirmation.confirmedBy',
+                'masjid',
+                'appointment',
+                'appointment.ditetapkanOleh',
+                'appointments',
+                'appointments.ditetapkanOleh',
+            ])->find($verifiedId)
+            : null;
+
+        // Jika akses terus melalui URL/e-mel (tanpa sesi sah atau rujukan berbeza), wajib sahkan via POST dahulu
+        $requestedRef = $request->filled('reference_no')
+            ? strtoupper(trim((string) $request->reference_no))
+            : null;
+
+        if (!$application || ($requestedRef !== null && strtoupper((string) $application->reference_no) !== $requestedRef)) {
+            return redirect()->route('portal')
+                ->with('semak_modal_open', true)
+                ->with('semak_prefill_ref', $requestedRef)
+                ->with('semak_info', 'Sila masukkan No. Rujukan dan No. Kad Pengenalan Pemohon Utama untuk menyemak status permohonan.');
+        }
+
+        $confirmations = $application->confirmations ?? collect();
+        $masjidConfirmation = $application->masjidConfirmation;
 
         if ($masjidConfirmation) {
-
-            /*
-            | Tambahkan property peringkat secara runtime.
-            */
-
-            $masjidConfirmation->peringkat =
-                'MASJID';
-
-
-            /*
-            | Masukkan rekod ke collection.
-            */
-
-            $confirmations->push(
-                $masjidConfirmation
-            );
+            $masjidConfirmation->peringkat = 'MASJID';
+            $confirmations->push($masjidConfirmation);
         }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | HANTAR KE BLADE
-        |--------------------------------------------------------------------------
-        */
 
         return view(
             'portal.status-permohonan',

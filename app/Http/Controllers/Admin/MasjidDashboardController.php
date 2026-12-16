@@ -66,7 +66,18 @@ class MasjidDashboardController extends Controller
         $applications = Application::whereIn(
             'masjid_id',
             $masjidIds
-        );
+        )->where(function ($q) {
+            // Permohonan Baharu: hanya masuk ke senarai Masjid selepas disahkan Fasa 1 oleh JAWI
+            $q->where(function ($baru) {
+                $baru->where(function ($j) {
+                    $j->whereNull('jenis')->orWhere('jenis', '!=', 'KEMASKINI');
+                })->whereHas('jawiConfirmation', function ($c) {
+                    $c->whereIn('status', ['APPROVED', 'DISAHKAN']);
+                });
+            })
+            // Permohonan Kemaskini: kekal dipaparkan seperti aliran sedia ada
+            ->orWhere('jenis', 'KEMASKINI');
+        });
 
         /*
         |--------------------------------------------------------------------------

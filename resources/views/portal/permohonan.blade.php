@@ -14,54 +14,152 @@
     $correctionStage = $isCorrection ? $correction->correctionReturnStage() : null;
     $correctionIsJawi = in_array($correctionStage, ['JAWI', 'ZON'], true);
     $correctionCatatanPembetulan = $isCorrection ? $correction->correctionReturnNotes() : null;
+
+    if ($isRevision) {
+        $bannerBreadcrumb = 'Kemaskini Maklumat Surau';
+        $bannerIcon = 'fa-pen-to-square';
+        $bannerEyebrow = 'Kemaskini Rekod Rasmi Surau';
+        $bannerTitle = 'Kemaskini Maklumat Surau';
+        $bannerDesc = 'Kemaskini maklumat profil surau yang telah diluluskan untuk semakan dan pengesahan Pentadbir Masjid serta JAWI Putrajaya.';
+    } elseif ($isCorrection) {
+        $bannerBreadcrumb = 'Pembetulan Permohonan';
+        $bannerIcon = 'fa-rotate-left';
+        $bannerEyebrow = 'Tindakan Pembetulan Pemohon';
+        $bannerTitle = 'Pembetulan Permohonan Pendaftaran Surau';
+        $bannerDesc = 'Semak catatan pembetulan daripada pihak pengesah, lengkapkan maklumat atau dokumen berkaitan, dan hantar semula permohonan anda.';
+    } else {
+        $bannerBreadcrumb = 'Pendaftaran Surau Baharu';
+        $bannerIcon = 'fa-file-signature';
+        $bannerEyebrow = 'Perkhidmatan Dalam Talian JAWI';
+        $bannerTitle = 'Borang Pendaftaran Surau Baharu';
+        $bannerDesc = 'Lengkapkan maklumat surau, jawatankuasa penaja dan dokumen sokongan. Sistem menyokong simpanan draf automatik pada pelayar anda.';
+    }
 @endphp
 
-<div class="container py-5">
+<style>
+    .permohonan-form-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 1rem;
+        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+        overflow: hidden;
+    }
+
+    .permohonan-draft-bar {
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    #accordionBorangSurau .accordion-item {
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 0.75rem !important;
+        overflow: hidden;
+        background-color: #ffffff;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.025);
+        transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    #accordionBorangSurau .accordion-item:hover {
+        border-color: #cbd5e1 !important;
+    }
+
+    #accordionBorangSurau .accordion-button {
+        background-color: #ffffff;
+        padding: 1rem 1.25rem;
+        font-size: 0.95rem;
+        gap: 0.75rem;
+        box-shadow: none !important;
+    }
+
+    #accordionBorangSurau .accordion-button:not(.collapsed) {
+        background-color: #f8fafc;
+        color: #1e3a8a !important;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .borang-step-pill {
+        width: 30px;
+        height: 30px;
+        border-radius: 0.55rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        background-color: #eff6ff;
+        color: #1e3a8a;
+        border: 1px solid #dbeafe;
+        flex-shrink: 0;
+        font-variant-numeric: tabular-nums;
+    }
+
+    #accordionBorangSurau .accordion-button:not(.collapsed) .borang-step-pill {
+        background: linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%);
+        color: #ffffff;
+        border-color: transparent;
+    }
+</style>
+
+{{-- ── HEADER BANNER PERMOHONAN (SERAGAM DENGAN HALAMAN UTAMA) ── --}}
+@include('portal._subpage-banner', [
+    'image' => 'images/banners/banner-1-portal.jpg',
+    'imageAlt' => 'Pemandangan seni bina masjid dan tasik Putrajaya',
+    'theme' => 'blue',
+    'breadcrumb' => $bannerBreadcrumb,
+    'icon' => $bannerIcon,
+    'eyebrow' => $bannerEyebrow,
+    'title' => $bannerTitle,
+    'description' => $bannerDesc,
+])
+
+<div class="container py-4 py-md-5">
     <div class="row justify-content-center">
         <div class="col-lg-11">
-            <div class="card shadow-sm border-0 rounded-3">
-                
-                <!-- Card Header -->
-                <div class="card-header text-white p-4 text-center position-relative" style="background: linear-gradient(135deg, #1e40af 0%, #0284c7 100%); border-radius: 8px 8px 0 0;">
-                    @if($isRevision)
-                    <h4 class="fw-bold mb-1"><i class="fa-solid fa-pen-to-square text-white me-2"></i> KEMASKINI MAKLUMAT SURAU</h4>
-                    <p class="text-white-50 small mb-2">Jabatan Agama Islam Wilayah Persekutuan (JAWI)</p>
+            <div class="card permohonan-form-card border-0">
 
-                    <div class="d-inline-flex align-items-center flex-wrap justify-content-center gap-2 mt-2 p-2 rounded" style="background-color: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.25);">
-                        <span class="badge bg-warning text-dark py-2 px-3"><i class="fa-solid fa-file-pen me-1"></i> DRAF</span>
-                        <span class="badge bg-white text-primary font-monospace py-2 px-3">{{ $revision->reference_no }}</span>
-                        <span class="small text-white">Dikemaskini: {{ $revision->updated_at?->format('d/m/Y h:i A') }}</span>
-                    </div>
-                    @elseif($isCorrection)
-                    <h4 class="fw-bold mb-1"><i class="fa-solid fa-rotate-left text-white me-2"></i> PEMBETULAN PERMOHONAN PENDAFTARAN SURAU</h4>
-                    <p class="text-white-50 small mb-2">Jabatan Agama Islam Wilayah Persekutuan (JAWI)</p>
-
-                    <div class="d-inline-flex align-items-center flex-wrap justify-content-center gap-2 mt-2 p-2 rounded" style="background-color: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.25);">
-                        <span class="badge bg-warning text-dark py-2 px-3"><i class="fa-solid fa-rotate-left me-1"></i> DIPULANGKAN UNTUK PEMBETULAN</span>
-                        <span class="badge bg-white text-primary font-monospace py-2 px-3">{{ $correction->reference_no }}</span>
-                    </div>
-                    @else
-                    <h4 class="fw-bold mb-1"><i class="fa-solid fa-file-signature text-white me-2"></i> BORANG PENDAFTARAN SURAU</h4>
-                    <p class="text-white-50 small mb-2">Jabatan Agama Islam Wilayah Persekutuan (JAWI)</p>
-                    @endif
-
-                    @unless($hasPrefillDocs)
-                    <!-- Panel Kawalan Draf Mudah -->
-                    <div class="d-flex align-items-center justify-content-center gap-2 mt-3 p-2 rounded" style="background-color: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.25);">
-                        <span id="draftStatusBadge" class="badge bg-white text-dark font-monospace py-2 px-3">
-                            <i class="fa-solid fa-floppy-disk me-1 text-primary"></i> Menyemak draf tersimpan...
+                {{-- Bar Status / Kawalan Draf (Kemasan Korporat Cerah) --}}
+                @if($isRevision)
+                    <div class="permohonan-draft-bar px-4 py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="badge bg-warning text-dark py-2 px-3 rounded-2"><i class="fa-solid fa-file-pen me-1"></i> DRAF KEMASKINI</span>
+                            <span class="badge bg-white text-primary border font-monospace py-2 px-3 rounded-2">{{ $revision->reference_no }}</span>
+                        </div>
+                        <span class="small text-muted">
+                            <i class="fa-regular fa-clock me-1"></i> Dikemaskini: <strong class="text-dark">{{ $revision->updated_at?->format('d/m/Y h:i A') }}</strong>
                         </span>
-                        
-                        <button type="button" id="btnRestoreDraft" class="btn btn-sm btn-light text-primary fw-bold py-1 px-3 d-none">
-                            <i class="fa-solid fa-rotate-left me-1"></i> Isikan Semula Data Terakhir Anda
-                        </button>
-                        
-                        <button type="button" id="btnClearDraft" class="btn btn-sm btn-outline-light py-1 px-2 small d-none" title="Padam draf jika mahu mula dari kosong">
-                            Padam Draf
+                    </div>
+                @elseif($isCorrection)
+                    <div class="permohonan-draft-bar px-4 py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="badge bg-warning text-dark py-2 px-3 rounded-2"><i class="fa-solid fa-rotate-left me-1"></i> DIPULANGKAN UNTUK PEMBETULAN</span>
+                            <span class="badge bg-white text-primary border font-monospace py-2 px-3 rounded-2">{{ $correction->reference_no }}</span>
+                        </div>
+                        <a href="{{ route('permohonan.semak') }}" class="btn btn-sm btn-outline-secondary fw-semibold rounded-2">
+                            <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Semakan Status
+                        </a>
+                    </div>
+                @else
+                    <!-- Panel Kawalan Draf Mudah -->
+                    <div class="permohonan-draft-bar px-4 py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span id="draftStatusBadge" class="badge bg-white text-dark border font-monospace py-2 px-3 rounded-2">
+                                <i class="fa-solid fa-floppy-disk me-1 text-primary"></i> Menyemak draf tersimpan...
+                            </span>
+
+                            <button type="button" id="btnRestoreDraft" class="btn btn-sm btn-primary fw-semibold py-1 px-3 rounded-2 d-none">
+                                <i class="fa-solid fa-rotate-left me-1"></i> Isikan Semula Data Terakhir Anda
+                            </button>
+
+                            <button type="button" id="btnClearDraft" class="btn btn-sm btn-outline-secondary py-1 px-3 rounded-2 d-none" title="Padam draf jika mahu mula dari kosong">
+                                <i class="fa-regular fa-trash-can me-1"></i> Padam Draf
+                            </button>
+                        </div>
+
+                        <button type="button" class="btn btn-sm btn-outline-primary fw-semibold rounded-2" data-bs-toggle="modal" data-bs-target="#modalSemakanHeader">
+                            <i class="fa-solid fa-magnifying-glass me-1"></i> Sudah Mohon? Semak Status
                         </button>
                     </div>
-                    @endunless
-                </div>
+                @endif
 
                 <div class="card-body p-4">
                     @if($isRevision)
@@ -121,7 +219,8 @@
                             <div class="accordion-item border mb-3 rounded-2">
                                 <h2 class="accordion-header">
                                     <button class="accordion-button fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#sec1">
-                                        1. Maklumat Surau
+                                        <span class="borang-step-pill">01</span>
+                                        <span>Maklumat Surau</span>
                                     </button>
                                 </h2>
                                 <div id="sec1" class="accordion-collapse collapse show" data-bs-parent="#accordionBorangSurau">
@@ -138,54 +237,23 @@
                                                     <option value="Surau Komuniti" {{ old('kategori_surau') == 'Surau Komuniti' ? 'selected' : '' }}>Surau Komuniti</option>
                                                 </select>
                                             </div>
-                                           <div class="col-md-6">
-                                                <label for="masjid_id" class="form-label fw-semibold small">
-                                                    Dalam Kariah Masjid <span class="text-danger">*</span>
-                                                </label>
-
-                                                @php
-                                                    $masjids = \App\Models\Masjid::query()
-                                                        ->where('is_active', true)
-                                                        ->whereHas('users', function ($query) {
-
-                                                            // Mesti mempunyai peranan Pentadbir Masjid
-                                                            $query->whereHas('roles', function ($roleQuery) {
-                                                                $roleQuery->where('slug', 'masjid');
-                                                            })
-
-                                                            // Pentadbir Sistem dikecualikan
-                                                            ->whereDoesntHave('roles', function ($roleQuery) {
-                                                                $roleQuery->where('slug', 'admin');
-                                                            })
-
-                                                            // Pentadbir Masjid mesti aktif
-                                                            ->where('is_active', true);
-
-                                                        })
-                                                        ->orderBy('nama_masjid')
-                                                        ->get();
-                                                @endphp
-
-                                                <select
-                                                    name="masjid_id"
-                                                    id="masjid_id"
-                                                    class="form-select"
-                                                    required
-                                                >
-                                                    <option value="">-- Sila Pilih Masjid --</option>
-
-                                                    @foreach($masjids as $masjid)
-                                                        <option
-                                                            value="{{ $masjid->id }}"
-                                                            {{ old('masjid_id') == $masjid->id ? 'selected' : '' }}
-                                                        >
-                                                            {{ $masjid->nama_masjid }}
-                                                        </option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-
+                                            @php
+                                                $paparKariahBacaSahaja = $isRevision || ($isCorrection && ($correction->masjid?->nama_masjid || $correction->kariah_masjid));
+                                                $namaKariahSemasa = $prefillApp?->masjid?->nama_masjid ?? $prefillApp?->kariah_masjid ?? 'Belum Ditetapkan';
+                                            @endphp
+                                            @if($paparKariahBacaSahaja)
                                             <div class="col-md-6">
+                                                <label class="form-label fw-semibold small">
+                                                    Dalam Kariah Masjid
+                                                </label>
+                                                <input type="text" class="form-control bg-light text-muted" value="{{ $namaKariahSemasa }}" readonly disabled>
+                                                <div class="form-text text-muted" style="font-size: 0.75rem;">
+                                                    <i class="fa-solid fa-lock me-1"></i>Kariah masjid ditetapkan oleh Pentadbir JAWI dan tidak boleh dikemaskini.
+                                                </div>
+                                            </div>
+                                            @endif
+
+                                            <div class="{{ $paparKariahBacaSahaja ? 'col-md-6' : 'col-12' }}">
                                                 <label class="form-label fw-semibold small">No. Telefon Surau (Jika ada)</label>
                                                 <input type="text" name="no_tel_surau" inputmode="numeric" pattern="[0-9]*" data-digits-only class="form-control" value="{{ old('no_tel_surau') }}">
                                             </div>
@@ -215,7 +283,8 @@
                             <div class="accordion-item border mb-3 rounded-2">
                                 <h2 class="accordion-header">
                                     <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#sec2">
-                                        2. Maklumat Tapak & Struktur Bangunan
+                                        <span class="borang-step-pill">02</span>
+                                        <span>Maklumat Tapak &amp; Struktur Bangunan</span>
                                     </button>
                                 </h2>
                                 <div id="sec2" class="accordion-collapse collapse" data-bs-parent="#accordionBorangSurau">
@@ -288,7 +357,8 @@
                             <div class="accordion-item border mb-3 rounded-2">
                                 <h2 class="accordion-header">
                                     <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#sec3">
-                                        3. Maklumat Bank & Sumber Kewangan
+                                        <span class="borang-step-pill">03</span>
+                                        <span>Maklumat Bank &amp; Sumber Kewangan</span>
                                     </button>
                                 </h2>
                                 <div id="sec3" class="accordion-collapse collapse" data-bs-parent="#accordionBorangSurau">
@@ -361,7 +431,8 @@
                             <div class="accordion-item border mb-3 rounded-2">
                                 <h2 class="accordion-header">
                                     <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#sec4">
-                                        4. Maklumat Penduduk & Aktiviti Surau
+                                        <span class="borang-step-pill">04</span>
+                                        <span>Maklumat Penduduk &amp; Aktiviti Surau</span>
                                     </button>
                                 </h2>
                                 <div id="sec4" class="accordion-collapse collapse" data-bs-parent="#accordionBorangSurau">
@@ -403,7 +474,8 @@
                             <div class="accordion-item border mb-3 rounded-2">
                                 <h2 class="accordion-header">
                                     <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#sec5">
-                                        5. Maklumat Jawatankuasa Surau
+                                        <span class="borang-step-pill">05</span>
+                                        <span>Maklumat Jawatankuasa Surau</span>
                                     </button>
                                 </h2>
                                 <div id="sec5" class="accordion-collapse collapse" data-bs-parent="#accordionBorangSurau">
@@ -576,7 +648,8 @@
                             <div class="accordion-item border mb-3 rounded-2">
                                 <h2 class="accordion-header">
                                     <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#sec6">
-                                        6. Dokumen Sokongan (Muat Naik)
+                                        <span class="borang-step-pill">06</span>
+                                        <span>Dokumen Sokongan (Muat Naik)</span>
                                     </button>
                                 </h2>
                                 <div id="sec6" class="accordion-collapse collapse" data-bs-parent="#accordionBorangSurau">
@@ -656,7 +729,8 @@
                             <div class="accordion-item border mb-3 rounded-2">
                                 <h2 class="accordion-header">
                                     <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#sec7">
-                                        7. Pengesahan Pemohon
+                                        <span class="borang-step-pill">07</span>
+                                        <span>Pengesahan Pemohon</span>
                                     </button>
                                 </h2>
                                 <div id="sec7" class="accordion-collapse collapse" data-bs-parent="#accordionBorangSurau">
@@ -710,7 +784,7 @@
                                         </div>
                                         @elseif($isCorrection)
                                         <div class="d-flex flex-column flex-md-row gap-2">
-                                            <a href="{{ route('permohonan.semak', ['reference_no' => $correction->reference_no]) }}" class="btn btn-outline-secondary btn-lg fw-semibold rounded-2 py-2.5">
+                                            <a href="{{ route('permohonan.semak') }}" class="btn btn-outline-secondary btn-lg fw-semibold rounded-2 py-2.5">
                                                 <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Semakan Status
                                             </a>
                                             <button type="submit" class="btn btn-warning text-dark btn-lg fw-bold rounded-2 shadow-sm flex-fill py-2.5">

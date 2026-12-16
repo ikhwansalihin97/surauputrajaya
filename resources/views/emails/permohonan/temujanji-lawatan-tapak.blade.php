@@ -13,9 +13,9 @@
                     <!-- HEADER -->
                     <tr>
                         <td style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%); padding:28px 30px; text-align:center; color:#ffffff;">
-                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN E-SURAU JAWI</div>
+                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN SURAU JUMAAT DAN SURAU KOMUNITI JAWI PUTRAJAYA</div>
                             <h2 style="margin:0; font-size:22px; font-weight:bold; color:#ffffff;">Temujanji Lawatan Tapak Ditetapkan</h2>
-                            <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">Pemakluman Kepada Pemohon</div>
+                            <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">Pemakluman Kepada Pemohon &amp; Pentadbir Masjid</div>
                         </td>
                     </tr>
 
@@ -35,6 +35,12 @@
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Nama Surau</td>
                                     <td><strong>{{ $application->nama_surau }}</strong></td>
                                 </tr>
+                                @if($application->masjid?->nama_masjid || $application->kariah_masjid)
+                                <tr style="border-bottom:1px solid #e2e8f0;">
+                                    <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Kariah Masjid</td>
+                                    <td>{{ $application->masjid?->nama_masjid ?? $application->kariah_masjid }}</td>
+                                </tr>
+                                @endif
                                 <tr style="border-bottom:1px solid #e2e8f0;">
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Pemohon</td>
                                     <td>{{ $application->pemohon_nama }}</td>
@@ -62,7 +68,10 @@
                             <div style="background-color:#f0f7fc; border-left:4px solid #1e40af; border-top:1px solid #e2e8f0; border-right:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; padding:16px 18px; margin:20px 0; border-radius:0 8px 8px 0;">
                                 <strong style="color:#1e3a8a; font-size:14px;">Arahan &amp; Tindakan:</strong>
                                 <p style="margin:6px 0 0; font-size:14px; color:#475569;">
-                                    <strong>Pemohon:</strong> Sila bersedia di lokasi temujanji pada tarikh dan masa yang ditetapkan berserta dokumen sokongan yang berkaitan.
+                                    <strong>Pemohon:</strong> Sila bersedia di lokasi temujanji pada tarikh dan masa yang ditetapkan berserta dokumen sokongan yang berkaitan. Anda boleh menyemak status terkini permohonan menggunakan <strong>No. Rujukan</strong> dan <strong>No. Kad Pengenalan Pemohon Utama</strong> melalui pautan di bawah.
+                                </p>
+                                <p style="margin:8px 0 0; font-size:13px; color:#64748b;">
+                                    <strong>Pentadbir Masjid (Salinan CC):</strong> E-mel ini turut disalinkan sebagai makluman rasmi jadual lawatan tapak pihak JAWI.
                                 </p>
                             </div>
 
@@ -73,8 +82,8 @@
                                     📅 Tambah ke Google Calendar
                                 </a>
                                 @endif
-                                <a href="{{ route('login') }}" style="background-color:#1e40af; color:#ffffff; padding:13px 24px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:14px; display:inline-block; margin:5px; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
-                                    Log Masuk Sistem &rarr;
+                                <a href="{{ route('permohonan.semak') }}" style="background-color:#1e40af; color:#ffffff; padding:13px 24px; text-decoration:none; border-radius:8px; font-weight:bold; font-size:14px; display:inline-block; margin:5px; box-shadow:0 4px 12px rgba(30,64,175,0.25);">
+                                    🔍 Semak Status Permohonan &rarr;
                                 </a>
                             </div>
 
@@ -93,7 +102,7 @@
                     <!-- FOOTER -->
                     <tr>
                         <td style="background-color:#f8fafc; padding:16px 30px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;">
-                            E-mel ini dijana secara automatik oleh <strong>Sistem e-Surau JAWI</strong>.<br>
+                            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.<br>
                             Sila jangan balas e-mel ini.
                         </td>
                     </tr>

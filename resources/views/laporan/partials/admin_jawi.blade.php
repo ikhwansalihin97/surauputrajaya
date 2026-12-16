@@ -44,11 +44,19 @@
             <div class="fw-bold"><i class="fa-solid fa-file-signature me-2 text-primary"></i>1. Laporan Permohonan Pendaftaran Surau</div>
             <div class="small text-muted">Tapis mengikut status permohonan, kariah masjid atau julat tarikh hantar.</div>
         </div>
-        @if($activeRole === 'admin')
-            <a href="{{ route('admin.audit-logs.index') }}" class="btn btn-sm btn-outline-secondary fw-semibold">
-                <i class="fa-solid fa-clock-rotate-left me-1"></i> Audit Trail Sistem
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('laporan.senarai.pdf', array_merge(['bahagian' => 'permohonan'], request()->except('bahagian'))) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold">
+                <i class="fa-solid fa-file-pdf me-1"></i> Cetak PDF
             </a>
-        @endif
+            <a href="{{ route('laporan.senarai.excel', array_merge(['bahagian' => 'permohonan'], request()->except('bahagian'))) }}" class="btn btn-sm btn-outline-success fw-semibold">
+                <i class="fa-solid fa-file-excel me-1"></i> Eksport Excel
+            </a>
+            @if($activeRole === 'admin')
+                <a href="{{ route('admin.audit-logs.index') }}" class="btn btn-sm btn-outline-secondary fw-semibold">
+                    <i class="fa-solid fa-clock-rotate-left me-1"></i> Audit Trail Sistem
+                </a>
+            @endif
+        </div>
     </div>
     <div class="card-body p-4">
         <form method="GET" action="{{ route('laporan.index') }}" class="row g-2 align-items-end mb-4 p-3 bg-light rounded-3 border">
@@ -143,7 +151,15 @@
             <div class="fw-bold"><i class="fa-solid fa-people-roof me-2 text-primary"></i>2. Laporan Mesyuarat AGM &amp; Surat Pentauliahan AJK</div>
             <div class="small text-muted">Muat turun minit, laporan kewangan diaudit dan Surat Pentauliahan AJK bagi mesyuarat yang telah disahkan JAWI.</div>
         </div>
-        <span class="badge bg-primary-subtle text-primary border">{{ $senaraiSurau->count() }} Surau Berdaftar</span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="badge bg-primary-subtle text-primary border">{{ $senaraiSurau->count() }} Surau Berdaftar</span>
+            <a href="{{ route('laporan.senarai.pdf', array_merge(['bahagian' => 'agm'], request()->except('bahagian'))) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold">
+                <i class="fa-solid fa-file-pdf me-1"></i> Cetak PDF
+            </a>
+            <a href="{{ route('laporan.senarai.excel', array_merge(['bahagian' => 'agm'], request()->except('bahagian'))) }}" class="btn btn-sm btn-outline-success fw-semibold">
+                <i class="fa-solid fa-file-excel me-1"></i> Eksport Excel
+            </a>
+        </div>
     </div>
     <div class="card-body p-4">
         <form method="GET" action="{{ route('laporan.index') }}" class="row g-2 align-items-end mb-4 p-3 bg-light rounded-3 border">

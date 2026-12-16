@@ -26,7 +26,7 @@
 <body>
     <div class="card">
         <div class="header">
-            <h2>Sistem Pengurusan Surau (JAWI)</h2>
+            <h2>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</h2>
             <p>Keputusan Pengesahan Laporan Aliran Bulanan V2</p>
         </div>
         <div class="content">
@@ -102,7 +102,7 @@
             </div>
         </div>
         <div class="footer">
-            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau JAWI</strong>.<br>
+            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.<br>
             Sila jangan balas e-mel ini.
         </div>
     </div>

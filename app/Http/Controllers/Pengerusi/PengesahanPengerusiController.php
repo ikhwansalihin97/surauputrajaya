@@ -92,6 +92,40 @@ class PengesahanPengerusiController extends Controller
 
         $peratusAgmV2 = (int) round(($v2AliranDisahkanCount / 12) * 100);
 
+        // 7. Senarai Tindakan Segera Pengerusi (untuk tab side panel kanan)
+        $tindakanPentingPengerusi = collect();
+
+        if ($v2PenyataMenunggu) {
+            $tindakanPentingPengerusi->push([
+                'kategori'     => 'PENYATA_TAHUNAN',
+                'badge'        => 'Penyata Tahunan',
+                'tahap'        => 'danger',
+                'ikon'         => 'fa-file-signature',
+                'tajuk'        => "Sahkan Penyata Kewangan Tahunan {$tahunV2}",
+                'penerangan'   => "Bendahari telah menghantar Penyata Kewangan Tahunan {$tahunV2} (AGM Bil. 2) untuk pengesahan anda sebelum diserahkan kepada Pemeriksa Kira-Kira 1 & 2.",
+                'pautan'       => route('pengerusi.penyata_v2.show', $tahunV2),
+                'label_butang' => 'Semak & Sahkan',
+            ]);
+        }
+
+        foreach ($senaraiAliranV2->where('status', 'MENUNGGU')->sortBy('bulan_tahun') as $aliranMenunggu) {
+            $parts = explode('-', (string) $aliranMenunggu->bulan_tahun);
+            $thnAliran = (int) ($parts[0] ?? $tahunV2);
+            $blnAliran = (int) ($parts[1] ?? 1);
+            $namaBulanAliran = $namaBulanList[$blnAliran] ?? ('Bulan ' . $blnAliran);
+
+            $tindakanPentingPengerusi->push([
+                'kategori'     => 'ALIRAN_BULANAN',
+                'badge'        => 'Aliran Bulanan',
+                'tahap'        => 'warning',
+                'ikon'         => 'fa-calendar-check',
+                'tajuk'        => "Sahkan Aliran Bulanan {$namaBulanAliran} {$thnAliran}",
+                'penerangan'   => "Laporan penutupan lejar bulan {$namaBulanAliran} {$thnAliran} menunggu semakan transaksi dan penyelarasan penyata bank oleh Pengerusi.",
+                'pautan'       => route('pengerusi.aliran_v2.show', $aliranMenunggu->bulan_tahun),
+                'label_butang' => 'Semak & Sahkan',
+            ]);
+        }
+
         return view('pengerusi.dashboard', compact(
             'surau',
             'sesi',
@@ -109,7 +143,8 @@ class PengesahanPengerusiController extends Controller
             'totalTindakanMenunggu',
             'transaksiTerkiniV2',
             'bulanMatriksV2',
-            'peratusAgmV2'
+            'peratusAgmV2',
+            'tindakanPentingPengerusi'
         ));
     }
 

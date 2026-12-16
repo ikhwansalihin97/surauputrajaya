@@ -63,8 +63,22 @@ class PengesahanController extends Controller
         $query = Application::with([
                 'confirmations',
                 'masjid',
+                'jawiConfirmation',
+                'masjidConfirmation',
             ])
-            ->whereIn('masjid_id', $masjidIds);
+            ->whereIn('masjid_id', $masjidIds)
+            ->where(function ($q) {
+                // Permohonan Baharu: hanya dipaparkan kepada Masjid selepas disahkan Fasa 1 oleh JAWI
+                $q->where(function ($baru) {
+                    $baru->where(function ($j) {
+                        $j->whereNull('jenis')->orWhere('jenis', '!=', 'KEMASKINI');
+                    })->whereHas('jawiConfirmation', function ($c) {
+                        $c->whereIn('status', ['APPROVED', 'DISAHKAN']);
+                    });
+                })
+                // Permohonan Kemaskini: kekal dipaparkan seperti aliran sedia ada
+                ->orWhere('jenis', 'KEMASKINI');
+            });
 
         /*
         |--------------------------------------------------------------------------
@@ -228,6 +242,7 @@ class PengesahanController extends Controller
             'documents',
             'meetingMinutes',
             'masjidConfirmation',
+            'jawiConfirmation',
             'confirmations',
             'masjid',
         ])->findOrFail($id);
@@ -243,6 +258,13 @@ class PengesahanController extends Controller
             abort(
                 403,
                 'Anda tidak mempunyai akses kepada permohonan ini.'
+            );
+        }
+
+        if (!$application->isRevision() && !in_array($application->jawiConfirmation?->status, ['APPROVED', 'DISAHKAN'], true)) {
+            abort(
+                403,
+                'Permohonan pendaftaran surau baharu ini belum disemak dan disahkan lengkap oleh Pentadbir JAWI.'
             );
         }
 
@@ -354,7 +376,7 @@ class PengesahanController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $application = Application::findOrFail($id);
+        $application = Application::with(['jawiConfirmation'])->findOrFail($id);
 
 
         /*
@@ -373,6 +395,12 @@ class PengesahanController extends Controller
                 403,
                 'Anda tidak mempunyai akses kepada permohonan ini.'
             );
+        }
+
+        if (!$application->isRevision() && !in_array($application->jawiConfirmation?->status, ['APPROVED', 'DISAHKAN'], true)) {
+            return redirect()
+                ->route('admin.masjid.pengesahan.index')
+                ->with('error', 'Permohonan baharu ini hanya boleh disokong selepas disahkan lengkap oleh Pentadbir JAWI.');
         }
 
 
@@ -544,21 +572,17 @@ class PengesahanController extends Controller
             | BINA SENARAI CC
             |----------------------------------------------------------------------
             |
-            | CC:
-            | - Pentadbir Sistem
-            | - Pemohon
+            | Permohonan Baharu (Langkah 4): TO Pentadbir JAWI, CC Pemohon sahaja
+            | Permohonan Kemaskini: CC Pentadbir Sistem & Pemohon
             |
             */
 
-            $ccEmails = array_merge(
-
-                $adminEmails,
-
-                $pemohonEmail
-                    ? [$pemohonEmail]
-                    : []
-
-            );
+            $ccEmails = !$application->isRevision()
+                ? ($pemohonEmail ? [$pemohonEmail] : [])
+                : array_merge(
+                    $adminEmails,
+                    $pemohonEmail ? [$pemohonEmail] : []
+                );
 
 
             /*
@@ -715,6 +739,15 @@ class PengesahanController extends Controller
      */
     public function tolak(Request $request, $id)
     {
+        $application = Application::findOrFail($id);
+
+        // Permohonan Baharu: tiada pilihan untuk tidak sokong / tolak di peringkat Pentadbir Masjid
+        if (!$application->isRevision()) {
+            return redirect()
+                ->route('admin.masjid.pengesahan.show', $application->id)
+                ->with('error', 'Tiada pilihan untuk menolak atau memulangkan permohonan pendaftaran surau baharu di peringkat Pentadbir Masjid.');
+        }
+
         /*
         |--------------------------------------------------------------------------
         | VALIDASI CATATAN
@@ -757,14 +790,6 @@ class PengesahanController extends Controller
                 'Maklumat masjid pentadbir tidak ditemui.'
             );
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | DAPATKAN PERMOHONAN
-        |--------------------------------------------------------------------------
-        */
-
-        $application = Application::findOrFail($id);
 
         /*
         |--------------------------------------------------------------------------

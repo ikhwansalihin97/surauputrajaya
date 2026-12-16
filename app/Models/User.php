@@ -6,6 +6,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Str;
 
 use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
@@ -13,6 +14,8 @@ use Spatie\Activitylog\LogOptions;
 class User extends Authenticatable
 {
     use Notifiable, LogsActivity;
+
+    public const ACTIVATION_TOKEN_TTL_DAYS = 7;
 
     protected $fillable = [
         'tandatangan_path',
@@ -36,6 +39,7 @@ class User extends Authenticatable
         'last_login_at',
         'is_first_login',
         'activation_token',
+        'activation_token_expires_at',
     ];
 
     protected $hidden = [
@@ -49,7 +53,93 @@ class User extends Authenticatable
         'is_active' => 'boolean',
         'google2fa_enabled' => 'boolean',
         'last_login_at' => 'datetime',
+        'activation_token_expires_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $user): void {
+            if ($user->isDirty('activation_token')) {
+                if (filled($user->activation_token)) {
+                    if (!$user->isDirty('activation_token_expires_at') || $user->activation_token_expires_at === null) {
+                        $user->activation_token_expires_at = now()->addDays(self::ACTIVATION_TOKEN_TTL_DAYS);
+                    }
+                } else {
+                    $user->activation_token_expires_at = null;
+                }
+            }
+        });
+    }
+
+    /**
+     * Jana semula token pengaktifan baharu dengan tempoh sah 7 hari.
+     */
+    public function issueActivationToken(): string
+    {
+        $token = Str::random(64);
+        $this->activation_token = $token;
+        $this->activation_token_expires_at = now()->addDays(self::ACTIVATION_TOKEN_TTL_DAYS);
+        $this->save();
+
+        return $token;
+    }
+
+    /**
+     * Semak sama ada pautan pengaktifan akaun telah tamat tempoh.
+     */
+    public function isActivationTokenExpired(): bool
+    {
+        return $this->activation_token_expires_at !== null
+            && $this->activation_token_expires_at->isPast();
+    }
+
+    /**
+     * Semak sama ada pengaktifan akaun perlu disahkan menggunakan No. Kad Pengenalan (12 digit).
+     */
+    public function requiresIcForActivation(): bool
+    {
+        $digits = preg_replace('/\D/', '', (string) $this->no_kad_pengenalan);
+
+        return strlen($digits) === 12;
+    }
+
+    /**
+     * Semak pertindihan pasangan No. Kad Pengenalan dan E-mel terhadap rekod pengguna sedia ada.
+     * - Dibenarkan jika No. K/P & E-mel belum wujud, atau kedua-duanya milik akaun yang sama.
+     * - Disekat jika No. K/P sudah didaftarkan dengan e-mel lain, atau e-mel sudah didaftarkan dengan No. K/P lain.
+     */
+    public static function semakKonflikIcEmel(?string $ic, ?string $email, ?int $abaikanUserId = null): ?string
+    {
+        $icDigits = preg_replace('/\D+/', '', (string) $ic);
+        $emailNorm = strtolower(trim((string) $email));
+
+        if (strlen($icDigits) === 12) {
+            $userByIc = self::query()
+                ->when($abaikanUserId, fn ($q) => $q->where('id', '!=', $abaikanUserId))
+                ->whereRaw("REPLACE(COALESCE(no_kad_pengenalan, ''), '-', '') = ?", [$icDigits])
+                ->first();
+
+            if ($userByIc && $emailNorm !== '' && strtolower(trim((string) $userByIc->email)) !== $emailNorm) {
+                return "No. Kad Pengenalan ({$icDigits}) telah didaftarkan di bawah alamat e-mel lain dalam sistem. Sila semak semula No. K/P atau gunakan alamat e-mel berdaftar yang sama jika ini adalah individu yang sama.";
+            }
+        }
+
+        if ($emailNorm !== '') {
+            $userByEmail = self::query()
+                ->when($abaikanUserId, fn ($q) => $q->where('id', '!=', $abaikanUserId))
+                ->whereRaw('LOWER(email) = ?', [$emailNorm])
+                ->first();
+
+            if ($userByEmail && strlen($icDigits) === 12) {
+                $existingIc = preg_replace('/\D+/', '', (string) $userByEmail->no_kad_pengenalan);
+                if (strlen($existingIc) === 12 && $existingIc !== $icDigits) {
+                    return "Alamat e-mel ({$emailNorm}) telah didaftarkan dengan No. Kad Pengenalan lain dalam sistem. Sila semak semula e-mel atau No. K/P yang dimasukkan.";
+                }
+            }
+        }
+
+        return null;
+    }
 
     /**
      * ============================================================

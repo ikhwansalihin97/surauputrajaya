@@ -13,10 +13,15 @@ use App\Http\Controllers\AdminPermohonanController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ActivationController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 
 use App\Http\Controllers\Masjid\PengesahanController;
 use App\Http\Controllers\Admin\MasjidDashboardController;
+use App\Http\Controllers\Admin\RujukanController;
+use App\Http\Controllers\Admin\EmailLogController;
+use App\Http\Controllers\Admin\TetapanSistemController;
+use App\Http\Controllers\Admin\KesihatanSistemController;
 use App\Http\Controllers\Jawi\PengesahanController as JawiPengesahanController;
 use App\Http\Controllers\Jawi\SurauController as JawiSurauController;
 use App\Http\Controllers\Surau\KemaskiniController as SurauKemaskiniController;
@@ -71,6 +76,10 @@ Route::prefix('permohonan')
         Route::get('/semak', [PermohonanController::class, 'semakStatus'])
             ->name('semak');
 
+        Route::post('/semak', [PermohonanController::class, 'prosesSemakStatus'])
+            ->middleware('throttle:10,1')
+            ->name('semak.submit');
+
         Route::post('/{id}/sah-pembetulan', [PermohonanController::class, 'sahPembetulan'])
             ->middleware('throttle:5,1')
             ->name('pembetulan.verify');
@@ -94,12 +103,22 @@ Route::prefix('permohonan')
 |--------------------------------------------------------------------------
 */
 
+// Mohon semula pautan pengaktifan baharu (layan diri apabila pautan tamat tempoh)
+Route::get('/activate-resend', [ActivationController::class, 'showResendForm'])
+    ->name('account.activate.resend.form');
+
+Route::post('/activate-resend', [ActivationController::class, 'resend'])
+    ->middleware('throttle:5,10')
+    ->name('account.activate.resend.send');
+
 // Paparkan borang penetapan kata laluan
 Route::get('/activate/{token}', [ActivationController::class, 'showForm'])
+    ->middleware('throttle:10,1')
     ->name('account.activate');
 
 // Proses simpan kata laluan & aktifkan akaun
 Route::post('/activate/{token}', [ActivationController::class, 'setPassword'])
+    ->middleware('throttle:10,1')
     ->name('account.activate.set');
 
 
@@ -117,6 +136,20 @@ Route::middleware('guest')->group(function () {
 
     Route::post('/login', [AuthController::class, 'login'])
         ->name('login.post');
+
+    Route::get('/lupa-kata-laluan', [PasswordResetController::class, 'showForgotForm'])
+        ->name('password.request');
+
+    Route::post('/lupa-kata-laluan', [PasswordResetController::class, 'sendResetLink'])
+        ->middleware('throttle:5,1')
+        ->name('password.email');
+
+    Route::get('/tetapkan-semula-kata-laluan/{token}', [PasswordResetController::class, 'showResetForm'])
+        ->name('password.reset');
+
+    Route::post('/tetapkan-semula-kata-laluan', [PasswordResetController::class, 'resetPassword'])
+        ->middleware('throttle:5,1')
+        ->name('password.update');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])
@@ -145,6 +178,8 @@ Route::middleware('auth')->group(function () {
 
     // Pusat Laporan Bersepadu Mengikut Peranan Aktif
     Route::get('/laporan', [LaporanController::class, 'index'])->middleware('surau.maklumat.lengkap')->name('laporan.index');
+    Route::get('/laporan/senarai/{bahagian}/pdf', [LaporanController::class, 'cetakSenaraiPdf'])->middleware('surau.maklumat.lengkap')->name('laporan.senarai.pdf');
+    Route::get('/laporan/senarai/{bahagian}/excel', [LaporanController::class, 'eksportSenaraiExcel'])->middleware('surau.maklumat.lengkap')->name('laporan.senarai.excel');
     Route::get('/laporan/permohonan/{application}/pdf', [LaporanController::class, 'cetakPermohonan'])->name('laporan.permohonan.pdf');
     Route::get('/laporan/agm/{mesyuarat}/surat-pentauliahan', [LaporanController::class, 'cetakSuratTauliah'])->name('laporan.agm.surat');
 
@@ -441,7 +476,69 @@ Route::middleware('auth')->group(function () {
                         '/{user}/toggle-status',
                         [UserController::class, 'toggleStatus']
                     )->name('toggleStatus');
+
+                    Route::patch(
+                        '/{user}/reset-2fa',
+                        [UserController::class, 'reset2fa']
+                    )->name('reset2fa');
+
+                    Route::post(
+                        '/{user}/resend-activation',
+                        [UserController::class, 'resendActivation']
+                    )->name('resendActivation');
                 });
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | PENYELENGGARAAN JADUAL RUJUKAN (TABLE LOOKUP)
+            |--------------------------------------------------------------------------
+            */
+
+            Route::prefix('rujukan')
+                ->middleware('role:admin')
+                ->name('rujukan.')
+                ->group(function () {
+
+                    Route::get('/', [RujukanController::class, 'index'])->name('index');
+
+                    Route::post('/masjid', [RujukanController::class, 'storeMasjid'])->name('masjid.store');
+                    Route::put('/masjid/{masjid}', [RujukanController::class, 'updateMasjid'])->name('masjid.update');
+                    Route::patch('/masjid/{masjid}/toggle', [RujukanController::class, 'toggleMasjid'])->name('masjid.toggle');
+
+                    Route::post('/agensi', [RujukanController::class, 'storeAgensi'])->name('agensi.store');
+                    Route::put('/agensi/{agency}', [RujukanController::class, 'updateAgensi'])->name('agensi.update');
+                    Route::patch('/agensi/{agency}/toggle', [RujukanController::class, 'toggleAgensi'])->name('agensi.toggle');
+
+                    Route::post('/jabatan', [RujukanController::class, 'storeJabatan'])->name('jabatan.store');
+                    Route::put('/jabatan/{department}', [RujukanController::class, 'updateJabatan'])->name('jabatan.update');
+                    Route::patch('/jabatan/{department}/toggle', [RujukanController::class, 'toggleJabatan'])->name('jabatan.toggle');
+
+                    Route::put('/peranan/{role}', [RujukanController::class, 'updatePeranan'])->name('peranan.update');
+                });
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | LOG E-MEL, TETAPAN PORTAL & KESIHATAN SISTEM
+            |--------------------------------------------------------------------------
+            */
+
+            Route::middleware('role:admin')->group(function () {
+
+                Route::get('/email-logs', [EmailLogController::class, 'index'])
+                    ->name('email-logs.index');
+
+                Route::get('/tetapan', [TetapanSistemController::class, 'index'])
+                    ->name('tetapan.index');
+                Route::put('/tetapan', [TetapanSistemController::class, 'update'])
+                    ->name('tetapan.update');
+
+                Route::get('/kesihatan-sistem', [KesihatanSistemController::class, 'index'])
+                    ->name('kesihatan.index');
+                Route::post('/kesihatan-sistem/clear-cache', [KesihatanSistemController::class, 'clearCache'])
+                    ->name('kesihatan.clearCache');
+            });
 
 
             /*

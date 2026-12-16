@@ -673,9 +673,13 @@
 
                             <div class="form-text">
                                 <i class="fa-solid fa-circle-info me-1"></i>
-                                Catatan adalah pilihan semasa sokongan.
-                                Catatan wajib diisi sekiranya permohonan dipulangkan untuk pembetulan.
-                                Maksimum 1,000 aksara.
+                                @if($application->isRevision())
+                                    Catatan adalah pilihan semasa sokongan.
+                                    Catatan wajib diisi sekiranya permohonan dipulangkan untuk pembetulan.
+                                    Maksimum 1,000 aksara.
+                                @else
+                                    Catatan atau ulasan sokongan adalah pilihan (maksimum 1,000 aksara).
+                                @endif
                             </div>
 
                         </div>
@@ -688,7 +692,7 @@
                             action="{{ route('admin.masjid.pengesahan.sahkan', $application->id) }}"
                             method="POST"
                             id="formSahkan"
-                            class="mb-2"
+                            class="{{ $application->isRevision() ? 'mb-2' : '' }}"
                         >
 
                             @csrf
@@ -712,8 +716,9 @@
                         </form>
 
 
+                        @if($application->isRevision())
                         {{-- =================================================
-                            FORM TOLAK
+                            FORM TOLAK (HANYA UNTUK PERMOHONAN KEMASKINI)
                         ================================================== --}}
                         <form
                             action="{{ route('admin.masjid.pengesahan.tolak', $application->id) }}"
@@ -740,6 +745,7 @@
                             </button>
 
                         </form>
+                        @endif
 
 
                     @else

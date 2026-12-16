@@ -13,7 +13,9 @@ use App\Models\SurauKewanganV2Tetapan;
 use App\Models\SurauKewanganV2Transaksi;
 use App\Models\SurauKewanganV2TutupBulan;
 use App\Services\PermohonanPdfBuilder;
+use App\Services\SimpleXlsxBuilder;
 use App\Services\SuratPentauliahanService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -29,6 +31,72 @@ class LaporanController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
+        $activeRole = $this->resolveActiveRole($user);
+
+        $bahagian = strtolower(trim((string) $request->input('bahagian', '')));
+
+        $data = match ($activeRole) {
+            'admin', 'jawi' => $this->dataAdminAtauJawi($request, $activeRole),
+            'masjid'        => $this->dataMasjid($request, $user),
+            'surau'         => $this->dataSurau($request, $user),
+            default         => $this->dataKewanganPeranan($request, $user, $activeRole),
+        };
+
+        return view('laporan.index', array_merge([
+            'activeRole'   => $activeRole,
+            'bahagian'     => $bahagian,
+            'tajukPeranan' => $this->labelPeranan($activeRole),
+        ], $data));
+    }
+
+    /**
+     * Cetak senarai laporan (A4 PDF rasmi JAWI) mengikut peranan aktif dan tapisan semasa.
+     */
+    public function cetakSenaraiPdf(Request $request, string $bahagian)
+    {
+        $user = Auth::user();
+        $activeRole = $this->resolveActiveRole($user);
+        $jadual = $this->binaJadualSenarai($request, $activeRole, $user, strtolower(trim($bahagian)));
+
+        $jataPath = public_path('images/jata-negara.png');
+        $jataBase64 = file_exists($jataPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($jataPath))
+            : '';
+
+        $pdf = Pdf::loadView('pdf.laporan_senarai', array_merge($jadual, [
+            'jataBase64' => $jataBase64,
+            'dicetakOleh' => $user->name,
+        ]))->setPaper('a4', $jadual['orientasi']);
+
+        $fileName = $jadual['nama_fail'] . '.pdf';
+
+        return response($pdf->output(), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $fileName . '"',
+        ]);
+    }
+
+    /**
+     * Eksport senarai laporan ke fail Excel (.xlsx) mengikut peranan aktif dan tapisan semasa.
+     */
+    public function eksportSenaraiExcel(Request $request, string $bahagian, SimpleXlsxBuilder $xlsx)
+    {
+        $user = Auth::user();
+        $activeRole = $this->resolveActiveRole($user);
+        $jadual = $this->binaJadualSenarai($request, $activeRole, $user, strtolower(trim($bahagian)));
+
+        $binary = $xlsx->build($jadual);
+        $fileName = $jadual['nama_fail'] . '.xlsx';
+
+        return response($binary, 200, [
+            'Content-Type'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
+            'Cache-Control'       => 'max-age=0',
+        ]);
+    }
+
+    private function resolveActiveRole($user): string
+    {
         $activeRole = strtolower((string) (session('active_role') ?? $user->roles->first()?->slug ?? ''));
 
         if ($activeRole === 'pentadbir sistem') {
@@ -41,28 +109,442 @@ class LaporanController extends Controller
 
         abort_unless(in_array($activeRole, self::PERANAN_SAH, true) && $user->hasRole($activeRole), 403, 'Akses tidak dibenarkan.');
 
-        $bahagian = strtolower(trim((string) $request->input('bahagian', '')));
+        return $activeRole;
+    }
 
-        $data = match ($activeRole) {
-            'admin', 'jawi' => $this->dataAdminAtauJawi($request, $activeRole),
-            'masjid'        => $this->dataMasjid($request, $user),
-            'surau'         => $this->dataSurau($request, $user),
-            default         => $this->dataKewanganPeranan($request, $user, $activeRole),
+    private function labelPeranan(string $activeRole): string
+    {
+        return match ($activeRole) {
+            'admin'     => 'Pentadbir Sistem',
+            'jawi'      => 'Pentadbir JAWI',
+            'masjid'    => 'Pentadbir Masjid',
+            'surau'     => 'Pentadbir Surau',
+            'bendahari' => 'Bendahari Surau',
+            'pengerusi' => 'Pengerusi Surau',
+            'pemeriksa' => 'Pemeriksa Kira-Kira',
+            default     => ucfirst($activeRole),
         };
+    }
 
-        return view('laporan.index', array_merge([
-            'activeRole' => $activeRole,
-            'bahagian'   => $bahagian,
-            'tajukPeranan' => match ($activeRole) {
-                'admin'     => 'Pentadbir Sistem',
-                'jawi'      => 'Pentadbir JAWI',
-                'masjid'    => 'Pentadbir Masjid',
-                'surau'     => 'Pentadbir Surau',
-                'bendahari' => 'Bendahari Surau',
-                'pengerusi' => 'Pengerusi Surau',
-                'pemeriksa' => 'Pemeriksa Kira-Kira',
-            },
-        ], $data));
+    private function labelStatusPermohonan(?string $status): string
+    {
+        return match ($status) {
+            'APPROVED'      => 'Diluluskan',
+            'REJECTED'      => 'Ditolak',
+            'DALAM_SEMAKAN' => 'Dalam Semakan',
+            default         => 'Menunggu',
+        };
+    }
+
+    private function labelStatusBulan(?string $status): string
+    {
+        return match ($status) {
+            'DISAHKAN' => 'Disahkan Pengerusi',
+            'MENUNGGU' => 'Menunggu Pengesahan',
+            'KUIRI'    => 'Kuiri',
+            default    => 'Draf',
+        };
+    }
+
+    /**
+     * Bina struktur jadual seragam bagi cetakan PDF & eksport Excel mengikut peranan dan bahagian laporan.
+     */
+    private function binaJadualSenarai(Request $request, string $activeRole, $user, string $bahagian): array
+    {
+        $tarikhFail = now()->format('Ymd_His');
+        $dijanaPada = now()->format('d/m/Y H:i');
+
+        if (in_array($activeRole, ['admin', 'jawi'], true)) {
+            $data = $this->dataAdminAtauJawi($request, $activeRole);
+
+            if ($bahagian === 'permohonan') {
+                $tapisan = [];
+                if ($data['status'] !== '') {
+                    $tapisan[] = 'Status: ' . $this->labelStatusPermohonan($data['status']);
+                }
+                if (!empty($data['masjidId'])) {
+                    $namaMasjid = $data['senaraiMasjid']->firstWhere('id', (int) $data['masjidId'])?->nama_masjid ?? ('ID #' . $data['masjidId']);
+                    $tapisan[] = 'Kariah Masjid: ' . $namaMasjid;
+                }
+                if (!empty($data['tarikhDari'])) {
+                    $tapisan[] = 'Tarikh Dari: ' . \Carbon\Carbon::parse($data['tarikhDari'])->format('d/m/Y');
+                }
+                if (!empty($data['tarikhHingga'])) {
+                    $tapisan[] = 'Tarikh Hingga: ' . \Carbon\Carbon::parse($data['tarikhHingga'])->format('d/m/Y');
+                }
+
+                $baris = [];
+                foreach ($data['senaraiPermohonan']->values() as $i => $app) {
+                    $baris[] = [
+                        $i + 1,
+                        $app->reference_no ?? '-',
+                        $app->nama_surau ?? '-',
+                        $app->pemohon_nama ?? '-',
+                        $app->masjid?->nama_masjid ?? $app->kariah_masjid ?? 'Belum Ditetapkan',
+                        $app->submitted_at?->format('d/m/Y') ?? $app->created_at?->format('d/m/Y') ?? '-',
+                        $this->labelStatusPermohonan($app->status),
+                    ];
+                }
+
+                return [
+                    'sheet_name'  => 'Permohonan Surau',
+                    'tajuk'       => 'LAPORAN PERMOHONAN PENDAFTARAN SURAU',
+                    'subtajuk'    => 'Peranan: ' . $this->labelPeranan($activeRole),
+                    'nama_fail'   => 'Laporan_Permohonan_Surau_' . $tarikhFail,
+                    'orientasi'   => 'landscape',
+                    'dijana_pada' => $dijanaPada,
+                    'tapisan'     => $tapisan,
+                    'ringkasan'   => [
+                        ['label' => 'Jumlah Permohonan', 'nilai' => (string) $data['statistikPermohonan']['jumlah']],
+                        ['label' => 'Diluluskan', 'nilai' => (string) $data['statistikPermohonan']['dilulus']],
+                        ['label' => 'Menunggu / Semakan', 'nilai' => (string) $data['statistikPermohonan']['menunggu']],
+                        ['label' => 'Ditolak', 'nilai' => (string) $data['statistikPermohonan']['ditolak']],
+                    ],
+                    'kolum'       => [
+                        ['label' => 'Bil.', 'align' => 'center', 'format' => 'int', 'width' => '5%'],
+                        ['label' => 'No. Rujukan', 'align' => 'left', 'format' => 'text', 'width' => '14%'],
+                        ['label' => 'Nama Surau', 'align' => 'left', 'format' => 'text', 'width' => '23%'],
+                        ['label' => 'Nama Pemohon', 'align' => 'left', 'format' => 'text', 'width' => '18%'],
+                        ['label' => 'Kariah Masjid', 'align' => 'left', 'format' => 'text', 'width' => '19%'],
+                        ['label' => 'Tarikh Hantar', 'align' => 'center', 'format' => 'text', 'width' => '10%'],
+                        ['label' => 'Status', 'align' => 'center', 'format' => 'text', 'width' => '11%'],
+                    ],
+                    'baris'       => $baris,
+                    'jumlah_baris' => null,
+                ];
+            }
+
+            if ($bahagian === 'agm') {
+                $tapisan = [];
+                if (!empty($data['tahunAgm'])) {
+                    $tapisan[] = 'Tahun Mesyuarat: ' . $data['tahunAgm'];
+                }
+                if ($data['statusAgm'] !== '') {
+                    $tapisan[] = 'Status Pengesahan JAWI: ' . match ($data['statusAgm']) {
+                        'DISAHKAN'         => 'Disahkan JAWI',
+                        'MENUNGGU'         => 'Menunggu JAWI',
+                        'PERLU_PEMBETULAN' => 'Perlu Pembetulan',
+                        'BELUM'            => 'Belum Dihantar',
+                        default            => $data['statusAgm'],
+                    };
+                }
+
+                $baris = [];
+                $disahkanCount = 0;
+                foreach ($data['senaraiAgm']->values() as $i => $m) {
+                    [$lblStatus] = $m->labelStatusPengesahan();
+                    if ($m->status_pengesahan === 'DISAHKAN') {
+                        $disahkanCount++;
+                    }
+                    $baris[] = [
+                        $i + 1,
+                        $m->sesi?->surau?->nama_surau ?? '-',
+                        $m->sesi?->surau?->masjid?->nama_masjid ?? '-',
+                        $m->sesi?->label ?? '-',
+                        'Bil. ' . $m->bilangan . ' (' . $m->tahun . ')',
+                        $m->tarikh?->format('d/m/Y') ?? '-',
+                        (int) $m->kehadiran_count,
+                        $lblStatus,
+                    ];
+                }
+
+                return [
+                    'sheet_name'  => 'Mesyuarat AGM',
+                    'tajuk'       => 'LAPORAN MESYUARAT AGUNG TAHUNAN (AGM) & PENTAULIAHAN AJK',
+                    'subtajuk'    => 'Peranan: ' . $this->labelPeranan($activeRole),
+                    'nama_fail'   => 'Laporan_Mesyuarat_AGM_' . $tarikhFail,
+                    'orientasi'   => 'landscape',
+                    'dijana_pada' => $dijanaPada,
+                    'tapisan'     => $tapisan,
+                    'ringkasan'   => [
+                        ['label' => 'Jumlah Mesyuarat AGM', 'nilai' => (string) $data['senaraiAgm']->count()],
+                        ['label' => 'Disahkan JAWI', 'nilai' => (string) $disahkanCount],
+                        ['label' => 'Belum / Menunggu', 'nilai' => (string) ($data['senaraiAgm']->count() - $disahkanCount)],
+                        ['label' => 'Surau Berdaftar', 'nilai' => (string) $data['senaraiSurau']->count()],
+                    ],
+                    'kolum'       => [
+                        ['label' => 'Bil.', 'align' => 'center', 'format' => 'int', 'width' => '5%'],
+                        ['label' => 'Nama Surau', 'align' => 'left', 'format' => 'text', 'width' => '22%'],
+                        ['label' => 'Kariah Masjid', 'align' => 'left', 'format' => 'text', 'width' => '18%'],
+                        ['label' => 'Sesi AGM', 'align' => 'center', 'format' => 'text', 'width' => '11%'],
+                        ['label' => 'Mesyuarat', 'align' => 'center', 'format' => 'text', 'width' => '12%'],
+                        ['label' => 'Tarikh', 'align' => 'center', 'format' => 'text', 'width' => '10%'],
+                        ['label' => 'Kehadiran', 'align' => 'right', 'format' => 'int', 'width' => '9%'],
+                        ['label' => 'Status JAWI', 'align' => 'center', 'format' => 'text', 'width' => '13%'],
+                    ],
+                    'baris'       => $baris,
+                    'jumlah_baris' => null,
+                ];
+            }
+
+            abort(404, 'Bahagian laporan tidak ditemui.');
+        }
+
+        if ($activeRole === 'masjid') {
+            $data = $this->dataMasjid($request, $user);
+            $namaMasjids = $data['masjids']->pluck('nama_masjid')->implode(', ') ?: '-';
+
+            if ($bahagian === 'permohonan') {
+                $tapisan = [];
+                if ($data['status'] !== '') {
+                    $tapisan[] = 'Status: ' . $this->labelStatusPermohonan($data['status']);
+                }
+                if (!empty($data['tarikhDari'])) {
+                    $tapisan[] = 'Tarikh Dari: ' . \Carbon\Carbon::parse($data['tarikhDari'])->format('d/m/Y');
+                }
+                if (!empty($data['tarikhHingga'])) {
+                    $tapisan[] = 'Tarikh Hingga: ' . \Carbon\Carbon::parse($data['tarikhHingga'])->format('d/m/Y');
+                }
+
+                $baris = [];
+                foreach ($data['senaraiPermohonan']->values() as $i => $app) {
+                    $baris[] = [
+                        $i + 1,
+                        $app->reference_no ?? '-',
+                        $app->nama_surau ?? '-',
+                        $app->pemohon_nama ?? '-',
+                        $app->masjid?->nama_masjid ?? '-',
+                        $app->submitted_at?->format('d/m/Y') ?? $app->created_at?->format('d/m/Y') ?? '-',
+                        $this->labelStatusPermohonan($app->status),
+                    ];
+                }
+
+                return [
+                    'sheet_name'  => 'Permohonan Kariah',
+                    'tajuk'       => 'LAPORAN PERMOHONAN SURAU DALAM KARIAH',
+                    'subtajuk'    => 'Pentadbir Masjid — ' . $namaMasjids,
+                    'nama_fail'   => 'Laporan_Permohonan_Kariah_' . $tarikhFail,
+                    'orientasi'   => 'landscape',
+                    'dijana_pada' => $dijanaPada,
+                    'tapisan'     => $tapisan,
+                    'ringkasan'   => [
+                        ['label' => 'Permohonan Kariah', 'nilai' => (string) $data['statistikPermohonan']['jumlah']],
+                        ['label' => 'Diluluskan', 'nilai' => (string) $data['statistikPermohonan']['dilulus']],
+                        ['label' => 'Menunggu / Semakan', 'nilai' => (string) $data['statistikPermohonan']['menunggu']],
+                        ['label' => 'Surau Aktif Kariah', 'nilai' => (string) $data['senaraiSurau']->count()],
+                    ],
+                    'kolum'       => [
+                        ['label' => 'Bil.', 'align' => 'center', 'format' => 'int', 'width' => '5%'],
+                        ['label' => 'No. Rujukan', 'align' => 'left', 'format' => 'text', 'width' => '14%'],
+                        ['label' => 'Nama Surau', 'align' => 'left', 'format' => 'text', 'width' => '23%'],
+                        ['label' => 'Nama Pemohon', 'align' => 'left', 'format' => 'text', 'width' => '18%'],
+                        ['label' => 'Masjid Kariah', 'align' => 'left', 'format' => 'text', 'width' => '19%'],
+                        ['label' => 'Tarikh Hantar', 'align' => 'center', 'format' => 'text', 'width' => '10%'],
+                        ['label' => 'Status', 'align' => 'center', 'format' => 'text', 'width' => '11%'],
+                    ],
+                    'baris'       => $baris,
+                    'jumlah_baris' => null,
+                ];
+            }
+
+            if ($bahagian === 'surau') {
+                $baris = [];
+                $lengkap = 0;
+                foreach ($data['senaraiSurau']->values() as $i => $s) {
+                    $isLengkap = $s->status_maklumat === 'DIKEMASKINI_SEPENUHNYA';
+                    if ($isLengkap) {
+                        $lengkap++;
+                    }
+                    $baris[] = [
+                        $i + 1,
+                        $s->nama_surau ?? '-',
+                        $s->masjid?->nama_masjid ?? '-',
+                        $s->no_rujukan_jawi ?? '-',
+                        $s->user?->name ?? '-',
+                        $isLengkap ? 'Lengkap' : 'Belum Lengkap',
+                    ];
+                }
+
+                return [
+                    'sheet_name'  => 'Senarai Surau Kariah',
+                    'tajuk'       => 'SENARAI SURAU BERDAFTAR DI BAWAH KARIAH',
+                    'subtajuk'    => 'Pentadbir Masjid — ' . $namaMasjids,
+                    'nama_fail'   => 'Senarai_Surau_Kariah_' . $tarikhFail,
+                    'orientasi'   => 'landscape',
+                    'dijana_pada' => $dijanaPada,
+                    'tapisan'     => ['Kariah: ' . $namaMasjids],
+                    'ringkasan'   => [
+                        ['label' => 'Jumlah Surau Berdaftar', 'nilai' => (string) $data['senaraiSurau']->count()],
+                        ['label' => 'Profil Lengkap', 'nilai' => (string) $lengkap],
+                        ['label' => 'Belum Lengkap', 'nilai' => (string) ($data['senaraiSurau']->count() - $lengkap)],
+                    ],
+                    'kolum'       => [
+                        ['label' => 'Bil.', 'align' => 'center', 'format' => 'int', 'width' => '6%'],
+                        ['label' => 'Nama Surau', 'align' => 'left', 'format' => 'text', 'width' => '26%'],
+                        ['label' => 'Masjid Kariah', 'align' => 'left', 'format' => 'text', 'width' => '22%'],
+                        ['label' => 'No. Rujukan JAWI', 'align' => 'left', 'format' => 'text', 'width' => '16%'],
+                        ['label' => 'Pentadbir Semasa', 'align' => 'left', 'format' => 'text', 'width' => '18%'],
+                        ['label' => 'Status Profil', 'align' => 'center', 'format' => 'text', 'width' => '12%'],
+                    ],
+                    'baris'       => $baris,
+                    'jumlah_baris' => null,
+                ];
+            }
+
+            abort(403, 'Peranan Pentadbir Masjid tidak dibenarkan mengakses bahagian laporan ini.');
+        }
+
+        if ($activeRole === 'surau') {
+            $data = $this->dataSurau($request, $user);
+            abort_unless(!empty($data['surau']), 403, 'Akaun surau aktif tidak ditemui.');
+            $surau = $data['surau'];
+
+            if ($bahagian === 'agm') {
+                $tapisan = [];
+                if ($request->filled('sesi_id') && $data['sesiDipilih']) {
+                    $tapisan[] = 'Sesi AGM: ' . $data['sesiDipilih']->label;
+                }
+
+                $baris = [];
+                foreach ($data['senaraiAgm']->values() as $i => $m) {
+                    [$lblStatus] = $m->labelStatusPengesahan();
+                    $baris[] = [
+                        $i + 1,
+                        $m->sesi?->label ?? '-',
+                        'Bil. ' . $m->bilangan . ' (' . $m->tahun . ')',
+                        $m->tarikh?->format('d/m/Y') ?? '-',
+                        (int) $m->kehadiran_count,
+                        $lblStatus,
+                    ];
+                }
+
+                return [
+                    'sheet_name'  => 'Laporan AGM',
+                    'tajuk'       => 'LAPORAN MESYUARAT AGUNG TAHUNAN (AGM)',
+                    'subtajuk'    => 'Surau: ' . $surau->nama_surau . ' (' . $this->labelPeranan($activeRole) . ')',
+                    'nama_fail'   => 'Laporan_AGM_Surau_' . $tarikhFail,
+                    'orientasi'   => 'portrait',
+                    'dijana_pada' => $dijanaPada,
+                    'tapisan'     => $tapisan,
+                    'ringkasan'   => [
+                        ['label' => 'Jumlah Rekod AGM', 'nilai' => (string) $data['senaraiAgm']->count()],
+                        ['label' => 'Sesi Dipilih', 'nilai' => $data['sesiDipilih']?->label ?? '-'],
+                    ],
+                    'kolum'       => [
+                        ['label' => 'Bil.', 'align' => 'center', 'format' => 'int', 'width' => '7%'],
+                        ['label' => 'Sesi AGM', 'align' => 'center', 'format' => 'text', 'width' => '17%'],
+                        ['label' => 'Mesyuarat', 'align' => 'left', 'format' => 'text', 'width' => '22%'],
+                        ['label' => 'Tarikh Mesyuarat', 'align' => 'center', 'format' => 'text', 'width' => '17%'],
+                        ['label' => 'Kehadiran', 'align' => 'right', 'format' => 'int', 'width' => '14%'],
+                        ['label' => 'Status JAWI', 'align' => 'center', 'format' => 'text', 'width' => '23%'],
+                    ],
+                    'baris'       => $baris,
+                    'jumlah_baris' => null,
+                ];
+            }
+
+            if ($bahagian === 'ajk') {
+                $sesiLabel = $data['sesiDipilih']?->label ?? 'Tiada Sesi';
+                $baris = [];
+                foreach ($data['ajkSesi']->values() as $i => $a) {
+                    $baris[] = [
+                        $i + 1,
+                        $a->nama ?? '-',
+                        $a->jawatan ?? '-',
+                        $a->no_tel ?: '-',
+                        $a->email ?: '-',
+                    ];
+                }
+
+                return [
+                    'sheet_name'  => 'Senarai AJK',
+                    'tajuk'       => 'SENARAI AHLI JAWATANKUASA (AJK) SURAU',
+                    'subtajuk'    => 'Surau: ' . $surau->nama_surau . ' — Sesi ' . $sesiLabel,
+                    'nama_fail'   => 'Senarai_AJK_Surau_' . $tarikhFail,
+                    'orientasi'   => 'portrait',
+                    'dijana_pada' => $dijanaPada,
+                    'tapisan'     => ['Sesi AGM: ' . $sesiLabel],
+                    'ringkasan'   => [
+                        ['label' => 'Sesi AGM', 'nilai' => $sesiLabel],
+                        ['label' => 'Jumlah Ahli Jawatankuasa', 'nilai' => (string) $data['ajkSesi']->count() . ' orang'],
+                    ],
+                    'kolum'       => [
+                        ['label' => 'Bil.', 'align' => 'center', 'format' => 'int', 'width' => '7%'],
+                        ['label' => 'Nama Penuh', 'align' => 'left', 'format' => 'text', 'width' => '30%'],
+                        ['label' => 'Jawatan', 'align' => 'left', 'format' => 'text', 'width' => '22%'],
+                        ['label' => 'No. Telefon', 'align' => 'left', 'format' => 'text', 'width' => '16%'],
+                        ['label' => 'E-mel', 'align' => 'left', 'format' => 'text', 'width' => '25%'],
+                    ],
+                    'baris'       => $baris,
+                    'jumlah_baris' => null,
+                ];
+            }
+
+            if (in_array($bahagian, ['bulanan', 'kewangan'], true)) {
+                return $this->binaJadualKewanganBulanan($data, $surau, $activeRole, $tarikhFail, $dijanaPada);
+            }
+
+            abort(403, 'Peranan Pentadbir Surau tidak dibenarkan mengakses bahagian laporan ini.');
+        }
+
+        // Peranan Kewangan: bendahari, pengerusi, pemeriksa
+        if (in_array($bahagian, ['bulanan', 'kewangan'], true)) {
+            $data = $this->dataKewanganPeranan($request, $user, $activeRole);
+            abort_unless(!empty($data['surau']), 403, 'Akaun surau aktif tidak ditemui.');
+
+            return $this->binaJadualKewanganBulanan($data, $data['surau'], $activeRole, $tarikhFail, $dijanaPada);
+        }
+
+        abort(403, 'Peranan anda tidak dibenarkan mengakses bahagian laporan ini.');
+    }
+
+    private function binaJadualKewanganBulanan(array $data, Surau $surau, string $activeRole, string $tarikhFail, string $dijanaPada): array
+    {
+        $tahun = $data['tahun'];
+        $tapisan = ['Tahun Kewangan: ' . $tahun];
+        if (!empty($data['statusBulanTapis'])) {
+            $tapisan[] = 'Status Penutupan: ' . $this->labelStatusBulan($data['statusBulanTapis']);
+        }
+
+        $baris = [];
+        $sumPendapatan = 0.0;
+        $sumPerbelanjaan = 0.0;
+
+        foreach ($data['senaraiBulan']->values() as $i => $b) {
+            $pendapatan = round((float) $b['pendapatan'], 2);
+            $perbelanjaan = round((float) $b['perbelanjaan'], 2);
+            $sumPendapatan += $pendapatan;
+            $sumPerbelanjaan += $perbelanjaan;
+
+            $baris[] = [
+                $i + 1,
+                $b['nama'],
+                $pendapatan,
+                $perbelanjaan,
+                $this->labelStatusBulan($b['status']),
+            ];
+        }
+
+        return [
+            'sheet_name'  => 'Aliran Tunai ' . $tahun,
+            'tajuk'       => 'LAPORAN ALIRAN TUNAI BULANAN (' . $tahun . ')',
+            'subtajuk'    => 'Surau: ' . $surau->nama_surau . ' (' . $this->labelPeranan($activeRole) . ')',
+            'nama_fail'   => 'Laporan_Aliran_Tunai_' . $tahun . '_' . $tarikhFail,
+            'orientasi'   => 'portrait',
+            'dijana_pada' => $dijanaPada,
+            'tapisan'     => $tapisan,
+            'ringkasan'   => [
+                ['label' => 'Pendapatan (' . $tahun . ')', 'nilai' => 'RM ' . number_format((float) $data['totalPendapatan'], 2)],
+                ['label' => 'Perbelanjaan (' . $tahun . ')', 'nilai' => 'RM ' . number_format((float) $data['totalPerbelanjaan'], 2)],
+                ['label' => 'Baki Tunai di Tangan', 'nilai' => 'RM ' . number_format((float) $data['bakiAkhirTunai'], 2)],
+                ['label' => 'Baki Akaun Bank', 'nilai' => 'RM ' . number_format((float) $data['bakiAkhirBank'], 2)],
+            ],
+            'kolum'       => [
+                ['label' => 'Bil.', 'align' => 'center', 'format' => 'int', 'width' => '8%'],
+                ['label' => 'Bulan', 'align' => 'left', 'format' => 'text', 'width' => '26%'],
+                ['label' => 'Pendapatan (RM)', 'align' => 'right', 'format' => 'currency', 'width' => '22%'],
+                ['label' => 'Perbelanjaan (RM)', 'align' => 'right', 'format' => 'currency', 'width' => '22%'],
+                ['label' => 'Status Penutupan', 'align' => 'center', 'format' => 'text', 'width' => '22%'],
+            ],
+            'baris'        => $baris,
+            'jumlah_baris' => [
+                '',
+                'JUMLAH KESELURUHAN',
+                round($sumPendapatan, 2),
+                round($sumPerbelanjaan, 2),
+                '',
+            ],
+        ];
     }
 
     /**
@@ -305,9 +787,14 @@ class LaporanController extends Controller
     {
         $tahunDariTetapan = SurauKewanganV2Tetapan::where('surau_id', $surau->id)->pluck('tahun');
         $tahunDariPenyata = SurauKewanganV2PenyataTahunan::where('surau_id', $surau->id)->pluck('tahun');
+        $tahunExpr = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'sqlite'
+            ? "CAST(strftime('%Y', tarikh) AS INTEGER) as thn"
+            : 'YEAR(tarikh) as thn';
+
         $tahunDariTx = SurauKewanganV2Transaksi::where('surau_id', $surau->id)
             ->whereNotNull('tarikh')
-            ->selectRaw('YEAR(tarikh) as thn')
+            ->selectRaw($tahunExpr)
+            ->distinct()
             ->pluck('thn');
 
         $senaraiTahun = collect([(int) date('Y')])

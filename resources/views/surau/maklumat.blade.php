@@ -97,12 +97,10 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-semibold small">Kariah Masjid</label>
-                        <select name="masjid_id" class="form-select" required>
-                            <option value="">-- Sila Pilih Masjid --</option>
-                            @foreach($masjids as $masjid)
-                                <option value="{{ $masjid->id }}" {{ $sel('masjid_id', $masjid->id) }}>{{ $masjid->nama_masjid }}</option>
-                            @endforeach
-                        </select>
+                        <input type="text" class="form-control bg-light text-muted" value="{{ $surau->masjid?->nama_masjid ?? 'Belum Ditetapkan' }}" readonly disabled>
+                        <div class="form-text text-muted" style="font-size: 0.75rem;">
+                            <i class="fa-solid fa-lock me-1"></i>Kariah masjid ditetapkan oleh Pentadbir JAWI dan tidak boleh dikemaskini.
+                        </div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-semibold small">No. Telefon Surau (Jika ada)</label>

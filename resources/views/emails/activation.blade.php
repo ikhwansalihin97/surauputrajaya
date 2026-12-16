@@ -15,7 +15,7 @@
                         <td style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%); padding:28px 30px; text-align:center; color:#ffffff;">
                             <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">JABATAN AGAMA ISLAM WILAYAH PERSEKUTUAN (JAWI)</div>
                             <h2 style="margin:0; font-size:22px; font-weight:bold; color:#ffffff;">Pengaktifan Akaun Pentadbir Surau</h2>
-                            <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">Sistem Pengurusan e-Surau JAWI</div>
+                            <div style="font-size:13px; margin-top:4px; color:#e0f2fe;">Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</div>
                         </td>
                     </tr>
 
@@ -41,7 +41,7 @@
                                 </table>
                             </div>
 
-                            <p>Sila klik butang di bawah untuk mengaktifkan akaun anda dan menetapkan pengesahan keselamatan 2-Faktor (2FA):</p>
+                            <p>Sila klik butang di bawah untuk mengaktifkan akaun dan log masuk ke sistem:</p>
 
                             <!-- CTA BUTTON -->
                             <div style="text-align:center; margin:30px 0;">
@@ -50,9 +50,11 @@
                                 </a>
                             </div>
 
+                            {{-- Disembunyikan sementara sehingga pengesahan 2FA diwajibkan:
                             <div style="background-color:#fffbeb; color:#92400e; padding:14px 16px; border-radius:8px; font-size:13px; margin-top:20px; border:1px solid #fde68a;">
                                 <strong>⚠️ Nota Keselamatan:</strong> Semasa log masuk kali pertama, anda diwajibkan untuk mengaktifkan <strong>Google Authenticator (2FA)</strong> bagi melindungi akaun pentadbir anda.
                             </div>
+                            --}}
 
                             <p style="margin-top:30px; margin-bottom:5px;">Sekian, terima kasih.</p>
                             <p style="margin-top:0;">
@@ -65,7 +67,7 @@
                     <!-- FOOTER -->
                     <tr>
                         <td style="background-color:#f8fafc; padding:16px 30px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;">
-                            E-mel ini dijana secara automatik oleh <strong>Sistem e-Surau JAWI</strong>.<br>
+                            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.<br>
                             Sila jangan balas e-mel ini.
                         </td>
                     </tr>

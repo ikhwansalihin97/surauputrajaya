@@ -12,7 +12,7 @@
                 <table width="100%" style="max-width:650px; background-color:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #dbeafe; text-align:left;">
                     <tr>
                         <td style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%); padding:28px 30px; text-align:center; color:#ffffff;">
-                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN E-SURAU JAWI</div>
+                            <div style="font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#bfdbfe; margin-bottom:6px;">SISTEM PENGURUSAN SURAU JUMAAT DAN SURAU KOMUNITI JAWI PUTRAJAYA</div>
                             <h2 style="margin:0; font-size:22px; font-weight:bold; color:#ffffff;">
                                 {{ $activationUrl ? 'Pautan Pengaktifan Akaun Pengguna' : 'Pendaftaran Pentadbir Surau' }}
                             </h2>
@@ -23,7 +23,7 @@
                         <td style="padding:30px;">
                             <p style="margin-top:0;">Assalamu'alaikum WBT dan Salam Sejahtera,</p>
                             <p>Tuan/Puan <strong>{{ $user->name }}</strong>,</p>
-                            <p>Dimaklumkan bahawa anda telah didaftarkan oleh <strong>Jabatan Agama Islam Wilayah Persekutuan (JAWI)</strong> sebagai <strong>Pentadbir Surau</strong> bagi surau berikut di dalam <strong>Sistem e-Surau JAWI</strong>.</p>
+                            <p>Dimaklumkan bahawa anda telah didaftarkan oleh <strong>Jabatan Agama Islam Wilayah Persekutuan (JAWI)</strong> sebagai <strong>Pentadbir Surau</strong> bagi surau berikut di dalam <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.</p>
 
                             <table width="100%" cellpadding="10" cellspacing="0" style="border-collapse:collapse; border:1px solid #e2e8f0; border-radius:8px; font-size:14px; margin:20px 0;">
                                 <tr style="border-bottom:1px solid #e2e8f0;">
@@ -85,7 +85,7 @@
                     </tr>
                     <tr>
                         <td style="background-color:#f8fafc; padding:16px 30px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;">
-                            E-mel ini dijana secara automatik oleh <strong>Sistem e-Surau JAWI</strong>.<br>
+                            E-mel ini dijana secara automatik oleh <strong>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</strong>.<br>
                             Sila jangan balas e-mel ini.
                         </td>
                     </tr>

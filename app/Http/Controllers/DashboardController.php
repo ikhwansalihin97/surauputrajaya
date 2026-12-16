@@ -74,11 +74,15 @@ class DashboardController extends Controller
 
                 // Pengguna dengan 2FA aktif & tandatangan
                 $usersWith2fa = \App\Models\User::where('google2fa_enabled', true)->count();
+                $usersWithout2fa = \App\Models\User::where('is_active', true)->where('google2fa_enabled', false)->count();
                 $usersWithTandatangan = \App\Models\User::whereNotNull('tandatangan_path')->count();
 
                 $totalSurau = \App\Models\Surau::count();
                 $totalMasjids = \App\Models\Masjid::count();
+                $totalAgencies = \App\Models\Agency::count();
+                $totalDepartments = \App\Models\Department::count();
                 $totalApplications = Application::count();
+                $failedEmailsCount = \App\Models\EmailLog::where('status', 'FAILED')->count();
 
                 $totalAuditLogs = class_exists(\Spatie\Activitylog\Models\Activity::class)
                     ? \Spatie\Activitylog\Models\Activity::count()
@@ -134,10 +138,14 @@ class DashboardController extends Controller
                         'activeUsers',
                         'inactiveUsers',
                         'usersWith2fa',
+                        'usersWithout2fa',
                         'usersWithTandatangan',
                         'totalSurau',
                         'totalMasjids',
+                        'totalAgencies',
+                        'totalDepartments',
                         'totalApplications',
+                        'failedEmailsCount',
                         'totalAuditLogs',
                         'rolesWithCount',
                         'recentApplications',
@@ -285,27 +293,46 @@ class DashboardController extends Controller
                 |--------------------------------------------------------------------------
                 | Carta 4: Saluran Peringkat Aliran Kerja (Workflow Pipeline)
                 |--------------------------------------------------------------------------
+                | Aliran Permohonan Baharu:
+                | Fasa 1: Semakan JAWI (Dokumen & Kariah) -> Fasa 2: Sokongan Masjid -> Fasa 3: Lawatan & Pengesahan JAWI -> Fasa 4: Selesai Lulus
                 */
 
-                $stageMasjid = Application::whereDoesntHave('confirmations', function ($q) {
-                    $q->where('peringkat', 'MASJID')->where('status', 'APPROVED');
-                })->where('status', '!=', 'REJECTED')->count();
+                // Fasa 1: Menunggu semakan awal JAWI (Permohonan Baharu belum disahkan JAWI Fasa 1)
+                $stageJawi = Application::where(function ($j) {
+                    $j->whereNull('jenis')->orWhere('jenis', '!=', 'KEMASKINI');
+                })
+                    ->whereDoesntHave('confirmations', function ($q) {
+                        $q->where('peringkat', 'JAWI')->where('status', 'APPROVED');
+                    })
+                    ->whereNotIn('status', ['REJECTED', 'APPROVED'])
+                    ->count();
 
-                // Disahkan Masjid, temujanji lawatan tapak belum ditetapkan
-                $stageJawi = Application::whereHas('confirmations', function ($q) {
-                    $q->where('peringkat', 'MASJID')->where('status', 'APPROVED');
-                })->whereDoesntHave('appointments')
-                  ->whereNotIn('status', ['REJECTED', 'APPROVED'])->count();
+                // Fasa 2: Menunggu sokongan Pentadbir Masjid
+                // (Permohonan Baharu sudah disahkan JAWI Fasa 1 tetapi belum disokong Masjid, atau Kemaskini belum disokong Masjid)
+                $stageMasjid = Application::whereNotIn('status', ['REJECTED', 'APPROVED'])
+                    ->whereDoesntHave('confirmations', function ($q) {
+                        $q->where('peringkat', 'MASJID')->where('status', 'APPROVED');
+                    })
+                    ->where(function ($sub) {
+                        $sub->where('jenis', 'KEMASKINI')
+                            ->orWhereHas('confirmations', function ($q) {
+                                $q->where('peringkat', 'JAWI')->where('status', 'APPROVED');
+                            });
+                    })
+                    ->count();
 
-                // Temujanji ditetapkan, menanti keputusan akhir Pentadbir JAWI
-                $stageLawatan = Application::whereHas('appointments')
-                  ->whereNotIn('status', ['REJECTED', 'APPROVED'])->count();
+                // Fasa 3: Sudah disokong Masjid, menunggu temujanji / hasil lawatan & pengesahan akhir JAWI
+                $stageLawatan = Application::whereHas('confirmations', function ($q) {
+                    $q->where('peringkat', 'MASJID')->where('status', 'APPROVED');
+                })
+                    ->whereNotIn('status', ['REJECTED', 'APPROVED'])
+                    ->count();
 
                 $stageCompleted = Application::where('status', 'APPROVED')->count();
 
                 $workflowStages = [
-                    'masjid'    => $stageMasjid,
                     'jawi'      => $stageJawi,
+                    'masjid'    => $stageMasjid,
                     'lawatan'   => $stageLawatan,
                     'completed' => $stageCompleted,
                 ];
@@ -360,16 +387,30 @@ class DashboardController extends Controller
                     ]);
                 }
 
-                // 2. Permohonan Pendaftaran Surau Menunggu Tindakan Semakan / Temujanji JAWI
-                $permohonanMenungguJawi = Application::with(['masjid', 'appointment', 'jawiConfirmation', 'zonConfirmation'])
-                    ->whereHas('confirmations', function ($q) {
-                        $q->where('peringkat', 'MASJID')->where('status', 'APPROVED');
-                    })
+                // 2. Permohonan Pendaftaran Surau Menunggu Tindakan JAWI
+                //    - Permohonan Baharu: menunggu semakan awal (Fasa 1) ATAU sudah disokong Masjid (Fasa 2 & 3)
+                //    - Permohonan Kemaskini: sudah disokong Masjid
+                $permohonanMenungguJawi = Application::with(['masjid', 'appointment', 'masjidConfirmation', 'jawiConfirmation', 'zonConfirmation'])
                     ->whereNotIn('status', ['REJECTED', 'APPROVED'])
+                    ->where(function ($sub) {
+                        $sub->where(function ($baru) {
+                            $baru->where(function ($j) {
+                                $j->whereNull('jenis')->orWhere('jenis', '!=', 'KEMASKINI');
+                            })->where(function ($stage) {
+                                $stage->whereDoesntHave('confirmations', fn ($q) => $q->where('peringkat', 'JAWI')->where('status', 'APPROVED'))
+                                    ->orWhereHas('confirmations', fn ($q) => $q->where('peringkat', 'MASJID')->where('status', 'APPROVED'));
+                            });
+                        })->orWhere(function ($rev) {
+                            $rev->where('jenis', 'KEMASKINI')
+                                ->whereHas('confirmations', fn ($q) => $q->where('peringkat', 'MASJID')->where('status', 'APPROVED'));
+                        });
+                    })
                     ->get();
 
                 foreach ($permohonanMenungguJawi as $appJawi) {
                     $adaTemujanji = $appJawi->appointment !== null;
+                    $jawiFasa1Lulus = $appJawi->jawiConfirmation?->status === 'APPROVED';
+                    $masjidLulus = $appJawi->masjidConfirmation?->status === 'APPROVED';
                     $dihantarSemulaFasa1 = $appJawi->jawiConfirmation?->status === 'REJECTED';
                     $dihantarSemulaFasa3 = $appJawi->zonConfirmation?->status === 'REJECTED';
 
@@ -379,11 +420,23 @@ class DashboardController extends Controller
                             'tahap' => 'primary',
                             'ikon' => 'fa-paper-plane',
                             'tajuk' => 'Semak Pembetulan Fasa 1: ' . $appJawi->nama_surau,
-                            'penerangan' => 'Pemohon telah mengemaskini permohonan (No. Ruj: ' . $appJawi->reference_no . ') dan menghantarnya semula terus kepada JAWI untuk semakan maklumat & dokumen.',
+                            'penerangan' => 'Pemohon telah mengemaskini permohonan (No. Ruj: ' . $appJawi->reference_no . ') dan menghantarnya semula terus kepada JAWI untuk semakan maklumat, penetapan kariah & dokumen.',
                             'badge' => 'Dihantar Semula',
                             'badge_class' => 'bg-primary text-white',
                             'pautan' => route('admin.jawi.pengesahan.show', $appJawi->id),
                             'label_butang' => 'Semak Pembetulan',
+                        ]);
+                    } elseif (!$jawiFasa1Lulus) {
+                        $tindakanPentingJawi->push([
+                            'kategori' => 'SEMAKAN_AWAL_JAWI',
+                            'tahap' => 'danger',
+                            'ikon' => 'fa-file-signature',
+                            'tajuk' => 'Semak Permohonan & Tetapkan Kariah: ' . $appJawi->nama_surau,
+                            'penerangan' => 'Permohonan pendaftaran surau baharu (No. Ruj: ' . $appJawi->reference_no . ') telah diterima. Sila semak maklumat, dokumen sokongan dan tetapkan Kariah Masjid.',
+                            'badge' => 'Semakan Awal JAWI',
+                            'badge_class' => 'bg-danger text-white',
+                            'pautan' => route('admin.jawi.pengesahan.show', $appJawi->id),
+                            'label_butang' => 'Semak & Tetapkan Kariah',
                         ]);
                     } elseif ($dihantarSemulaFasa3 && $adaTemujanji) {
                         $tindakanPentingJawi->push([
@@ -397,29 +450,29 @@ class DashboardController extends Controller
                             'pautan' => route('admin.jawi.pengesahan.show', $appJawi->id),
                             'label_butang' => 'Buat Keputusan Semula',
                         ]);
-                    } elseif (!$adaTemujanji) {
+                    } elseif ($masjidLulus && !$adaTemujanji) {
                         $tindakanPentingJawi->push([
                             'kategori' => 'TEMUJANJI_LAWATAN',
                             'tahap' => 'danger',
                             'ikon' => 'fa-calendar-plus',
                             'tajuk' => 'Tetapkan Temujanji Lawatan Tapak: ' . $appJawi->nama_surau,
-                            'penerangan' => 'Permohonan pendaftaran (No. Ruj: ' . $appJawi->reference_no . ') telah disahkan oleh pihak Kariah Masjid dan kini menunggu penetapan tarikh temujanji lawatan tapak oleh JAWI.',
+                            'penerangan' => 'Permohonan pendaftaran (No. Ruj: ' . $appJawi->reference_no . ') telah disokong oleh Pentadbir Masjid dan kini menunggu penetapan tarikh temujanji lawatan tapak oleh JAWI.',
                             'badge' => 'Perlu Tetapkan Temujanji',
                             'badge_class' => 'bg-danger text-white',
                             'pautan' => route('admin.jawi.pengesahan.show', $appJawi->id),
                             'label_butang' => 'Tetapkan Temujanji',
                         ]);
-                    } else {
+                    } elseif ($masjidLulus && $adaTemujanji) {
                         $tindakanPentingJawi->push([
                             'kategori' => 'KEPUTUSAN_PENDAFTARAN',
                             'tahap' => 'primary',
                             'ikon' => 'fa-file-circle-check',
-                            'tajuk' => 'Keputusan Akhir Pendaftaran: ' . $appJawi->nama_surau,
-                            'penerangan' => 'Temujanji lawatan tapak telah diadakan pada ' . ($appJawi->appointment->tarikh_temujanji ? \Carbon\Carbon::parse($appJawi->appointment->tarikh_temujanji)->format('d/m/Y') : '-') . '. Menunggu keputusan akhir kelulusan pendaftaran daripada pihak JAWI.',
-                            'badge' => 'Keputusan Akhir',
+                            'tajuk' => 'Hasil Lawatan & Pengesahan: ' . $appJawi->nama_surau,
+                            'penerangan' => 'Temujanji lawatan tapak dijadualkan pada ' . ($appJawi->appointment->tarikh_temujanji ? \Carbon\Carbon::parse($appJawi->appointment->tarikh_temujanji)->format('d/m/Y') : '-') . '. Masukkan hasil lawatan dan sahkan permohonan pendaftaran.',
+                            'badge' => 'Hasil Lawatan & Pengesahan',
                             'badge_class' => 'bg-primary text-white',
                             'pautan' => route('admin.jawi.pengesahan.show', $appJawi->id),
-                            'label_butang' => 'Buat Keputusan Pendaftaran',
+                            'label_butang' => 'Masukkan Hasil & Sahkan',
                         ]);
                     }
                 }
@@ -468,6 +521,7 @@ class DashboardController extends Controller
                 }
 
 
+                $permohonanPerluTindakanJawiCount = $permohonanMenungguJawi->count();
                 $totalSurauBerdaftar = \App\Models\Surau::count();
                 $totalAgmMenunggu = \App\Models\SurauAgmMesyuarat::where('status_pengesahan', 'MENUNGGU')->count();
                 $totalAgmDisahkan = \App\Models\SurauAgmMesyuarat::where('status_pengesahan', 'DISAHKAN')->count();
@@ -477,6 +531,7 @@ class DashboardController extends Controller
                     compact(
                         'totalPermohonan',
                         'permohonanPending',
+                        'permohonanPerluTindakanJawiCount',
                         'permohonanLulus',
                         'permohonanTolak',
                         'minitPending',

@@ -69,17 +69,50 @@
                 </a>
             </li>
 
-            {{-- ── PENGURUSAN (Admin & JAWI) ── --}}
-            @if($isAdminOrJawi)
-                @if($isAdmin)
-                    <li>
-                        <a href="{{ route('admin.users.index') }}"
-                           class="sidebar-nav-link {{ $isRoute('admin.users.*') ? 'active' : '' }}">
-                            <i class="fa-solid fa-users nav-icon"></i>
-                            <span>Pengurusan Pengguna</span>
-                        </a>
-                    </li>
-                @endif
+            {{-- ── PENTADBIR SISTEM ── --}}
+            @if($isAdmin)
+                @php
+                    $failedEmailCount = \App\Models\EmailLog::where('status', 'FAILED')->count();
+                @endphp
+                <li class="sidebar-section-label mt-3">Pentadbiran Sistem</li>
+                <li>
+                    <a href="{{ route('admin.users.index') }}"
+                       class="sidebar-nav-link {{ $isRoute('admin.users.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-users nav-icon"></i>
+                        <span>Pengurusan Pengguna</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('admin.rujukan.index') }}"
+                       class="sidebar-nav-link {{ $isRoute('admin.rujukan.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-database nav-icon"></i>
+                        <span>Jadual Rujukan</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('admin.tetapan.index') }}"
+                       class="sidebar-nav-link {{ $isRoute('admin.tetapan.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-sliders nav-icon"></i>
+                        <span>Tetapan Portal</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('admin.email-logs.index') }}"
+                       class="sidebar-nav-link {{ $isRoute('admin.email-logs.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-envelope-open-text nav-icon"></i>
+                        <span class="flex-grow-1">Log E-Mel</span>
+                        @if($failedEmailCount > 0)
+                            <span class="badge bg-danger text-white ms-auto">{{ $failedEmailCount }}</span>
+                        @endif
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('admin.kesihatan.index') }}"
+                       class="sidebar-nav-link {{ $isRoute('admin.kesihatan.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-heart-pulse nav-icon"></i>
+                        <span>Kesihatan Sistem</span>
+                    </a>
+                </li>
             @endif
 
             {{-- ── PENTADBIR MASJID ── --}}
@@ -309,6 +342,7 @@
                                     </a>
                                 </li>
                             @endforeach
+                            {{-- Sub-menu Semua Laporan (Disembunyikan)
                             <li>
                                 <a href="{{ route('laporan.index') }}"
                                    class="sidebar-nav-link py-1.5 {{ $laporanAktif && $bahagianAktif === '' ? 'fw-bold text-primary bg-white shadow-sm' : '' }}"
@@ -317,6 +351,7 @@
                                     <span>Semua Laporan</span>
                                 </a>
                             </li>
+                            --}}
                         </ul>
                     </div>
                 </li>

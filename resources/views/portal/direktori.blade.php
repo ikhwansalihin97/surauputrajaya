@@ -2,29 +2,21 @@
 
 @section('content')
 
-{{-- ── HEADER BANNER DIREKTORI SURAU ── --}}
-<div class="py-5 text-white shadow-sm" style="background: linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%);">
-    <div class="container">
-        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-            <div>
-                <span class="badge bg-white bg-opacity-25 text-white px-3 py-1.5 mb-2 fw-semibold" style="font-size: 0.75rem; letter-spacing: 0.05em;">
-                    <i class="fa-solid fa-book-atlas me-1"></i> DIREKTORI AWAM JAWI
-                </span>
-                <h2 class="fw-bold mb-1">Direktori Surau Berdaftar</h2>
-                <p class="mb-0 small" style="color: #e0f2fe;">
-                    Semak senarai surau berdaftar mengikut kariah masjid dan kategori di bawah seliaan Jabatan Agama Islam Wilayah Persekutuan (JAWI).
-                </p>
-            </div>
-            @guest
-                <div class="flex-shrink-0">
-                    <a href="{{ route('permohonan.form') }}" class="btn btn-light fw-bold px-3 py-2 shadow-sm" style="color: #1e40af;">
-                        <i class="fa-solid fa-file-signature me-1"></i> Pendaftaran Surau Baharu
-                    </a>
-                </div>
-            @endguest
-        </div>
-    </div>
-</div>
+{{-- ── HEADER BANNER DIREKTORI SURAU (SERAGAM DENGAN HALAMAN UTAMA) ── --}}
+@include('portal._subpage-banner', [
+    'image' => 'images/banners/banner-2-agm.jpg',
+    'imageAlt' => 'Seni bina gerbang dan laman surau Putrajaya',
+    'theme' => 'blue',
+    'breadcrumb' => 'Direktori Surau',
+    'icon' => 'fa-book-atlas',
+    'eyebrow' => 'Direktori Awam JAWI',
+    'title' => 'Direktori Surau Berdaftar',
+    'description' => 'Semak senarai surau berdaftar mengikut kariah masjid dan kategori di bawah seliaan Jabatan Agama Islam Wilayah Persekutuan (JAWI).',
+    // Disembunyikan sementara:
+    // 'ctaUrl' => auth()->guest() ? route('permohonan.form') : null,
+    // 'ctaLabel' => auth()->guest() ? 'Pendaftaran Surau Baharu' : null,
+    // 'ctaIcon' => 'fa-file-signature',
+])
 
 {{-- ── PENAPIS & SENARAI SURAU ── --}}
 <div class="container py-4 py-md-5">
@@ -151,13 +143,13 @@
                                         <i class="fa-solid fa-building me-1"></i> Beroperasi dari {{ $s->tahun_didirikan }}
                                     @endif
                                 </div>
-                                <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($queryPeta) }}"
+                                <!-- <a href="https://www.google.com/maps/search/?api=1&query={{ urlencode($queryPeta) }}"
                                    target="_blank"
                                    rel="noopener noreferrer"
                                    class="btn btn-sm btn-outline-primary py-0.5 px-2.5 fw-semibold text-nowrap"
                                    style="font-size: 0.78rem;">
                                     <i class="fa-solid fa-map-location-dot me-1"></i> Peta
-                                </a>
+                                </a> -->
                             </div>
                         </div>
                     </div>

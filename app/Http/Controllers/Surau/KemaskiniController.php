@@ -165,15 +165,12 @@ class KemaskiniController extends Controller
         $validator->validate();
 
         $pemohonIdx = (int) $request->pemohon_index;
-        $masjid     = Masjid::findOrFail($request->masjid_id);
         $belumAdaBank = $request->boolean('belum_ada_akaun_bank');
 
-        DB::transaction(function () use ($request, $draft, $pemohonIdx, $masjid, $belumAdaBank) {
+        DB::transaction(function () use ($request, $draft, $pemohonIdx, $belumAdaBank) {
             $draft->fill([
                 'nama_surau'              => $request->nama_surau,
                 'kategori_surau'          => $request->kategori_surau,
-                'masjid_id'               => $masjid->id,
-                'kariah_masjid'           => $masjid->nama_masjid,
                 'no_tel_surau'            => $request->no_tel_surau,
                 'alamat_surau'            => $request->alamat_surau,
                 'alamat_surat'            => $request->alamat_surat,
@@ -342,7 +339,6 @@ class KemaskiniController extends Controller
         return [
             'nama_surau'              => ['required', 'string', 'max:255'],
             'kategori_surau'          => ['required', Rule::in(['Surau Jumaat', 'Surau Komuniti'])],
-            'masjid_id'               => ['required', 'exists:masjids,id'],
             'no_tel_surau'            => ['nullable', 'regex:/^[0-9]+$/', 'max:30'],
             'alamat_surau'            => ['required', 'string'],
             'alamat_surat'            => ['required', 'string'],

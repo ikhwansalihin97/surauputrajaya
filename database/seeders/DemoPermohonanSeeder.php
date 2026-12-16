@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Storage;
 class DemoPermohonanSeeder extends Seeder
 {
     /**
-     * Cipta 3 permohonan baharu pendaftaran surau bagi 3 kariah masjid berbeza,
+     * Cipta 3 permohonan baharu pendaftaran surau berstatus PENDING
+     * (tanpa Kariah Masjid — untuk ditetapkan oleh Pentadbir JAWI semasa semakan Fasa 1),
      * masing-masing lengkap dengan AJK dan semua 6 dokumen sokongan PDF.
      *
      * Boleh dijalankan berulang kali: setiap larian akan menjana 3 nombor
@@ -22,18 +23,13 @@ class DemoPermohonanSeeder extends Seeder
      */
     public function run(): void
     {
+        // Pastikan senarai masjid aktif wujud untuk pilihan Pentadbir JAWI semasa semakan Fasa 1
         if (Masjid::where('is_active', true)->count() < 3) {
             $this->call(MasjidSeeder::class);
         }
 
-        $activeMasjids = Masjid::where('is_active', true)->orderBy('id')->get();
-        if ($activeMasjids->isEmpty()) {
-            $activeMasjids = Masjid::orderBy('id')->get();
-        }
-
         $presets = [
             [
-                'preferred_masjid'       => 'Masjid Putra',
                 'nama_surau'             => 'Surau Al-Hidayah Presint 14',
                 'kategori_surau'         => 'Surau Komuniti',
                 'no_tel_surau'           => '0388894321',
@@ -60,7 +56,6 @@ class DemoPermohonanSeeder extends Seeder
                 ],
             ],
             [
-                'preferred_masjid'       => 'Masjid Tuanku Mizan Zainal Abidin',
                 'nama_surau'             => 'Surau Ar-Rahman Presint 3',
                 'kategori_surau'         => 'Surau Jumaat',
                 'no_tel_surau'           => '0388872190',
@@ -87,7 +82,6 @@ class DemoPermohonanSeeder extends Seeder
                 ],
             ],
             [
-                'preferred_masjid'       => 'Masjid Mahmoodiah',
                 'nama_surau'             => 'Surau As-Sakinah Presint 18',
                 'kategori_surau'         => 'Surau Komuniti',
                 'no_tel_surau'           => '0388816450',
@@ -115,33 +109,22 @@ class DemoPermohonanSeeder extends Seeder
             ],
         ];
 
-        $usedMasjidIds = [];
         $createdSummary = [];
 
         foreach ($presets as $idx => $preset) {
-            $masjid = $activeMasjids->first(
-                fn ($m) => $m->nama_masjid === $preset['preferred_masjid'] && !in_array($m->id, $usedMasjidIds, true)
-            ) ?? $activeMasjids->first(
-                fn ($m) => !in_array($m->id, $usedMasjidIds, true)
-            ) ?? $activeMasjids->first();
-
-            if ($masjid) {
-                $usedMasjidIds[] = $masjid->id;
-            }
-
-            $application = $this->createDemoApplication($preset, $masjid, $idx);
+            $application = $this->createDemoApplication($preset, $idx);
             $createdSummary[] = $application;
         }
 
         if ($this->command) {
-            $this->command->info('3 permohonan demo bagi 3 kariah berbeza berjaya dicipta:');
+            $this->command->info('3 permohonan baharu demo (menunggu semakan & penetapan kariah JAWI) berjaya dicipta:');
             foreach ($createdSummary as $app) {
-                $this->command->line("  - [{$app->reference_no}] {$app->nama_surau} | Kariah: {$app->kariah_masjid} | Pemohon: {$app->pemohon_email} | Status: {$app->status} (6 dokumen PDF)");
+                $this->command->line("  - [{$app->reference_no}] {$app->nama_surau} | No. K/P Pemohon: {$app->pemohon_ic} | E-mel: {$app->pemohon_email} | Kariah: Belum Ditetapkan | Status: {$app->status} (6 dokumen PDF)");
             }
         }
     }
 
-    private function createDemoApplication(array $preset, Masjid $masjid, int $presetIndex): Application
+    private function createDemoApplication(array $preset, int $presetIndex): Application
     {
         $seq = 1;
         do {
@@ -162,7 +145,7 @@ class DemoPermohonanSeeder extends Seeder
             : "{$preset['nama_surau']} (Demo {$seq})";
 
         $icPrefixBase = 75 + $presetIndex;
-        $seqSuffix    = str_pad((string) $seq, 2, '0', STR_PAD_LEFT);
+        $seqSuffix    = str_pad((string) ($seq % 100), 2, '0', STR_PAD_LEFT);
 
         $ajkList = [];
         foreach ($preset['ajk'] as $i => $ajk) {
@@ -180,14 +163,14 @@ class DemoPermohonanSeeder extends Seeder
 
         $pemohon = collect($ajkList)->firstWhere('is_applicant', true) ?? $ajkList[1];
 
-        return DB::transaction(function () use ($refNo, $namaSurau, $preset, $masjid, $ajkList, $pemohon) {
+        return DB::transaction(function () use ($refNo, $namaSurau, $preset, $ajkList, $pemohon) {
             $app = Application::create([
                 'reference_no'            => $refNo,
                 'jenis'                   => 'BARU',
                 'nama_surau'              => $namaSurau,
                 'kategori_surau'          => $preset['kategori_surau'],
-                'masjid_id'               => $masjid->id,
-                'kariah_masjid'           => $masjid->nama_masjid,
+                'masjid_id'               => null,
+                'kariah_masjid'           => null,
                 'no_tel_surau'            => $preset['no_tel_surau'],
                 'alamat_surau'            => $preset['alamat_surau'],
                 'alamat_surat'            => $preset['alamat_surat'],
@@ -350,7 +333,6 @@ class DemoPermohonanSeeder extends Seeder
     private function buildMinitHtml(Application $app, array $ajkList): string
     {
         $surau          = e($app->nama_surau);
-        $masjid         = e($app->kariah_masjid);
         $ref            = e($app->reference_no);
         $tarikh         = now()->subDays(7)->format('d/m/Y');
         $setiausahaNama = e($ajkList[1]['nama']);
@@ -377,10 +359,10 @@ class DemoPermohonanSeeder extends Seeder
         </head>
         <body>
             <h2>Minit Mesyuarat Penubuhan &amp; Pelantikan Jawatankuasa</h2>
-            <h3>{$surau} (Kariah {$masjid}) | Rujukan: {$ref}</h3>
+            <h3>{$surau} (Wilayah Persekutuan Putrajaya) | Rujukan: {$ref}</h3>
             <p><strong>Tarikh:</strong> {$tarikh} &nbsp;&nbsp; <strong>Masa:</strong> 8:30 Malam &nbsp;&nbsp; <strong>Tempat:</strong> Ruang Solat {$surau}</p>
             <p><strong>1. Ucapan Pengerusi Sementara:</strong> Mesyuarat dimulakan dengan bacaan Ummul Kitab dan penerangan mengenai keperluan pendaftaran rasmi surau di bawah seliaan Jabatan Agama Islam Wilayah Persekutuan (JAWI) Putrajaya.</p>
-            <p><strong>2. Persetujuan Pendaftaran &amp; Pelantikan Jawatankuasa:</strong> Ahli kariah yang hadir sebulat suara bersetuju untuk mendaftarkan {$surau} di bawah kariah {$masjid} dan melantik jawatankuasa berikut:</p>
+            <p><strong>2. Persetujuan Pendaftaran &amp; Pelantikan Jawatankuasa:</strong> Ahli kariah yang hadir sebulat suara bersetuju untuk mendaftarkan {$surau} dengan pihak JAWI Putrajaya dan melantik jawatankuasa berikut:</p>
             <table>
                 <thead><tr><th>Bil</th><th>Nama</th><th>No. K/P</th><th>Jawatan</th></tr></thead>
                 <tbody>{$rows}</tbody>

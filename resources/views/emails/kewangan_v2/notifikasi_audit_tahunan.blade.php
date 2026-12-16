@@ -26,7 +26,7 @@
 <body>
     <div class="card">
         <div class="header">
-            <h2>Sistem Pengurusan Surau (JAWI)</h2>
+            <h2>Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya</h2>
             <p>Notifikasi Pengesahan &amp; Audit AGM Bil. 2 (Tahun {{ $tahun }})</p>
         </div>
         <div class="content">
@@ -95,7 +95,7 @@
         </div>
         <div class="footer">
             E-mel ini dihantar secara automatik kepada <strong>Pengerusi Surau</strong> dan disalinkan (CC) kepada <strong>Pemeriksa Kira-Kira 1 &amp; 2</strong>.<br>
-            Sistem Pengurusan Surau JAWI &bull; Sila jangan balas e-mel ini.
+            Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya &bull; Sila jangan balas e-mel ini.
         </div>
     </div>
 </body>
