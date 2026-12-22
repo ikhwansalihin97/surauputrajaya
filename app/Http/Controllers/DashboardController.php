@@ -113,6 +113,39 @@ class DashboardController extends Controller
                     ->orderByRaw('MONTH(created_at)')
                     ->pluck('total', 'month');
 
+                $monthlyApplicationsSeries = [];
+                for ($m = 1; $m <= 12; $m++) {
+                    $monthlyApplicationsSeries[] = (int) ($monthlyApplications[$m] ?? 0);
+                }
+
+                // Statistik Penghantaran E-Mel Bulanan (Tahun Semasa)
+                $emailMonthlyRaw = \App\Models\EmailLog::selectRaw("MONTH(created_at) as month, status, COUNT(*) as total")
+                    ->whereYear('created_at', $tahunSemasa)
+                    ->groupByRaw('MONTH(created_at), status')
+                    ->get();
+
+                $emailMonthlySent = array_fill(0, 12, 0);
+                $emailMonthlyFailed = array_fill(0, 12, 0);
+                foreach ($emailMonthlyRaw as $row) {
+                    $idx = ((int) $row->month) - 1;
+                    if ($idx >= 0 && $idx < 12) {
+                        if (strtoupper((string) $row->status) === 'FAILED') {
+                            $emailMonthlyFailed[$idx] += (int) $row->total;
+                        } else {
+                            $emailMonthlySent[$idx] += (int) $row->total;
+                        }
+                    }
+                }
+                $sentEmailsYear = array_sum($emailMonthlySent);
+                $failedEmailsYear = array_sum($emailMonthlyFailed);
+                $totalEmailsYear = $sentEmailsYear + $failedEmailsYear;
+
+                // Statistik Pematuhan 2FA Mengikut Peranan (Pengguna Aktif)
+                $roleSecurityStats = \App\Models\Role::withCount([
+                    'users as active_with_2fa_count' => fn ($q) => $q->where('is_active', true)->where('google2fa_enabled', true),
+                    'users as active_without_2fa_count' => fn ($q) => $q->where('is_active', true)->where('google2fa_enabled', false),
+                ])->get();
+
                 $recentApplications = Application::with('masjid')
                     ->latest()
                     ->take(5)
@@ -153,6 +186,13 @@ class DashboardController extends Controller
                         'recentUsers',
                         'applicationStatusCounts',
                         'monthlyApplications',
+                        'monthlyApplicationsSeries',
+                        'emailMonthlySent',
+                        'emailMonthlyFailed',
+                        'sentEmailsYear',
+                        'failedEmailsYear',
+                        'totalEmailsYear',
+                        'roleSecurityStats',
                         'tahunSemasa',
                         'totalPenyataTahunan',
                         'penyataLulusAudit',
@@ -371,19 +411,23 @@ class DashboardController extends Controller
 
                 foreach ($agmMenungguList as $agm) {
                     $namaSurau = $agm->sesi?->surau?->nama_surau ?? 'Surau';
-                    $labelMesyuarat = 'Mesyuarat Bil. ' . $agm->bilangan . ' (' . $agm->tahun . ')';
+                    $labelMesyuarat = $agm->isBawaKeHadapan()
+                        ? 'Pendaftaran AJK Penggal Semasa (Sesi ' . ($agm->sesi?->label ?? '-') . ')'
+                        : 'Mesyuarat Bil. ' . $agm->bilangan . ' (' . $agm->tahun . ')';
                     $tarikhHantar = $agm->dihantar_pengesahan_at ? $agm->dihantar_pengesahan_at->format('d/m/Y h:i A') : '-';
 
                     $tindakanPentingJawi->push([
                         'kategori' => 'PENGESAHAN_AGM',
                         'tahap' => 'warning',
-                        'ikon' => 'fa-stamp',
-                        'tajuk' => 'Pengesahan Keputusan AGM: ' . $namaSurau,
-                        'penerangan' => $namaSurau . ' telah menghantar keputusan ' . $labelMesyuarat . ' pada ' . $tarikhHantar . '. Semakan minit, senarai AJK / laporan kewangan diaudit diperlukan untuk kelulusan JAWI.',
+                        'ikon' => $agm->isBawaKeHadapan() ? 'fa-users-gear' : 'fa-stamp',
+                        'tajuk' => ($agm->isBawaKeHadapan() ? 'Pengesahan AJK Sedia Ada: ' : 'Pengesahan Keputusan AGM: ') . $namaSurau,
+                        'penerangan' => $agm->isBawaKeHadapan()
+                            ? $namaSurau . ' (Surau Sedia Ada) telah menghantar ' . $labelMesyuarat . ' beserta Salinan Surat Pentauliahan pada ' . $tarikhHantar . ' untuk pengesahan JAWI.'
+                            : $namaSurau . ' telah menghantar keputusan ' . $labelMesyuarat . ' pada ' . $tarikhHantar . '. Semakan minit, senarai AJK / laporan kewangan diaudit diperlukan untuk kelulusan JAWI.',
                         'badge' => 'Menunggu Pengesahan',
                         'badge_class' => 'bg-warning text-dark',
                         'pautan' => route('admin.jawi.agm.show', $agm),
-                        'label_butang' => 'Semak Keputusan AGM',
+                        'label_butang' => $agm->isBawaKeHadapan() ? 'Semak AJK Sedia Ada' : 'Semak Keputusan AGM',
                     ]);
                 }
 
@@ -703,8 +747,12 @@ class DashboardController extends Controller
                     $bakiBankV2 = 0.0;
 
                     if ($surau) {
-                        $wajib = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan', 'tahun_didirikan'];
-                        $maklumatLengkap = collect($wajib)->every(fn ($f) => filled($surau->{$f}));
+                        $wajib = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan'];
+                        if (!$surau->isSediaAda()) {
+                            $wajib[] = 'tahun_didirikan';
+                        }
+                        $maklumatLengkap = $surau->status_maklumat === 'DIKEMASKINI_SEPENUHNYA'
+                            || collect($wajib)->every(fn ($f) => filled($surau->{$f}));
                         $statistikSurau['maklumat_lengkap'] = $maklumatLengkap;
 
                         // 1. Tindakan Surau: Lengkapkan Profil / Maklumat Surau
@@ -752,15 +800,27 @@ class DashboardController extends Controller
                         $statistikSurau['sesi_label'] = $sesiSemasa?->label;
 
                         if (!$sesiSemasa) {
-                            $tindakanPenting->push([
-                                'kategori' => 'AGM',
-                                'tahap' => 'warning',
-                                'ikon' => 'fa-calendar-plus',
-                                'tajuk' => 'Rekod Sesi & Mesyuarat Agung Tahunan (AGM)',
-                                'penerangan' => 'Sesi AGM terkini belum didaftarkan. Sila daftarkan sesi baharu (cth: 2026/2028) dan tarikh mesyuarat.',
-                                'pautan' => route('surau.agm.create'),
-                                'label_butang' => 'Rekod Sesi AGM',
-                            ]);
+                            if ($surau->isSediaAda()) {
+                                $tindakanPenting->push([
+                                    'kategori' => 'AJK',
+                                    'tahap' => 'warning',
+                                    'ikon' => 'fa-users-gear',
+                                    'tajuk' => 'Daftar AJK Penggal Semasa (Surau Sedia Ada)',
+                                    'penerangan' => 'Rekodkan senarai AJK semasa beserta Salinan Surat Pentauliahan JAWI bagi mengaktifkan akaun Pengerusi, Bendahari dan Pemeriksa Kira-Kira untuk Modul Kewangan.',
+                                    'pautan' => route('surau.jawatankuasa.edit'),
+                                    'label_butang' => 'Daftar AJK Semasa',
+                                ]);
+                            } else {
+                                $tindakanPenting->push([
+                                    'kategori' => 'AGM',
+                                    'tahap' => 'warning',
+                                    'ikon' => 'fa-calendar-plus',
+                                    'tajuk' => 'Rekod Sesi & Mesyuarat Agung Tahunan (AGM)',
+                                    'penerangan' => 'Sesi AGM terkini belum didaftarkan. Sila daftarkan sesi baharu (cth: 2026/2028) dan tarikh mesyuarat.',
+                                    'pautan' => route('surau.agm.create'),
+                                    'label_butang' => 'Rekod Sesi AGM',
+                                ]);
+                            }
                         } else {
                             $sesiSemasa->load(['mesyuarat.pengesahanTerkini']);
                             $mesyuaratBil1 = $sesiSemasa->mesyuarat->firstWhere('bilangan', 1);
@@ -784,22 +844,25 @@ class DashboardController extends Controller
                             $pengesahanAgmService = app(\App\Services\PengesahanAgmService::class);
 
                             foreach ($sesiSemasa->mesyuarat as $mesyuarat) {
-                                $labelMesyuarat = 'Mesyuarat AGM Bil. ' . $mesyuarat->bilangan . ' (' . $mesyuarat->tahun . ')';
+                                $isBawa = $mesyuarat->isBawaKeHadapan();
+                                $labelMesyuarat = $isBawa
+                                    ? 'Rekod AJK Sedia Ada (Sesi ' . $sesiSemasa->label . ')'
+                                    : 'Mesyuarat AGM Bil. ' . $mesyuarat->bilangan . ' (' . $mesyuarat->tahun . ')';
 
                                 // A. Perlu Pembetulan oleh Surau (JAWI telah kembalikan kuiri)
                                 if ($mesyuarat->status_pengesahan === 'PERLU_PEMBETULAN') {
                                     $statistikSurau['agm_perlu_tindakan_count']++;
                                     $itemDitolak = $mesyuarat->itemBelumDibetulkan();
-                                    $itemLabels = array_map(fn($it) => \App\Models\SurauAgmPengesahan::ITEM_LABEL[$it] ?? $it, $itemDitolak);
-                                    $teksItem = !empty($itemLabels) ? implode(', ', $itemLabels) : 'dokumen mesyuarat';
+                                    $itemLabels = array_map(fn($it) => $mesyuarat->labelItemPengesahan($it), $itemDitolak);
+                                    $teksItem = !empty($itemLabels) ? implode(', ', $itemLabels) : 'dokumen berkaitan';
 
                                     $tindakanPenting->push([
                                         'kategori' => 'AGM_KUIRI',
                                         'tahap' => 'danger',
                                         'ikon' => 'fa-rotate-left',
                                         'tajuk' => 'Pembetulan Diperlukan: ' . $labelMesyuarat,
-                                        'penerangan' => 'JAWI telah memulangkan keputusan mesyuarat untuk pembetulan (' . $teksItem . '). Sila kemaskini dan hantar semula untuk pengesahan.',
-                                        'pautan' => route('surau.agm.keputusan.index', $mesyuarat),
+                                        'penerangan' => 'JAWI telah memulangkan ' . ($isBawa ? 'rekod AJK sedia ada' : 'keputusan mesyuarat') . ' untuk pembetulan (' . $teksItem . '). Sila kemaskini dan hantar semula untuk pengesahan.',
+                                        'pautan' => $isBawa ? route('surau.jawatankuasa.edit') : route('surau.agm.keputusan.index', $mesyuarat),
                                         'label_butang' => 'Buat Pembetulan',
                                     ]);
                                 }
@@ -815,7 +878,7 @@ class DashboardController extends Controller
                                             'ikon' => 'fa-paper-plane',
                                             'tajuk' => 'Sedia Dihantar: ' . $labelMesyuarat,
                                             'penerangan' => 'Semua dokumen dan maklumat bagi ' . $labelMesyuarat . ' telah lengkap. Sila hantar untuk semakan & pengesahan rasmi JAWI.',
-                                            'pautan' => route('surau.agm.pengesahan.index', $mesyuarat),
+                                            'pautan' => $isBawa ? route('surau.jawatankuasa.edit') : route('surau.agm.pengesahan.index', $mesyuarat),
                                             'label_butang' => 'Hantar Pengesahan JAWI',
                                         ]);
                                     } else {
@@ -828,7 +891,7 @@ class DashboardController extends Controller
                                             'ikon' => 'fa-clipboard-list',
                                             'tajuk' => 'Lengkapkan Keputusan: ' . $labelMesyuarat,
                                             'penerangan' => 'Terdapat ' . count($kekurangan) . ' item belum lengkap sebelum boleh dihantar ke JAWI: ' . $ringkasanKurang,
-                                            'pautan' => route('surau.agm.keputusan.index', $mesyuarat),
+                                            'pautan' => $isBawa ? route('surau.jawatankuasa.edit') : route('surau.agm.keputusan.index', $mesyuarat),
                                             'label_butang' => 'Lengkapkan Dokumen',
                                         ]);
                                     }
@@ -840,8 +903,8 @@ class DashboardController extends Controller
                                         'kategori' => 'SEMAKAN_AGM',
                                         'tahap' => 'warning',
                                         'ikon' => 'fa-hourglass-half',
-                                        'tajuk' => 'Pengesahan Keputusan ' . $labelMesyuarat,
-                                        'penerangan' => 'Surau telah menghantar keputusan mesyuarat pada ' . ($mesyuarat->dihantar_pengesahan_at?->format('d/m/Y h:i A') ?? '-') . '. Tindakan oleh Pentadbir JAWI untuk menyemak minit, laporan & mengesahkan.',
+                                        'tajuk' => 'Pengesahan ' . $labelMesyuarat,
+                                        'penerangan' => 'Surau telah menghantar ' . ($isBawa ? 'rekod AJK penggal semasa beserta surat pentauliahan' : 'keputusan mesyuarat') . ' pada ' . ($mesyuarat->dihantar_pengesahan_at?->format('d/m/Y h:i A') ?? '-') . '. Menunggu tindakan semakan & pengesahan Pentadbir JAWI.',
                                         'status_badge' => 'Menunggu Tindakan JAWI',
                                         'badge_class' => 'bg-warning text-dark',
                                         'pautan' => route('surau.agm.pengesahan.index', $mesyuarat),
@@ -852,17 +915,47 @@ class DashboardController extends Controller
                                 elseif ($mesyuarat->status_pengesahan === 'DISAHKAN') {
                                     $statistikSurau['agm_disahkan_count']++;
                                     if ($mesyuarat->bilangan === 1) {
-                                        $tindakanJawi->push([
-                                            'kategori' => 'PENTAULIAHAN',
-                                            'tahap' => 'success',
-                                            'ikon' => 'fa-stamp',
-                                            'tajuk' => 'Surat Pentauliahan AJK ' . $labelMesyuarat,
-                                            'penerangan' => 'JAWI telah meluluskan & mengesahkan pelantikan AJK. Surat pentauliahan rasmi telah dikeluarkan oleh JAWI' . ($mesyuarat->surat_no_rujukan ? ' (No: ' . $mesyuarat->surat_no_rujukan . ')' : '') . '.',
-                                            'status_badge' => 'Telah Disahkan JAWI',
-                                            'badge_class' => 'bg-success text-white',
-                                            'pautan' => route('surau.agm.pengesahan.surat', $mesyuarat),
-                                            'label_butang' => 'Cetak Surat Pentauliahan',
-                                        ]);
+                                        if ($isBawa) {
+                                            $tindakanJawi->push([
+                                                'kategori' => 'PENTAULIAHAN',
+                                                'tahap' => 'success',
+                                                'ikon' => 'fa-stamp',
+                                                'tajuk' => 'AJK Sedia Ada Disahkan JAWI (' . $sesiSemasa->label . ')',
+                                                'penerangan' => 'JAWI telah mengesahkan senarai AJK penggal semasa berdasarkan Surat Pentauliahan sedia ada.',
+                                                'status_badge' => 'Telah Disahkan JAWI',
+                                                'badge_class' => 'bg-success text-white',
+                                                'pautan' => $mesyuarat->adaSuratPentauliahanLama()
+                                                    ? route('surau.agm.surat-pentauliahan-lama', $mesyuarat)
+                                                    : route('surau.jawatankuasa.edit'),
+                                                'label_butang' => 'Lihat Surat Pentauliahan',
+                                            ]);
+
+                                            // Cara A: jika penggal bawa ke hadapan tamat tahun ini, gesa AGM Bil. 1 baharu
+                                            if ((int) $sesiSemasa->tahun_tamat <= now()->year) {
+                                                $tahunBaharu = now()->year;
+                                                $tindakanPenting->push([
+                                                    'kategori' => 'AGM',
+                                                    'tahap' => 'warning',
+                                                    'ikon' => 'fa-calendar-plus',
+                                                    'tajuk' => 'Penggal ' . $sesiSemasa->label . ' Tamat Tahun Ini — Adakan AGM Bil. 1',
+                                                    'penerangan' => 'Tempoh lantikan AJK sedia ada tamat pada tahun ' . $tahunBaharu . '. Sila rekod dan laksanakan Mesyuarat AGM Bil. 1 bagi penggal baharu (' . $tahunBaharu . '/' . ($tahunBaharu + 2) . ').',
+                                                    'pautan' => route('surau.agm.create'),
+                                                    'label_butang' => 'Rekod AGM Bil. 1 Baharu',
+                                                ]);
+                                            }
+                                        } else {
+                                            $tindakanJawi->push([
+                                                'kategori' => 'PENTAULIAHAN',
+                                                'tahap' => 'success',
+                                                'ikon' => 'fa-stamp',
+                                                'tajuk' => 'Surat Pentauliahan AJK ' . $labelMesyuarat,
+                                                'penerangan' => 'JAWI telah meluluskan & mengesahkan pelantikan AJK. Surat pentauliahan rasmi telah dikeluarkan oleh JAWI' . ($mesyuarat->surat_no_rujukan ? ' (No: ' . $mesyuarat->surat_no_rujukan . ')' : '') . '.',
+                                                'status_badge' => 'Telah Disahkan JAWI',
+                                                'badge_class' => 'bg-success text-white',
+                                                'pautan' => route('surau.agm.pengesahan.surat', $mesyuarat),
+                                                'label_butang' => 'Cetak Surat Pentauliahan',
+                                            ]);
+                                        }
                                     }
                                 }
                             }

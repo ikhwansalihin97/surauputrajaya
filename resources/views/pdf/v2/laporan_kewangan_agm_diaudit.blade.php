@@ -89,26 +89,26 @@
         .sig-box {
             width: 48%;
             border: 1px solid #94a3b8;
-            padding: 8px;
+            padding: 6px 8px;
             text-align: center;
             vertical-align: top;
             background-color: #fafafa;
         }
         .sig-title {
-            font-size: 9.5px;
+            font-size: 9px;
             font-weight: bold;
             color: #1e3a8a;
-            margin-bottom: 4px;
+            margin-bottom: 3px;
             text-transform: uppercase;
         }
         .sig-img-container {
-            height: 52px;
-            margin: 4px auto;
+            height: 44px;
+            margin: 3px auto;
             display: block;
         }
         .sig-img {
-            max-height: 48px;
-            max-width: 150px;
+            max-height: 42px;
+            max-width: 145px;
         }
         .sig-line {
             border-top: 1px dotted #64748b;
@@ -149,11 +149,28 @@
         <p>Bagi Tahun Berakhir 31 Disember <strong>{{ $tahun }}</strong> @if(isset($sesi) && $sesi) &bull; Pentadbiran Jawatankuasa Sesi {{ $sesi->label }} @endif &bull; Mesyuarat Agung Tahunan (AGM) Bil. 2</p>
     </div>
 
+    @php
+        $bulanMulaPdf = $bulanMula ?? ($tetapan?->bulanMulaEfektif() ?? 1);
+        $labelTarikhMulaPdf = $tetapan?->labelTarikhPembukaan() ?? ('1 Januari ' . $tahun);
+        if (!isset($bakiTunaiAkhirTahun) || !isset($bakiBankAkhirTahun)) {
+            $pecahanFallback = \App\Models\SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, sprintf('%04d-12', $tahun));
+            $bakiTunaiAkhirTahun = $pecahanFallback['akhir_tunai'];
+            $bakiBankAkhirTahun = $pecahanFallback['akhir_bank'];
+        }
+        $tutupByKodGlobal = $senaraiTutupBulan->keyBy('bulan_tahun');
+        $tbDisemberPdf = $tutupByKodGlobal->get(sprintf('%04d-12', $tahun));
+        $bakiPenyataDisPdf = $bakiPenyataBankDisember ?? $tbDisemberPdf?->baki_penyata_bank;
+        $variansDisPdf = isset($variansBankDisember)
+            ? $variansBankDisember
+            : ($bakiPenyataDisPdf !== null ? round((float) $bakiBankAkhirTahun - (float) $bakiPenyataDisPdf, 2) : null);
+        $adaVariansDisPdf = ($variansDisPdf !== null && abs($variansDisPdf) >= 0.01);
+    @endphp
+
     {{-- RINGKASAN KPI --}}
     <table class="kpi-table">
         <tr>
             <td style="background-color: #f8fafc; width: 25%;">
-                <small style="color: #64748b; display: block; font-size: 8.5px;">Baki Awal (1 Jan)</small>
+                <small style="color: #64748b; display: block; font-size: 8.5px;">Baki Awal ({{ $labelTarikhMulaPdf }})</small>
                 <strong style="font-size: 11.5px;">RM {{ number_format($penyata->baki_awal_1jan ?? $tetapan?->jumlah_baki_awal ?? 0, 2) }}</strong>
             </td>
             <td style="background-color: #f0fdf4; width: 25%;">
@@ -264,17 +281,17 @@
     </table>
 
     {{-- KEDUDUKAN IMBANGAN TUNAI PADA 31 DISEMBER --}}
-    <table class="section-table" style="margin-bottom: 12px;">
+    <table class="section-table" style="margin-bottom: 10px;">
         <thead>
             <tr style="background-color: #f8fafc;">
                 <th colspan="2" style="font-size: 9.5px; color: #1e3a8a;">
-                    KEDUDUKAN IMBANGAN TUNAI &amp; BANK PADA 31 DISEMBER {{ $tahun }}
+                    KEDUDUKAN IMBANGAN TUNAI &amp; PERDAMAIAN BANK PADA 31 DISEMBER {{ $tahun }}
                 </th>
             </tr>
         </thead>
         <tbody>
             <tr>
-                <td style="width: 70%;">Baki Tunai &amp; Bank Pada 1 Januari {{ $tahun }}</td>
+                <td style="width: 70%;">Baki Tunai &amp; Bank Pada {{ $labelTarikhMulaPdf }}</td>
                 <td class="text-end font-mono">RM {{ number_format($penyata->baki_awal_1jan ?? $tetapan?->jumlah_baki_awal ?? 0, 2) }}</td>
             </tr>
             <tr>
@@ -286,8 +303,36 @@
                 <td class="text-end font-mono" style="color: #dc2626;">- RM {{ number_format($totalPerbelanjaan, 2) }}</td>
             </tr>
             <tr style="background-color: #f0fdf4; font-weight: bold;">
-                <td style="text-transform: uppercase;">BAKI AKHIR TUNAI &amp; BANK PADA 31 DISEMBER {{ $tahun }} (DI IMBANGKAN)</td>
-                <td class="text-end font-mono" style="font-size: 10.5px; color: #1e3a8a;">RM {{ number_format($bakiBukuAkhir, 2) }}</td>
+                <td style="text-transform: uppercase;">BAKI AKHIR TUNAI &amp; BANK PADA 31 DISEMBER {{ $tahun }}</td>
+                <td class="text-end font-mono" style="font-size: 10px; color: #1e3a8a;">RM {{ number_format($bakiBukuAkhir, 2) }}</td>
+            </tr>
+            <tr>
+                <td style="padding-left: 14px; color: #475569; font-size: 9px;">&bull; Pecahan Tunai di Tangan (31 Disember {{ $tahun }})</td>
+                <td class="text-end font-mono" style="font-size: 9px;">RM {{ number_format((float) $bakiTunaiAkhirTahun, 2) }}</td>
+            </tr>
+            <tr>
+                <td style="padding-left: 14px; color: #475569; font-size: 9px;">&bull; Pecahan Baki Buku Bank (31 Disember {{ $tahun }})</td>
+                <td class="text-end font-mono" style="font-size: 9px;">RM {{ number_format((float) $bakiBankAkhirTahun, 2) }}</td>
+            </tr>
+            <tr>
+                <td style="padding-left: 14px; color: #475569; font-size: 9px;">&bull; Baki Penyata Bank Penutup (31 Disember {{ $tahun }})</td>
+                <td class="text-end font-mono" style="font-size: 9px;">
+                    {{ $bakiPenyataDisPdf !== null ? 'RM ' . number_format((float) $bakiPenyataDisPdf, 2) : 'Belum Dimuat Naik' }}
+                </td>
+            </tr>
+            <tr style="background-color: {{ $variansDisPdf === null ? '#fffbeb' : ($adaVariansDisPdf ? '#fef2f2' : '#f0fdf4') }}; font-weight: bold;">
+                <td style="padding-left: 14px; font-size: 9px; color: {{ $variansDisPdf === null ? '#92400e' : ($adaVariansDisPdf ? '#dc2626' : '#166534') }};">
+                    &bull; Varians Penutup Bank (Buku Bank - Penyata Bank)
+                </td>
+                <td class="text-end font-mono" style="font-size: 9px; color: {{ $variansDisPdf === null ? '#92400e' : ($adaVariansDisPdf ? '#dc2626' : '#166534') }};">
+                    @if($variansDisPdf === null)
+                        [ Belum Disemak ]
+                    @elseif(!$adaVariansDisPdf)
+                        RM 0.00 [ Seimbang ]
+                    @else
+                        {{ $variansDisPdf > 0 ? '+' : '-' }}RM {{ number_format(abs($variansDisPdf), 2) }} [ Tidak Seimbang ]
+                    @endif
+                </td>
             </tr>
         </tbody>
     </table>
@@ -511,18 +556,20 @@
     @php
         $namaBulan = [1=>'Januari',2=>'Februari',3=>'Mac',4=>'April',5=>'Mei',6=>'Jun',7=>'Julai',8=>'Ogos',9=>'September',10=>'Oktober',11=>'November',12=>'Disember'];
         $tutupByKod = $senaraiTutupBulan->keyBy('bulan_tahun');
+        $bilBulanVariansPdf = 0;
+        $bilBulanBelumPenyataPdf = 0;
     @endphp
 
     <table class="table-data">
         <thead>
             <tr>
-                <th style="width: 35px;" class="text-center">Bil</th>
-                <th style="width: 110px;">Bulan / Tahun</th>
-                <th style="width: 90px;" class="text-center">Tarikh Penyata</th>
-                <th style="width: 120px;" class="text-end">Baki Penyata Bank (RM)</th>
-                <th style="width: 120px;" class="text-end">Baki Buku Bank (RM)</th>
-                <th style="width: 90px;" class="text-end">Selisih (RM)</th>
-                <th style="width: 100px;" class="text-center">Status Imbangan</th>
+                <th style="width: 30px;" class="text-center">Bil</th>
+                <th style="width: 105px;">Bulan / Tahun</th>
+                <th style="width: 85px;" class="text-center">Tarikh Penyata</th>
+                <th style="width: 115px;" class="text-end">Baki Penyata Bank (RM)</th>
+                <th style="width: 115px;" class="text-end">Baki Buku Bank (RM)</th>
+                <th style="width: 95px;" class="text-end">Varians (RM)</th>
+                <th style="width: 110px;" class="text-center">Status Imbangan</th>
             </tr>
         </thead>
         <tbody>
@@ -530,28 +577,45 @@
                 @php
                     $kodBln = sprintf('%04d-%02d', $tahun, $m);
                     $tb = $tutupByKod->get($kodBln);
-                    $bakiBank = $tb && $tb->baki_penyata_bank !== null ? (float)$tb->baki_penyata_bank : null;
-                    $bakiBukuM = $tb && $tb->baki_akhir_buku !== null ? (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku) : null;
-                    $selisih = ($bakiBank !== null && $bakiBukuM !== null) ? round(abs($bakiBukuM - $bakiBank), 2) : null;
+                    $isAktifBln = ($m >= $bulanMulaPdf);
+                    $isBankAktifBln = $surau->adakahAkaunBankAktifPadaBulan($kodBln);
+                    $bakiBank = ($isAktifBln && $tb && $tb->baki_penyata_bank !== null) ? (float) $tb->baki_penyata_bank : null;
+                    $bakiBukuM = ($isAktifBln && $tb && $tb->baki_akhir_buku !== null) ? (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku) : null;
+                    $variansM = ($bakiBank !== null && $bakiBukuM !== null) ? round($bakiBukuM - $bakiBank, 2) : null;
+                    if ($isAktifBln) {
+                        if ($variansM !== null && abs($variansM) >= 0.01) {
+                            $bilBulanVariansPdf++;
+                        } elseif ($bakiBank === null && $isBankAktifBln) {
+                            $bilBulanBelumPenyataPdf++;
+                        }
+                    }
                 @endphp
-                <tr>
+                <tr style="{{ !$isAktifBln ? 'background-color: #f8fafc; color: #94a3b8;' : '' }}">
                     <td class="text-center">{{ $m }}</td>
                     <td class="fw-bold">{{ $namaBulan[$m] }} {{ $tahun }}</td>
-                    <td class="text-center font-mono">{{ $tb?->tarikh_penyata ? $tb->tarikh_penyata->format('d/m/Y') : '-' }}</td>
+                    <td class="text-center font-mono">{{ $isAktifBln && $tb?->tarikh_penyata ? $tb->tarikh_penyata->format('d/m/Y') : '-' }}</td>
                     <td class="text-end font-mono">{{ $bakiBank !== null ? number_format($bakiBank, 2) : '-' }}</td>
-                    <td class="text-end font-mono fw-bold" style="color: #1e40af;">{{ $bakiBukuM !== null ? number_format($bakiBukuM, 2) : '-' }}</td>
-                    <td class="text-end font-mono {{ $selisih && $selisih > 0 ? 'text-danger fw-bold' : '' }}">
-                        {{ $selisih !== null ? number_format($selisih, 2) : '-' }}
+                    <td class="text-end font-mono fw-bold" style="color: {{ $isAktifBln ? '#1e40af' : '#94a3b8' }};">{{ $bakiBukuM !== null ? number_format($bakiBukuM, 2) : '-' }}</td>
+                    <td class="text-end font-mono {{ $variansM !== null && abs($variansM) >= 0.01 ? 'fw-bold' : '' }}" style="color: {{ $variansM !== null && abs($variansM) >= 0.01 ? '#dc2626' : ($variansM !== null ? '#166534' : '#94a3b8') }};">
+                        @if($variansM !== null)
+                            {{ abs($variansM) < 0.01 ? '0.00' : (($variansM > 0 ? '+' : '-') . number_format(abs($variansM), 2)) }}
+                        @else
+                            -
+                        @endif
                     </td>
                     <td class="text-center">
-                        @if($bakiBank !== null && $bakiBukuM !== null)
-                            @if($selisih == 0)
+                        @if(!$isAktifBln)
+                            <span style="color: #64748b;">Sebelum Mula</span>
+                        @elseif($variansM !== null)
+                            @if(abs($variansM) < 0.01)
                                 <span style="color: #166534; font-weight: bold;">[ Seimbang ]</span>
                             @else
-                                <span style="color: #dc2626; font-weight: bold;">[ Beza RM {{ number_format($selisih, 2) }} ]</span>
+                                <span style="color: #dc2626; font-weight: bold;">[ Tidak Seimbang ]</span>
                             @endif
+                        @elseif(!$isBankAktifBln)
+                            <span style="color: #0369a1;">[ Tunai Sahaja ]</span>
                         @else
-                            <span style="color: #94a3b8;">-</span>
+                            <span style="color: #92400e;">[ Belum Dimuat Naik ]</span>
                         @endif
                     </td>
                 </tr>
@@ -559,8 +623,27 @@
         </tbody>
     </table>
 
-    <div style="font-size: 8.5px; color: #64748b; text-align: center; margin-top: 30px; border-top: 1px dotted #cbd5e1; padding-top: 8px;">
-        Dokumen rasmi ini dijana secara automatik oleh Sistem Maklumat Surau JAWI (Modul Kewangan &amp; Tadbir Urus AGM).
+    <table class="section-table" style="margin-top: 8px;">
+        <tbody>
+            <tr style="background-color: {{ $bilBulanVariansPdf > 0 ? '#fef2f2' : ($bilBulanBelumPenyataPdf > 0 ? '#fffbeb' : '#f0fdf4') }};">
+                <td style="width: 55%; font-weight: bold; color: #1e293b;">
+                    RINGKASAN IMBANGAN BANK TAHUNAN ({{ strtoupper($namaBulan[$bulanMulaPdf]) }} - DISEMBER {{ $tahun }}, {{ 13 - $bulanMulaPdf }} BULAN AKTIF)
+                </td>
+                <td class="text-end fw-bold" style="color: {{ $bilBulanVariansPdf > 0 ? '#dc2626' : ($bilBulanBelumPenyataPdf > 0 ? '#92400e' : '#166534') }};">
+                    @if($bilBulanVariansPdf > 0)
+                        [ TERDAPAT VARIANS PADA {{ $bilBulanVariansPdf }} BULAN ]
+                    @elseif($bilBulanBelumPenyataPdf > 0)
+                        [ {{ $bilBulanBelumPenyataPdf }} BULAN BELUM MUAT NAIK PENYATA BANK ]
+                    @else
+                        [ SEIMBANG SEPENUHNYA (RM 0.00) ]
+                    @endif
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div style="font-size: 8.5px; color: #64748b; text-align: center; margin-top: 24px; border-top: 1px dotted #cbd5e1; padding-top: 8px;">
+        Dokumen rasmi ini dijana secara automatik oleh Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya (Modul Kewangan &amp; Tadbir Urus AGM).
     </div>
 
 </body>

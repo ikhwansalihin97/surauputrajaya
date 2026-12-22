@@ -11,22 +11,18 @@
         HEADER KORPORAT
     ========================================================== --}}
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex align-items-center position-relative">
-            <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                <i class="fa-solid fa-clock-rotate-left fa-2x"></i>
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-shield-halved me-1"></i> PENTADBIR SISTEM &bull; KESELAMATAN
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-clock-rotate-left me-1"></i> AUDIT TRAIL
+                </span>
             </div>
-            <div>
-                <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
-                    <i class="fa-solid fa-shield-halved me-1"></i> LOG KESELAMATAN &amp; AUDIT TRAIL
-                </div>
-                <h4 class="fw-bold mb-0 text-white">
-                    Pengurusan Jejak Audit Sistem
-                </h4>
-                <small class="text-white-50">
-                    Rekod audit keselamatan transaksi dan aktiviti perubahan data pengguna sistem E-Surau JAWI.
-                </small>
+            <h4 class="fw-bold mb-1 text-white">Pengurusan Jejak Audit Sistem</h4>
+            <div class="small text-white-50">
+                Rekod audit keselamatan transaksi dan aktiviti perubahan data pengguna Sistem Pengurusan Surau JAWI Putrajaya.
             </div>
         </div>
     </div>

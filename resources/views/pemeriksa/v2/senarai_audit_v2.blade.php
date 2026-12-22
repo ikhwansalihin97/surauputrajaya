@@ -3,19 +3,33 @@
 @section('content')
 <div class="container-fluid py-3">
 
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="badge bg-primary px-2 py-0.5 text-uppercase" style="font-size: 10px;">Audit Dalaman V2</span>
-                <span class="text-muted small">&bull; {{ $surau->nama_surau }}</span>
+    {{-- ── HERO HEADER KORPORAT ── --}}
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-clipboard-check me-1"></i> PENGAUDITAN KEWANGAN SURAU
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-scale-balanced me-1"></i> PEMERIKSA KIRA-KIRA
+                </span>
             </div>
-            <h4 class="fw-bold mb-1" style="color: #0f172a;">
-                <i class="fa-solid fa-clipboard-check text-primary me-2"></i>Pengauditan Kewangan Surau V2
-            </h4>
-            <p class="text-muted small mb-0">
+            <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
+            <div class="small text-white-50">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
                 Pemeriksaan bebas berekod oleh Pemeriksa Kira-Kira 1 &amp; 2 bagi penyediaan Laporan Tahunan AGM.
-            </p>
+            </div>
         </div>
+    </div>
+
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <a href="{{ route('pemeriksa.dashboard') }}" class="btn btn-light border btn-sm fw-semibold text-dark px-3 py-1.5">
+            <i class="fa-solid fa-arrow-left me-1.5 text-muted"></i> Papan Pemuka
+        </a>
     </div>
 
     @if(session('success'))

@@ -13,6 +13,7 @@ use App\Http\Controllers\AdminPermohonanController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ActivationController;
+use App\Http\Controllers\AgmKehadiranAwamController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 
@@ -123,6 +124,14 @@ Route::get('/activate/{token}', [ActivationController::class, 'showForm'])
 Route::post('/activate/{token}', [ActivationController::class, 'setPassword'])
     ->middleware('throttle:10,1')
     ->name('account.activate.set');
+
+// Pendaftaran kehadiran awam AGM melalui Kod QR / pautan unik (tanpa log masuk)
+Route::get('/agm/kehadiran/{token}', [AgmKehadiranAwamController::class, 'show'])
+    ->name('agm.kehadiran.awam.show');
+
+Route::post('/agm/kehadiran/{token}', [AgmKehadiranAwamController::class, 'store'])
+    ->middleware('throttle:30,1')
+    ->name('agm.kehadiran.awam.store');
 
 
 
@@ -243,6 +252,14 @@ Route::middleware('auth')->group(function () {
     | Kemaskini terus rekod rasmi surau (jadual suraus) tanpa kelulusan.
     */
 
+    // Muat turun salinan surat pendaftaran lama JAWI (terkawal mengikut peranan: JAWI/Admin, Masjid Kariah, Surau sendiri)
+    Route::get('/surau/{surau}/surat-pendaftaran-lama', [JawiSurauController::class, 'muatTurunSuratLama'])
+        ->name('surau.surat-pendaftaran-lama');
+
+    // Muat turun salinan surat pentauliahan AJK sedia ada (bawa ke hadapan) - terkawal mengikut peranan
+    Route::get('/surau/agm/{mesyuarat}/surat-pentauliahan-lama', [SurauJawatankuasaController::class, 'muatTurunSuratPentauliahanLama'])
+        ->name('surau.agm.surat-pentauliahan-lama');
+
     Route::middleware(['role:surau', 'surau.maklumat.lengkap'])->group(function () {
 
         Route::get('/surau/maklumat', [SurauMaklumatController::class, 'edit'])
@@ -257,6 +274,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/surau/jawatankuasa', [SurauJawatankuasaController::class, 'update'])
             ->name('surau.jawatankuasa.update');
 
+        Route::post('/surau/jawatankuasa/sedia-ada', [SurauJawatankuasaController::class, 'storeSediaAda'])
+            ->name('surau.jawatankuasa.sedia-ada.store');
+
         // Mesyuarat Agung Tahunan (AGM) mengikut sesi
         Route::get('/surau/agm', [SurauAgmController::class, 'index'])->name('surau.agm.index');
         Route::get('/surau/agm/rekod', [SurauAgmController::class, 'create'])->name('surau.agm.create');
@@ -266,8 +286,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('/surau/agm/{mesyuarat}', [SurauAgmController::class, 'destroy'])->name('surau.agm.destroy');
         Route::delete('/surau/agm-sesi/{sesi}', [SurauAgmController::class, 'destroySesi'])->name('surau.agm.sesi.destroy');
 
-        // Jemputan mesyuarat AGM (e-mel oleh sistem)
+        // Jemputan mesyuarat AGM (e-mel oleh sistem + surat panggilan umum)
         Route::get('/surau/agm/{mesyuarat}/jemputan', [SurauJemputanAgmController::class, 'index'])->name('surau.agm.jemputan.index');
+        Route::get('/surau/agm/{mesyuarat}/jemputan/surat-umum', [SurauJemputanAgmController::class, 'suratUmum'])->name('surau.agm.jemputan.suratUmum');
         Route::post('/surau/agm/{mesyuarat}/jemputan', [SurauJemputanAgmController::class, 'store'])->name('surau.agm.jemputan.store');
         Route::post('/surau/agm/{mesyuarat}/jemputan/import-ajk', [SurauJemputanAgmController::class, 'importAjk'])->name('surau.agm.jemputan.importAjk');
         Route::post('/surau/agm/{mesyuarat}/jemputan/import-jawi', [SurauJemputanAgmController::class, 'importJawi'])->name('surau.agm.jemputan.importJawi');
@@ -275,11 +296,17 @@ Route::middleware('auth')->group(function () {
         Route::post('/surau/agm/{mesyuarat}/jemputan/{jemputan}/hantar', [SurauJemputanAgmController::class, 'hantar'])->name('surau.agm.jemputan.hantar');
         Route::delete('/surau/agm/{mesyuarat}/jemputan/{jemputan}', [SurauJemputanAgmController::class, 'destroy'])->name('surau.agm.jemputan.destroy');
 
-        // Kehadiran mesyuarat AGM
+        // Kehadiran mesyuarat AGM (manual + jemputan + AJK + QR awam + import Excel/CSV)
         Route::get('/surau/agm/{mesyuarat}/kehadiran', [SurauKehadiranAgmController::class, 'index'])->name('surau.agm.kehadiran.index');
         Route::post('/surau/agm/{mesyuarat}/kehadiran', [SurauKehadiranAgmController::class, 'store'])->name('surau.agm.kehadiran.store');
         Route::post('/surau/agm/{mesyuarat}/kehadiran/jemputan', [SurauKehadiranAgmController::class, 'storeDariJemputan'])->name('surau.agm.kehadiran.dariJemputan');
         Route::post('/surau/agm/{mesyuarat}/kehadiran/ajk-penaja', [SurauKehadiranAgmController::class, 'storeDariAjk'])->name('surau.agm.kehadiran.dariAjk');
+        Route::post('/surau/agm/{mesyuarat}/kehadiran/qr-toggle', [SurauKehadiranAgmController::class, 'toggleQr'])->name('surau.agm.kehadiran.qrToggle');
+        Route::get('/surau/agm/{mesyuarat}/kehadiran/poster-qr', [SurauKehadiranAgmController::class, 'posterQr'])->name('surau.agm.kehadiran.posterQr');
+        Route::post('/surau/agm/{mesyuarat}/kehadiran/import', [SurauKehadiranAgmController::class, 'importFail'])->name('surau.agm.kehadiran.import');
+        Route::get('/surau/agm/{mesyuarat}/kehadiran/templat/{format}', [SurauKehadiranAgmController::class, 'muatTurunTemplat'])
+            ->whereIn('format', ['xlsx', 'csv'])
+            ->name('surau.agm.kehadiran.templat');
         Route::delete('/surau/agm/{mesyuarat}/kehadiran/{kehadiran}', [SurauKehadiranAgmController::class, 'destroy'])->name('surau.agm.kehadiran.destroy');
 
         // Keputusan mesyuarat AGM (minit, laporan kewangan, AJK & Pentadbir Surau)
@@ -485,6 +512,11 @@ Route::middleware('auth')->group(function () {
                         '/{user}/reset-2fa',
                         [UserController::class, 'reset2fa']
                     )->name('reset2fa');
+
+                    Route::patch(
+                        '/{user}/enable-2fa',
+                        [UserController::class, 'enable2fa']
+                    )->name('enable2fa');
 
                     Route::post(
                         '/{user}/resend-activation',
@@ -813,6 +845,8 @@ Route::middleware('auth')->group(function () {
                 Route::get('/surau/daftar', [JawiSurauController::class, 'create'])->name('surau.create');
                 Route::post('/surau', [JawiSurauController::class, 'store'])->name('surau.store');
                 Route::get('/surau/{surau}', [JawiSurauController::class, 'show'])->name('surau.show');
+                Route::put('/surau/{surau}/identiti', [JawiSurauController::class, 'updateIdentiti'])->name('surau.update-identiti');
+                Route::post('/surau/{surau}/hantar-peringatan', [JawiSurauController::class, 'hantarPeringatan'])->name('surau.hantar-peringatan');
 
                 // Pengesahan Keputusan Mesyuarat AGM surau (minit, AJK, pentadbir / laporan kewangan)
                 Route::get('/agm', [JawiPengesahanAgmController::class, 'index'])->name('agm.index');
@@ -825,6 +859,8 @@ Route::middleware('auth')->group(function () {
                 Route::put('/tetapan-surat', [JawiTetapanSuratController::class, 'update'])->name('tetapan-surat.update');
                 Route::get('/tetapan-surat/pratonton-pendaftaran', [JawiTetapanSuratController::class, 'pratontonPendaftaran'])->name('tetapan-surat.pratonton-pendaftaran');
                 Route::post('/tetapan-surat/reset-pendaftaran', [JawiTetapanSuratController::class, 'resetPendaftaran'])->name('tetapan-surat.reset-pendaftaran');
+                Route::get('/tetapan-surat/pratonton-pentauliahan', [JawiTetapanSuratController::class, 'pratontonPentauliahan'])->name('tetapan-surat.pratonton-pentauliahan');
+                Route::post('/tetapan-surat/reset-pentauliahan', [JawiTetapanSuratController::class, 'resetPentauliahan'])->name('tetapan-surat.reset-pentauliahan');
 
                 // Keputusan akhir selepas lawatan tapak (menggantikan Pentadbir Zon)
                 Route::put(

@@ -7,45 +7,30 @@
 
     {{-- ── 1. HERO HEADER KORPORAT ── --}}
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div class="d-flex align-items-center">
-                <div class="rounded-3 p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm"
-                     style="width: 54px; height: 54px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.28);">
-                    <i class="fa-solid fa-file-invoice-dollar fa-xl"></i>
-                </div>
-                <div>
-                    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                        <span class="badge bg-white bg-opacity-25 text-white" style="font-size:0.72rem; letter-spacing:0.04em;">
-                            <i class="fa-solid fa-wallet me-1"></i> MODUL KEWANGAN SURAU &bull; TADBIR URUS TAHUNAN
-                        </span>
-                        <span class="badge bg-white text-primary fw-bold" style="font-size:0.72rem;">
-                            <i class="fa-solid fa-building-columns me-1"></i> {{ $surau->nama_bank ?: 'Akaun Bank Surau' }}
-                        </span>
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
-                    <div class="small text-white-50 mt-0.5">
-                        <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi' }}</strong>
-                        @if($surau->no_akaun_bank)
-                            &bull; No. Akaun: <strong class="text-white font-monospace">{{ $surau->no_akaun_bank }}</strong>
-                        @endif
-                        @if($surau->tarikh_pembukaan_akaun)
-                            &bull; Dibuka: <strong class="text-white">{{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') }}</strong>
-                        @endif
-                        &bull; Papan Semakan Penyata &amp; Laporan Kewangan Mengikut Tahun Kewangan (Terkini di Atas)
-                    </div>
-                </div>
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-wallet me-1"></i> MODUL KEWANGAN SURAU &bull; TADBIR URUS TAHUNAN
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-building-columns me-1"></i> {{ $surau->nama_bank ?: 'Akaun Bank Surau' }}
+                </span>
             </div>
-
-            <!-- <div class="d-flex flex-wrap align-items-center gap-2">
-                <a href="{{ route('dashboard') }}" class="btn btn-light btn-sm fw-semibold shadow-sm">
-                    <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Dashboard
-                </a>
-                <a href="{{ route('surau.kewangan_v2.index', ['view' => 'bulanan']) }}" class="btn btn-warning btn-sm fw-bold text-dark shadow-sm">
-                    <i class="fa-solid fa-book-open me-1"></i> Buku Lejar Semasa
-                </a>
-            </div> -->
+            <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
+            <div class="small text-white-50">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
+                Sesi Semasa: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi' }}</strong>
+                @if($surau->no_akaun_bank)
+                    &nbsp;&bull;&nbsp; No. Akaun: <strong class="text-white font-monospace">{{ $surau->no_akaun_bank }}</strong>
+                @endif
+                @if($surau->tarikh_pembukaan_akaun)
+                    &nbsp;&bull;&nbsp; Dibuka: <strong class="text-white">{{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') }}</strong>
+                @endif
+            </div>
         </div>
     </div>
 

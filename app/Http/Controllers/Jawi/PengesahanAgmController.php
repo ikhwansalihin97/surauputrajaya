@@ -74,8 +74,8 @@ class PengesahanAgmController extends Controller
             }
             $rules["keputusan.$item.status"]  = ['required', Rule::in(['DILULUSKAN', 'DITOLAK'])];
             $rules["keputusan.$item.catatan"] = ["required_if:keputusan.$item.status,DITOLAK", 'nullable', 'string', 'max:2000'];
-            $attributes["keputusan.$item.status"]  = SurauAgmPengesahan::ITEM_LABEL[$item];
-            $attributes["keputusan.$item.catatan"] = 'Catatan ' . SurauAgmPengesahan::ITEM_LABEL[$item];
+            $attributes["keputusan.$item.status"]  = $mesyuarat->labelItemPengesahan($item);
+            $attributes["keputusan.$item.catatan"] = 'Catatan ' . $mesyuarat->labelItemPengesahan($item);
         }
 
         $data = $request->validate($rules, [

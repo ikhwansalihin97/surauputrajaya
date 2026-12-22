@@ -9,37 +9,65 @@
 <div class="container py-4">
 
     {{-- HERO CARD --}}
-    <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex align-items-center justify-content-between position-relative flex-wrap gap-3">
-            <div class="d-flex align-items-center">
-                <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                    <i class="fa-solid fa-kaaba fa-lg"></i>
-                </div>
-                <div>
-                    <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
-                        <i class="fa-solid fa-building-columns me-1"></i> PROFIL SURAU BERDAFTAR
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
-                    <div class="small text-white-50 mt-1">
-                        {{ $surau->kategori_surau }}
-                        @if($surau->no_rujukan_jawi)
-                            &bull; No. Rujukan JAWI: <span class="badge bg-light text-dark font-monospace">{{ $surau->no_rujukan_jawi }}</span>
-                        @endif
-                        @if($surau->masjid)
-                            &bull; Kariah: <strong>{{ $surau->masjid->nama_masjid }}</strong>
-                        @endif
-                    </div>
-                </div>
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-building-columns me-1"></i> PROFIL SURAU BERDAFTAR
+                </span>
+                @if($surau->no_rujukan_jawi)
+                    <span class="badge bg-white text-primary fw-bold font-monospace" style="font-size: 0.72rem;">
+                        {{ $surau->no_rujukan_jawi }}
+                    </span>
+                @endif
             </div>
-            <div class="d-flex gap-2">
-                <a href="{{ route('admin.jawi.surau.index') }}" class="btn btn-light fw-bold shadow-sm">
-                    <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Senarai
-                </a>
+            <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
+            <div class="small text-white-50">
+                {{ $surau->kategori_surau }}
+                @if($surau->masjid)
+                    &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid->nama_masjid }}</strong>
+                @endif
             </div>
         </div>
     </div>
+
+    {{-- BAR TINDAKAN & NAVIGASI --}}
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('admin.jawi.surau.index') }}" class="btn btn-light border btn-sm fw-semibold text-dark px-3 py-1.5">
+                <i class="fa-solid fa-arrow-left me-1.5 text-muted"></i> Kembali ke Senarai
+            </a>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if($surau->adaSuratPendaftaranLama())
+                <a href="{{ route('surau.surat-pendaftaran-lama', $surau) }}" target="_blank" class="btn btn-outline-danger btn-sm fw-semibold px-3 py-1.5">
+                    <i class="fa-solid fa-file-pdf me-1"></i> Surat Pendaftaran Lama
+                </a>
+            @elseif($surau->application?->bolehCetakSuratPendaftaran())
+                <a href="{{ route('laporan.permohonan.surat-pendaftaran', $surau->application) }}" target="_blank" class="btn btn-outline-success btn-sm fw-semibold px-3 py-1.5">
+                    <i class="fa-solid fa-file-circle-check me-1"></i> Surat Pengesahan (PDF)
+                </a>
+            @endif
+        </div>
+    </div>
+
+    @if(session('success'))
+        <div class="alert alert-success border-0 shadow-sm mb-4 alert-dismissible fade show">
+            <i class="fa-solid fa-circle-check me-2"></i> {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger border-0 shadow-sm mb-4 alert-dismissible fade show">
+            <i class="fa-solid fa-circle-exclamation me-2"></i> {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+    @if($errors->any())
+        <div class="alert alert-danger border-0 shadow-sm mb-4">
+            <ul class="mb-0 small ps-3">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+        </div>
+    @endif
 
     {{-- STATUS MAKLUMAT & SUMBER PENDAFTARAN --}}
     <div class="row g-3 mb-4">
@@ -94,7 +122,24 @@
                             &bull; <i class="fa-solid fa-phone me-1"></i> {{ $surau->user->phone_number }}
                         @endif
                         @if($surau->user->activation_token)
-                            <div><span class="badge bg-warning text-dark mt-1">Akaun Belum Aktif</span></div>
+                            <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
+                                <span class="badge bg-warning text-dark">Akaun Belum Aktif</span>
+                                <form action="{{ route('admin.jawi.surau.hantar-peringatan', $surau) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-xs btn-outline-primary py-0 px-2 fw-semibold" style="font-size: 0.72rem;">
+                                        <i class="fa-solid fa-paper-plane me-1"></i> Hantar Semula Pengaktifan
+                                    </button>
+                                </form>
+                            </div>
+                        @elseif($surau->status_maklumat !== 'DIKEMASKINI_SEPENUHNYA')
+                            <div class="mt-2">
+                                <form action="{{ route('admin.jawi.surau.hantar-peringatan', $surau) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-xs btn-outline-warning text-dark py-0 px-2 fw-semibold" style="font-size: 0.72rem;">
+                                        <i class="fa-solid fa-bell me-1"></i> Hantar Peringatan Profil
+                                    </button>
+                                </form>
+                            </div>
                         @endif
                     @endif
                 </div>
@@ -110,8 +155,68 @@
             
             {{-- 1. MAKLUMAT ASAS & ALAMAT --}}
             <div class="card border-0 shadow-sm rounded-3 mb-4">
-                <div class="card-header bg-white py-3 fw-bold" style="border-bottom:2px solid #eff6ff;">
-                    <i class="fa-solid fa-circle-info me-2 text-primary"></i>Maklumat Asas &amp; Alamat
+                <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-bottom:2px solid #eff6ff;">
+                    <div class="fw-bold"><i class="fa-solid fa-circle-info me-2 text-primary"></i>Maklumat Asas &amp; Alamat</div>
+                    <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" data-bs-toggle="collapse" data-bs-target="#collapseKemaskiniIdentitiJawi">
+                        <i class="fa-solid fa-pen-to-square me-1"></i> Kemaskini Identiti Rasmi / Surat Lama
+                    </button>
+                </div>
+                <div class="collapse {{ $errors->any() ? 'show' : '' }}" id="collapseKemaskiniIdentitiJawi">
+                    <div class="p-4 bg-light border-bottom">
+                        <form action="{{ route('admin.jawi.surau.update-identiti', $surau) }}" method="POST" enctype="multipart/form-data">
+                            @csrf
+                            @method('PUT')
+                            <div class="small fw-bold text-primary mb-3">
+                                <i class="fa-solid fa-lock-open me-1"></i> Kawalan Identiti Rasmi Surau (Khusus Pentadbir JAWI)
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">Nama Surau <span class="text-danger">*</span></label>
+                                    <input type="text" name="nama_surau" class="form-control form-control-sm" value="{{ old('nama_surau', $surau->nama_surau) }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">No. Rujukan JAWI <span class="text-danger">*</span></label>
+                                    <input type="text" name="no_rujukan_jawi" class="form-control form-control-sm font-monospace" value="{{ old('no_rujukan_jawi', $surau->no_rujukan_jawi) }}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">Kategori Surau <span class="text-danger">*</span></label>
+                                    <select name="kategori_surau" class="form-select form-select-sm" required>
+                                        @foreach(['Surau Jumaat', 'Surau Komuniti'] as $opt)
+                                            <option value="{{ $opt }}" {{ old('kategori_surau', $surau->kategori_surau) === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">Kariah Masjid <span class="text-danger">*</span></label>
+                                    <select name="masjid_id" class="form-select form-select-sm" required>
+                                        @foreach($masjids as $m)
+                                            <option value="{{ $m->id }}" {{ (string) old('masjid_id', $surau->masjid_id) === (string) $m->id ? 'selected' : '' }}>{{ $m->nama_masjid }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-semibold">Salinan Surat Pendaftaran Lama JAWI (PDF/JPG/PNG, maks. 5MB)</label>
+                                    @if($surau->adaSuratPendaftaranLama())
+                                        <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+                                            <a href="{{ route('surau.surat-pendaftaran-lama', $surau) }}" target="_blank" class="btn btn-sm btn-outline-success fw-semibold">
+                                                <i class="fa-solid fa-file-pdf me-1"></i> Lihat Fail Semasa
+                                            </a>
+                                            <div class="form-check mb-0">
+                                                <input class="form-check-input" type="checkbox" name="buang_surat_lama" value="1" id="buangSuratLama">
+                                                <label class="form-check-label small text-danger" for="buangSuratLama">Buang salinan semasa</label>
+                                            </div>
+                                        </div>
+                                    @endif
+                                    <input type="file" name="surat_pendaftaran_lama" accept=".pdf,.jpg,.jpeg,.png" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-12 text-end">
+                                    <button type="submit" class="btn btn-sm btn-primary fw-bold px-3">
+                                        <i class="fa-solid fa-floppy-disk me-1"></i> Simpan Identiti Rasmi
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
                 </div>
                 <div class="card-body p-4">
                     <div class="row g-3">

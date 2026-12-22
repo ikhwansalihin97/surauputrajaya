@@ -37,6 +37,17 @@ class AgmController extends Controller
     public function create(Request $request)
     {
         $surau = $this->activeSurau();
+
+        // Jika rekod AJK bawa ke hadapan sedang menunggu / perlu pembetulan JAWI, selesaikan dahulu
+        $sesiSemasa = $surau->sesiSemasa();
+        $bil1Semasa = $sesiSemasa
+            ? SurauAgmMesyuarat::where('agm_sesi_id', $sesiSemasa->id)->where('bilangan', 1)->first()
+            : null;
+        if ($bil1Semasa && $bil1Semasa->isBawaKeHadapan() && $bil1Semasa->status_pengesahan !== 'DISAHKAN') {
+            return redirect()->route('surau.agm.index')
+                ->with('info', 'Pendaftaran AJK penggal semasa sedang dalam proses pengesahan JAWI. Sila tunggu pengesahan selesai sebelum merekod Mesyuarat AGM seterusnya.');
+        }
+
         $sesiSedia = $this->sesiSedia($surau);
         $keputusanTahun = $this->tentukanTahunMulaTerhad($sesiSedia);
         $tahunMula = $keputusanTahun['tahun_mula'];
@@ -105,14 +116,36 @@ class AgmController extends Controller
     /** [tahun_mula => [bilangan yang telah direkodkan]] bagi semua sesi surau */
     private function sesiSedia(Surau $surau): array
     {
-        return $surau->agmSesi()->with('mesyuarat:id,agm_sesi_id,bilangan')->get()
-            ->mapWithKeys(fn ($s) => [$s->tahun_mula => $s->mesyuarat->pluck('bilangan')->map(fn ($b) => (int) $b)->all()])
+        return $surau->agmSesi()
+            ->with('mesyuarat:id,agm_sesi_id,bilangan,adalah_bawa_ke_hadapan,agm_bil2_selesai_sebelum_sistem')
+            ->get()
+            ->mapWithKeys(function ($s) {
+                $bilangan = $s->mesyuarat->pluck('bilangan')->map(fn ($b) => (int) $b)->all();
+                $bil1 = $s->mesyuarat->firstWhere('bilangan', 1);
+                // Jika Bil. 1 ialah rekod bawa ke hadapan dan AGM Bil. 2 telah selesai sebelum guna sistem
+                // (atau tahun tamat sesi telah tiba), anggap sesi lama lengkap supaya terus ke sesi baharu.
+                if ($bil1 && $bil1->isBawaKeHadapan() && $bil1->agm_bil2_selesai_sebelum_sistem && !in_array(2, $bilangan, true)) {
+                    $bilangan[] = 2;
+                }
+
+                return [$s->tahun_mula => $bilangan];
+            })
             ->all();
     }
 
     public function store(Request $request)
     {
         $surau = $this->activeSurau();
+
+        $sesiSemasa = $surau->sesiSemasa();
+        $bil1Semasa = $sesiSemasa
+            ? SurauAgmMesyuarat::where('agm_sesi_id', $sesiSemasa->id)->where('bilangan', 1)->first()
+            : null;
+        if ($bil1Semasa && $bil1Semasa->isBawaKeHadapan() && $bil1Semasa->status_pengesahan !== 'DISAHKAN') {
+            return redirect()->route('surau.agm.index')
+                ->with('info', 'Pendaftaran AJK penggal semasa sedang dalam proses pengesahan JAWI. Sila tunggu pengesahan selesai sebelum merekod Mesyuarat AGM seterusnya.');
+        }
+
         $keputusanTahun = $this->tentukanTahunMulaTerhad($this->sesiSedia($surau));
 
         if ($keputusanTahun['sekat_hadapan']) {

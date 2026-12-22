@@ -364,4 +364,142 @@ class ProsesSurauSediaAdaTest extends TestCase
             'email'    => 'asal@test.my',
         ]);
     }
+
+    public function test_surau_sedia_ada_simpan_draf_medan_sejarah_pilihan_kunci_identiti_dan_surat_lama(): void
+    {
+        Mail::fake();
+        \Illuminate\Support\Facades\Storage::fake('local');
+
+        $jawi = $this->buatPenggunaDenganPeranan('jawi', 'Pegawai JAWI Surau', 'jawi.legacy@test.my');
+        $masjid = Masjid::create(['nama_masjid' => 'Masjid Putra', 'is_active' => true]);
+        $masjidLain = Masjid::create(['nama_masjid' => 'Masjid Tuanku Mizan', 'is_active' => true]);
+
+        $adminMasjid = $this->buatPenggunaDenganPeranan('masjid', 'Pentadbir Masjid Putra', 'masjid.legacy@test.my');
+        $adminMasjid->masjids()->attach($masjid->id);
+        $adminMasjidLain = $this->buatPenggunaDenganPeranan('masjid', 'Pentadbir Masjid Lain', 'masjid.lain.legacy@test.my');
+        $adminMasjidLain->masjids()->attach($masjidLain->id);
+
+        // 1. JAWI daftar surau sedia ada bersama muat naik salinan surat pendaftaran lama (PDF)
+        $failLama = \Illuminate\Http\UploadedFile::fake()->create('surat-lama-jawi.pdf', 120, 'application/pdf');
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->post(route('admin.jawi.surau.store'), [
+                'nama_surau'             => 'Surau A Sedia Ada',
+                'kategori_surau'         => 'Surau Komuniti',
+                'masjid_id'              => $masjid->id,
+                'no_rujukan_jawi'        => 'JAWI/SRU/2012/001',
+                'surat_pendaftaran_lama' => $failLama,
+                'pentadbir_jenis'        => 'BAHARU',
+                'pentadbir_nama'         => 'Encik Pentadbir A',
+                'pentadbir_ic'           => '800505145678',
+                'pentadbir_email'        => 'pentadbir.a@test.my',
+                'pentadbir_tel'          => '0123334444',
+                'pentadbir_jawatan'      => 'Setiausaha',
+            ])
+            ->assertRedirect(route('admin.jawi.surau.index'));
+
+        $surau = Surau::where('no_rujukan_jawi', 'JAWI/SRU/2012/001')->firstOrFail();
+        $pentadbirA = User::where('email', 'pentadbir.a@test.my')->firstOrFail();
+        $this->assertTrue($surau->adaSuratPendaftaranLama());
+
+        // 2. JAWI boleh kemaskini identiti rasmi (cth. tukar kategori ke Surau Jumaat)
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->put(route('admin.jawi.surau.update-identiti', $surau), [
+                'nama_surau'      => 'Surau A Rasmi',
+                'kategori_surau'  => 'Surau Jumaat',
+                'masjid_id'       => $masjid->id,
+                'no_rujukan_jawi' => 'JAWI/SRU/2012/001-A',
+            ])
+            ->assertRedirect(route('admin.jawi.surau.show', $surau));
+
+        $surau->refresh();
+        $this->assertSame('Surau A Rasmi', $surau->nama_surau);
+        $this->assertSame('Surau Jumaat', $surau->kategori_surau);
+        $this->assertSame('JAWI/SRU/2012/001-A', $surau->no_rujukan_jawi);
+
+        // 3. Pentadbir Surau A boleh Simpan Draf dengan alamat sahaja (status kekal BELUM_DIKEMASKINI)
+        $this->actingAs($pentadbirA)->withSession(['active_role' => 'surau'])
+            ->put(route('surau.maklumat.update'), [
+                'tindakan'     => 'draf',
+                'alamat_surau' => 'Jalan P9, Presint 9, Putrajaya',
+            ])
+            ->assertRedirect(route('surau.maklumat.edit'))
+            ->assertSessionHas('success');
+
+        $surau->refresh();
+        $this->assertSame('Jalan P9, Presint 9, Putrajaya', $surau->alamat_surau);
+        $this->assertNotSame('DIKEMASKINI_SEPENUHNYA', $surau->status_maklumat);
+
+        // 4. Pentadbir Surau A boleh Simpan & Lengkapkan Profil TANPA medan sejarah lama
+        //    dan sebarang cubaan ubah Nama/Kategori/Kariah/No. Rujukan JAWI mesti diabaikan
+        $this->actingAs($pentadbirA)->withSession(['active_role' => 'surau'])
+            ->put(route('surau.maklumat.update'), [
+                'tindakan'         => 'lengkap',
+                'nama_surau'       => 'Cuba Tukar Nama',
+                'kategori_surau'   => 'Surau Komuniti',
+                'masjid_id'        => $masjidLain->id,
+                'no_rujukan_jawi'  => 'PALSU-999',
+                'alamat_surau'     => 'Jalan P9, Presint 9, 62250 Putrajaya',
+                'alamat_surat'     => 'Jalan P9, Presint 9, 62250 Putrajaya',
+                'kawasan_surau'    => 'Taman Perumahan',
+                'taraf_tapak'      => 'Dikhaskan',
+                'jenis_bangunan'   => 'Batu',
+                'tingkat_bangunan' => 'Setingkat',
+            ])
+            ->assertRedirect(route('surau.maklumat.edit'))
+            ->assertSessionHas('success');
+
+        $surau->refresh();
+        $this->assertSame('DIKEMASKINI_SEPENUHNYA', $surau->status_maklumat);
+        $this->assertSame('Surau A Rasmi', $surau->nama_surau);
+        $this->assertSame('Surau Jumaat', $surau->kategori_surau);
+        $this->assertSame($masjid->id, (int) $surau->masjid_id);
+        $this->assertSame('JAWI/SRU/2012/001-A', $surau->no_rujukan_jawi);
+
+        // 5. Akses muat turun surat pendaftaran lama: JAWI (200), Surau sendiri (200), Masjid Kariah (200), Masjid Lain (403)
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->get(route('surau.surat-pendaftaran-lama', $surau))
+            ->assertOk();
+
+        $this->actingAs($pentadbirA)->withSession(['active_role' => 'surau'])
+            ->get(route('surau.surat-pendaftaran-lama', $surau))
+            ->assertOk();
+
+        $this->actingAs($adminMasjid)->withSession(['active_role' => 'masjid'])
+            ->get(route('surau.surat-pendaftaran-lama', $surau))
+            ->assertOk();
+
+        $this->actingAs($adminMasjidLain)->withSession(['active_role' => 'masjid'])
+            ->get(route('surau.surat-pendaftaran-lama', $surau))
+            ->assertForbidden();
+
+        // 6. Tapisan status pelengkapan di /admin/jawi/surau & hantar peringatan/pengaktifan semula
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->get(route('admin.jawi.surau.index', ['status_profil' => 'LENGKAP']))
+            ->assertOk()
+            ->assertSee('Surau A Rasmi');
+
+        // Kes A: Akaun belum aktif -> hantar semula pautan pengaktifan baharu
+        $tokenLama = $pentadbirA->activation_token;
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->post(route('admin.jawi.surau.hantar-peringatan', $surau))
+            ->assertRedirect(route('admin.jawi.surau.show', $surau))
+            ->assertSessionHas('success');
+
+        $pentadbirA->refresh();
+        $this->assertNotSame($tokenLama, $pentadbirA->activation_token);
+        Mail::assertSent(PentadbirSurauSediaAdaMail::class);
+
+        // Kes B: Akaun aktif tetapi profil belum lengkap -> hantar e-mel peringatan profil
+        $pentadbirA->update(['activation_token' => null, 'is_first_login' => false]);
+        $surau->update(['status_maklumat' => 'BELUM_DIKEMASKINI']);
+
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->post(route('admin.jawi.surau.hantar-peringatan', $surau))
+            ->assertRedirect(route('admin.jawi.surau.show', $surau))
+            ->assertSessionHas('success');
+
+        Mail::assertSent(\App\Mail\PeringatanLengkapProfilSurauMail::class, function ($mail) {
+            return $mail->hasTo('pentadbir.a@test.my');
+        });
+    }
 }

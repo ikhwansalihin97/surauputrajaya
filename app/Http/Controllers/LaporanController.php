@@ -36,10 +36,11 @@ class LaporanController extends Controller
         $bahagian = strtolower(trim((string) $request->input('bahagian', '')));
 
         $data = match ($activeRole) {
-            'admin', 'jawi' => $this->dataAdminAtauJawi($request, $activeRole),
-            'masjid'        => $this->dataMasjid($request, $user),
-            'surau'         => $this->dataSurau($request, $user),
-            default         => $this->dataKewanganPeranan($request, $user, $activeRole),
+            'admin'  => $this->dataAdminSistem($request),
+            'jawi'   => $this->dataAdminAtauJawi($request, $activeRole),
+            'masjid' => $this->dataMasjid($request, $user),
+            'surau'  => $this->dataSurau($request, $user),
+            default  => $this->dataKewanganPeranan($request, $user, $activeRole),
         };
 
         return view('laporan.index', array_merge([
@@ -154,7 +155,182 @@ class LaporanController extends Controller
         $tarikhFail = now()->format('Ymd_His');
         $dijanaPada = now()->format('d/m/Y H:i');
 
-        if (in_array($activeRole, ['admin', 'jawi'], true)) {
+        if ($activeRole === 'admin') {
+            $data = $this->dataAdminSistem($request);
+
+            if ($bahagian === 'pengguna') {
+                $tapisan = [];
+                if ($data['roleId'] !== '') {
+                    $namaRole = $data['senaraiPeranan']->firstWhere('id', (int) $data['roleId'])?->name ?? ('ID #' . $data['roleId']);
+                    $tapisan[] = 'Peranan: ' . $namaRole;
+                }
+                if ($data['statusAkaun'] !== '') {
+                    $tapisan[] = 'Status Akaun: ' . ($data['statusAkaun'] === 'active' ? 'Aktif' : 'Nyahaktif');
+                }
+                if ($data['status2fa'] !== '') {
+                    $tapisan[] = 'Status 2FA: ' . match ($data['status2fa']) {
+                        'enabled' => '2FA Aktif',
+                        'wajib'   => 'Wajib Imbas 2FA',
+                        default   => 'Tiada 2FA',
+                    };
+                }
+
+                $baris = [];
+                foreach ($data['senaraiPengguna']->values() as $i => $u) {
+                    $status2faLabel = $u->google2fa_enabled
+                        ? '2FA Aktif'
+                        : ($u->is_first_login ? 'Wajib Imbas 2FA' : 'Tiada 2FA');
+
+                    $baris[] = [
+                        $i + 1,
+                        $u->name ?? '-',
+                        $u->email ?? '-',
+                        $u->roles->pluck('name')->implode(', ') ?: '-',
+                        $u->is_active ? 'Aktif' : 'Nyahaktif',
+                        $status2faLabel,
+                        !empty($u->tandatangan_path) ? 'Ada' : 'Tiada',
+                        $u->created_at?->format('d/m/Y') ?? '-',
+                    ];
+                }
+
+                return [
+                    'sheet_name'   => 'Pengguna & 2FA',
+                    'tajuk'        => 'LAPORAN PENGGUNA SISTEM & PEMATUHAN KESELAMATAN 2FA',
+                    'subtajuk'     => 'Peranan: Pentadbir Sistem',
+                    'nama_fail'    => 'Laporan_Pengguna_2FA_' . $tarikhFail,
+                    'orientasi'    => 'landscape',
+                    'dijana_pada'  => $dijanaPada,
+                    'tapisan'      => $tapisan,
+                    'ringkasan'    => [
+                        ['label' => 'Jumlah Pengguna', 'nilai' => (string) $data['statistikPengguna']['jumlah']],
+                        ['label' => 'Akaun Aktif', 'nilai' => (string) $data['statistikPengguna']['aktif']],
+                        ['label' => '2FA Aktif', 'nilai' => (string) $data['statistikPengguna']['dengan_2fa']],
+                        ['label' => 'Tiada 2FA', 'nilai' => (string) $data['statistikPengguna']['tanpa_2fa']],
+                    ],
+                    'kolum'        => [
+                        ['label' => 'Bil.', 'align' => 'center', 'format' => 'int', 'width' => '5%'],
+                        ['label' => 'Nama Penuh', 'align' => 'left', 'format' => 'text', 'width' => '20%'],
+                        ['label' => 'E-Mel', 'align' => 'left', 'format' => 'text', 'width' => '20%'],
+                        ['label' => 'Peranan Sistem', 'align' => 'left', 'format' => 'text', 'width' => '18%'],
+                        ['label' => 'Akaun', 'align' => 'center', 'format' => 'text', 'width' => '9%'],
+                        ['label' => 'Status 2FA', 'align' => 'center', 'format' => 'text', 'width' => '11%'],
+                        ['label' => 'Tandatangan', 'align' => 'center', 'format' => 'text', 'width' => '8%'],
+                        ['label' => 'Tarikh Daftar', 'align' => 'center', 'format' => 'text', 'width' => '9%'],
+                    ],
+                    'baris'        => $baris,
+                    'jumlah_baris' => null,
+                ];
+            }
+
+            if ($bahagian === 'emel') {
+                $tapisan = [];
+                if ($data['statusEmel'] !== '') {
+                    $tapisan[] = 'Status: ' . $data['statusEmel'];
+                }
+                if ($data['jenisEmel'] !== '') {
+                    $tapisan[] = 'Jenis: ' . $data['jenisEmel'];
+                }
+                if (!empty($data['tarikhDari'])) {
+                    $tapisan[] = 'Tarikh Dari: ' . \Carbon\Carbon::parse($data['tarikhDari'])->format('d/m/Y');
+                }
+                if (!empty($data['tarikhHingga'])) {
+                    $tapisan[] = 'Tarikh Hingga: ' . \Carbon\Carbon::parse($data['tarikhHingga'])->format('d/m/Y');
+                }
+
+                $baris = [];
+                foreach ($data['senaraiEmel']->values() as $i => $e) {
+                    $baris[] = [
+                        $i + 1,
+                        ($e->sent_at ?? $e->created_at)?->format('d/m/Y H:i') ?? '-',
+                        $this->formatEmailList($e->to_email),
+                        $e->mail_type ?? '-',
+                        $e->subject ?? '-',
+                        $e->status ?? '-',
+                        $e->status === 'FAILED' ? ($e->error_message ?: 'Ralat SMTP') : '-',
+                    ];
+                }
+
+                return [
+                    'sheet_name'   => 'Penghantaran E-Mel',
+                    'tajuk'        => 'LAPORAN PENGHANTARAN E-MEL & NOTIFIKASI SISTEM',
+                    'subtajuk'     => 'Peranan: Pentadbir Sistem',
+                    'nama_fail'    => 'Laporan_Penghantaran_Emel_' . $tarikhFail,
+                    'orientasi'    => 'landscape',
+                    'dijana_pada'  => $dijanaPada,
+                    'tapisan'      => $tapisan,
+                    'ringkasan'    => [
+                        ['label' => 'Jumlah Rekod', 'nilai' => (string) $data['statistikEmel']['jumlah']],
+                        ['label' => 'Berjaya (SENT)', 'nilai' => (string) $data['statistikEmel']['berjaya']],
+                        ['label' => 'Gagal (FAILED)', 'nilai' => (string) $data['statistikEmel']['gagal']],
+                        ['label' => 'Kadar Kejayaan', 'nilai' => $data['statistikEmel']['kadar_berjaya'] . '%'],
+                    ],
+                    'kolum'        => [
+                        ['label' => 'Bil.', 'align' => 'center', 'format' => 'int', 'width' => '5%'],
+                        ['label' => 'Tarikh / Masa', 'align' => 'center', 'format' => 'text', 'width' => '13%'],
+                        ['label' => 'Penerima', 'align' => 'left', 'format' => 'text', 'width' => '21%'],
+                        ['label' => 'Jenis E-Mel', 'align' => 'left', 'format' => 'text', 'width' => '15%'],
+                        ['label' => 'Subjek', 'align' => 'left', 'format' => 'text', 'width' => '23%'],
+                        ['label' => 'Status', 'align' => 'center', 'format' => 'text', 'width' => '8%'],
+                        ['label' => 'Catatan Ralat', 'align' => 'left', 'format' => 'text', 'width' => '15%'],
+                    ],
+                    'baris'        => $baris,
+                    'jumlah_baris' => null,
+                ];
+            }
+
+            if ($bahagian === 'audit') {
+                $tapisan = [];
+                if ($data['logName'] !== '') {
+                    $tapisan[] = 'Kategori Log: ' . $data['logName'];
+                }
+                if (!empty($data['tarikhDari'])) {
+                    $tapisan[] = 'Tarikh Dari: ' . \Carbon\Carbon::parse($data['tarikhDari'])->format('d/m/Y');
+                }
+                if (!empty($data['tarikhHingga'])) {
+                    $tapisan[] = 'Tarikh Hingga: ' . \Carbon\Carbon::parse($data['tarikhHingga'])->format('d/m/Y');
+                }
+
+                $baris = [];
+                foreach ($data['senaraiAudit']->values() as $i => $log) {
+                    $baris[] = [
+                        $i + 1,
+                        $log->created_at?->format('d/m/Y H:i:s') ?? '-',
+                        $log->causer?->name ?? 'Sistem',
+                        $log->log_name ?? 'default',
+                        $log->description ?? '-',
+                    ];
+                }
+
+                return [
+                    'sheet_name'   => 'Jejak Audit',
+                    'tajuk'        => 'LAPORAN JEJAK AUDIT & KESELAMATAN SISTEM',
+                    'subtajuk'     => 'Peranan: Pentadbir Sistem (Maksimum 500 Rekod Terkini)',
+                    'nama_fail'    => 'Laporan_Jejak_Audit_' . $tarikhFail,
+                    'orientasi'    => 'landscape',
+                    'dijana_pada'  => $dijanaPada,
+                    'tapisan'      => $tapisan,
+                    'ringkasan'    => [
+                        ['label' => 'Rekod Dipaparkan', 'nilai' => (string) $data['statistikAudit']['jumlah']],
+                        ['label' => 'Kawalan Keselamatan', 'nilai' => (string) $data['statistikAudit']['keselamatan']],
+                        ['label' => 'Tukar Peranan', 'nilai' => (string) $data['statistikAudit']['tukar_peranan']],
+                        ['label' => 'Aktiviti Lain', 'nilai' => (string) $data['statistikAudit']['lain']],
+                    ],
+                    'kolum'        => [
+                        ['label' => 'Bil.', 'align' => 'center', 'format' => 'int', 'width' => '5%'],
+                        ['label' => 'Tarikh / Masa', 'align' => 'center', 'format' => 'text', 'width' => '15%'],
+                        ['label' => 'Pengguna', 'align' => 'left', 'format' => 'text', 'width' => '20%'],
+                        ['label' => 'Kategori Log', 'align' => 'center', 'format' => 'text', 'width' => '16%'],
+                        ['label' => 'Keterangan Aktiviti', 'align' => 'left', 'format' => 'text', 'width' => '44%'],
+                    ],
+                    'baris'        => $baris,
+                    'jumlah_baris' => null,
+                ];
+            }
+
+            abort(404, 'Bahagian laporan pentadbir sistem tidak ditemui.');
+        }
+
+        if ($activeRole === 'jawi') {
             $data = $this->dataAdminAtauJawi($request, $activeRole);
 
             if ($bahagian === 'permohonan') {
@@ -903,5 +1079,127 @@ class LaporanController extends Controller
             'penyataTahunan'       => $penyataTahunan,
             'senaraiBulan'         => $senaraiBulan,
         ];
+    }
+
+    /**
+     * Data khusus Modul Laporan Pentadbir Sistem (Pengguna & 2FA, Penghantaran E-Mel, Jejak Audit).
+     */
+    private function dataAdminSistem(Request $request): array
+    {
+        $roleId = (string) $request->input('role_id', '');
+        $statusAkaun = (string) $request->input('status_akaun', '');
+        $status2fa = (string) $request->input('status_2fa', '');
+
+        $statusEmel = (string) $request->input('status_emel', '');
+        $jenisEmel = (string) $request->input('jenis_emel', '');
+        $logName = (string) $request->input('log_name', '');
+        $tarikhDari = $request->input('tarikh_dari');
+        $tarikhHingga = $request->input('tarikh_hingga');
+
+        // 1. Laporan Pengguna & Keselamatan 2FA
+        $senaraiPengguna = \App\Models\User::with('roles')
+            ->when($roleId !== '', fn ($q) => $q->whereHas('roles', fn ($rq) => $rq->where('roles.id', (int) $roleId)))
+            ->when($statusAkaun === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($statusAkaun === 'inactive', fn ($q) => $q->where('is_active', false))
+            ->when($status2fa === 'enabled', fn ($q) => $q->where('google2fa_enabled', true))
+            ->when($status2fa === 'wajib', fn ($q) => $q->where('google2fa_enabled', false)->where('is_first_login', true))
+            ->when($status2fa === 'disabled', fn ($q) => $q->where('google2fa_enabled', false)->where('is_first_login', false))
+            ->orderBy('name')
+            ->get();
+
+        $statistikPengguna = [
+            'jumlah'     => $senaraiPengguna->count(),
+            'aktif'      => $senaraiPengguna->where('is_active', true)->count(),
+            'dengan_2fa' => $senaraiPengguna->where('google2fa_enabled', true)->count(),
+            'tanpa_2fa'  => $senaraiPengguna->where('google2fa_enabled', false)->count(),
+        ];
+
+        $senaraiPeranan = \App\Models\Role::orderBy('name')->get();
+
+        // 2. Laporan Penghantaran E-Mel Sistem
+        $senaraiEmel = \App\Models\EmailLog::query()
+            ->when($statusEmel !== '', fn ($q) => $q->where('status', $statusEmel))
+            ->when($jenisEmel !== '', fn ($q) => $q->where('mail_type', $jenisEmel))
+            ->when(!empty($tarikhDari), fn ($q) => $q->whereDate('created_at', '>=', $tarikhDari))
+            ->when(!empty($tarikhHingga), fn ($q) => $q->whereDate('created_at', '<=', $tarikhHingga))
+            ->latest('id')
+            ->limit(300)
+            ->get();
+
+        $jumlahEmel = $senaraiEmel->count();
+        $emelBerjaya = $senaraiEmel->where('status', 'SENT')->count();
+        $emelGagal = $senaraiEmel->where('status', 'FAILED')->count();
+        $statistikEmel = [
+            'jumlah'        => $jumlahEmel,
+            'berjaya'       => $emelBerjaya,
+            'gagal'         => $emelGagal,
+            'kadar_berjaya' => $jumlahEmel > 0 ? round(($emelBerjaya / $jumlahEmel) * 100, 1) : 100,
+        ];
+
+        $senaraiJenisEmel = \App\Models\EmailLog::query()
+            ->select('mail_type')
+            ->whereNotNull('mail_type')
+            ->distinct()
+            ->orderBy('mail_type')
+            ->pluck('mail_type');
+
+        // 3. Laporan Jejak Audit & Keselamatan Sistem
+        $senaraiAudit = class_exists(\Spatie\Activitylog\Models\Activity::class)
+            ? \Spatie\Activitylog\Models\Activity::with('causer')
+                ->when($logName !== '', fn ($q) => $q->where('log_name', $logName))
+                ->when(!empty($tarikhDari), fn ($q) => $q->whereDate('created_at', '>=', $tarikhDari))
+                ->when(!empty($tarikhHingga), fn ($q) => $q->whereDate('created_at', '<=', $tarikhHingga))
+                ->latest('id')
+                ->limit(500)
+                ->get()
+            : collect();
+
+        $auditKeselamatan = $senaraiAudit->where('log_name', 'kawalan_keselamatan')->count();
+        $auditTukarPeranan = $senaraiAudit->where('log_name', 'tukar_peranan')->count();
+        $statistikAudit = [
+            'jumlah'        => $senaraiAudit->count(),
+            'keselamatan'   => $auditKeselamatan,
+            'tukar_peranan' => $auditTukarPeranan,
+            'lain'          => max(0, $senaraiAudit->count() - $auditKeselamatan - $auditTukarPeranan),
+        ];
+
+        $senaraiKategoriLog = class_exists(\Spatie\Activitylog\Models\Activity::class)
+            ? \Spatie\Activitylog\Models\Activity::query()
+                ->select('log_name')
+                ->whereNotNull('log_name')
+                ->distinct()
+                ->orderBy('log_name')
+                ->pluck('log_name')
+            : collect();
+
+        return [
+            'roleId'             => $roleId,
+            'statusAkaun'        => $statusAkaun,
+            'status2fa'          => $status2fa,
+            'statusEmel'         => $statusEmel,
+            'jenisEmel'          => $jenisEmel,
+            'logName'            => $logName,
+            'tarikhDari'         => $tarikhDari,
+            'tarikhHingga'       => $tarikhHingga,
+            'senaraiPengguna'    => $senaraiPengguna,
+            'statistikPengguna'  => $statistikPengguna,
+            'senaraiPeranan'     => $senaraiPeranan,
+            'senaraiEmel'        => $senaraiEmel,
+            'statistikEmel'      => $statistikEmel,
+            'senaraiJenisEmel'   => $senaraiJenisEmel,
+            'senaraiAudit'       => $senaraiAudit,
+            'statistikAudit'     => $statistikAudit,
+            'senaraiKategoriLog' => $senaraiKategoriLog,
+        ];
+    }
+
+    private function formatEmailList(?string $raw): string
+    {
+        if (blank($raw)) {
+            return '-';
+        }
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? implode(', ', $decoded) : (string) $raw;
     }
 }

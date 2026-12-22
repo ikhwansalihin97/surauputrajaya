@@ -5,18 +5,18 @@
 <div class="container py-4">
 
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex align-items-center position-relative">
-            <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                <i class="fa-solid fa-stamp fa-lg"></i>
-            </div>
-            <div>
-                <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
                     <i class="fa-solid fa-building-columns me-1"></i> MODUL JAWI
-                </div>
-                <h4 class="fw-bold mb-0 text-white">Pengesahan Mesyuarat Agung Tahunan</h4>
-                <small class="text-white-50">Sahkan minit mesyuarat, senarai AJK dan Pentadbir Surau (Bil. 1) atau minit dan laporan kewangan (Bil. 2).</small>
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-stamp me-1"></i> PENGESAHAN AGM
+                </span>
+            </div>
+            <h4 class="fw-bold mb-1 text-white">Pengesahan Mesyuarat Agung Tahunan</h4>
+            <div class="small text-white-50">
+                Sahkan minit mesyuarat, senarai AJK dan Pentadbir Surau (Bil. 1) atau minit dan laporan kewangan (Bil. 2).
             </div>
         </div>
     </div>
@@ -81,8 +81,15 @@
                                 <div class="small text-muted">{{ $m->sesi->surau->masjid?->nama_masjid ?? '-' }}</div>
                             </td>
                             <td class="small">
-                                Bil. {{ $m->bilangan }} ({{ $m->tahun }}) &bull; Sesi {{ $m->sesi->label }}
-                                <div class="text-muted">{{ $m->tarikh->locale('ms')->translatedFormat('d F Y') }}</div>
+                                @if($m->isBawaKeHadapan())
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle mb-1">
+                                        <i class="fa-solid fa-users-gear me-1"></i>AJK Sedia Ada (Bawa Ke Hadapan)
+                                    </span>
+                                    <div>Sesi <strong>{{ $m->sesi->label }}</strong></div>
+                                @else
+                                    Bil. {{ $m->bilangan }} ({{ $m->tahun }}) &bull; Sesi {{ $m->sesi->label }}
+                                    <div class="text-muted">{{ $m->tarikh->locale('ms')->translatedFormat('d F Y') }}</div>
+                                @endif
                             </td>
                             <td class="small">
                                 {{ $m->dihantar_pengesahan_at?->format('d/m/Y g:i A') }}

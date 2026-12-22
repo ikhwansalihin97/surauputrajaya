@@ -5,21 +5,18 @@
 
     {{-- HERO BANNER KORPORAT --}}
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div class="d-flex align-items-center">
-                <div class="rounded-3 p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm"
-                     style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                    <i class="fa-solid fa-sliders fa-xl"></i>
-                </div>
-                <div>
-                    <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size: 0.7rem; letter-spacing: 0.05em;">
-                        <i class="fa-solid fa-shield-halved me-1"></i> PENTADBIR SISTEM · KONFIGURASI
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">Tetapan Portal &amp; Hubungan Rasmi</h4>
-                    <small class="text-white-50">
-                        Kemas kini maklumat perhubungan rasmi JAWI Putrajaya dan pengumuman awam di portal tanpa menyunting kod.
-                    </small>
-                </div>
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-shield-halved me-1"></i> PENTADBIR SISTEM &bull; KONFIGURASI
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-sliders me-1"></i> TETAPAN PORTAL
+                </span>
+            </div>
+            <h4 class="fw-bold mb-1 text-white">Tetapan Portal &amp; Hubungan Rasmi</h4>
+            <div class="small text-white-50">
+                Kemas kini maklumat perhubungan rasmi JAWI Putrajaya dan pengumuman awam di portal tanpa menyunting kod.
             </div>
         </div>
     </div>

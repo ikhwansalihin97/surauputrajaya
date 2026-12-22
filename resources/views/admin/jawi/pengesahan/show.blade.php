@@ -1,78 +1,230 @@
 @extends('layouts.app')
 
+@push('styles')
+<style>
+    .jawi-corp-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .jawi-kpi-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 0.9rem 1.05rem;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+        height: 100%;
+        cursor: pointer;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+
+    .jawi-kpi-card:hover {
+        border-color: #bfdbfe;
+        box-shadow: 0 4px 12px rgba(30, 58, 138, 0.07);
+        transform: translateY(-1px);
+    }
+
+    .jawi-kpi-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 0.6rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.92rem;
+        flex-shrink: 0;
+    }
+
+    .jawi-main-tabs {
+        border-bottom: 1px solid #e2e8f0;
+        background: #f8fafc;
+        padding: 0.55rem 1.1rem 0;
+        gap: 0.25rem;
+        border-top-left-radius: 0.75rem;
+        border-top-right-radius: 0.75rem;
+    }
+
+    .jawi-main-tabs .nav-link {
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.82rem;
+        padding: 0.6rem 0.9rem;
+        border: 0;
+        border-bottom: 2.5px solid transparent;
+        border-radius: 0.45rem 0.45rem 0 0;
+        background: transparent;
+        transition: all 0.15s ease;
+        white-space: nowrap;
+    }
+
+    .jawi-main-tabs .nav-link:hover:not(.active) {
+        color: #1e3a8a;
+        background: rgba(30, 58, 138, 0.04);
+    }
+
+    .jawi-main-tabs .nav-link.active {
+        color: #1e3a8a;
+        background: #ffffff;
+        border-bottom-color: #1e3a8a;
+        font-weight: 700;
+    }
+
+    .jawi-side-tabs {
+        background: #f1f5f9;
+        padding: 0.28rem;
+        border-radius: 0.6rem;
+        gap: 0.2rem;
+    }
+
+    .jawi-side-tabs .nav-link {
+        color: #475569;
+        font-size: 0.76rem;
+        font-weight: 700;
+        border-radius: 0.48rem;
+        padding: 0.46rem 0.4rem;
+        border: 0;
+        transition: all 0.15s ease;
+    }
+
+    .jawi-side-tabs .nav-link:hover:not(.active) {
+        background: #e2e8f0;
+        color: #1e293b;
+    }
+
+    .jawi-side-tabs .nav-link.active {
+        background: #1e3a8a;
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(30, 58, 138, 0.22);
+    }
+
+    .jawi-side-tabs .nav-link.active .badge {
+        background: rgba(255, 255, 255, 0.22) !important;
+        color: #ffffff !important;
+    }
+
+    .jawi-info-tile {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.6rem;
+        padding: 0.75rem 0.9rem;
+        height: 100%;
+    }
+
+    .jawi-info-label {
+        font-size: 0.71rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: #64748b;
+        margin-bottom: 0.25rem;
+    }
+
+    .jawi-info-val {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: #0f172a;
+        word-break: break-word;
+    }
+
+    .jawi-section-title {
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #1e3a8a;
+        padding-bottom: 0.5rem;
+        margin-bottom: 0.9rem;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .jawi-doc-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.65rem;
+        padding: 0.85rem 1rem;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .jawi-doc-card:hover {
+        border-color: #bfdbfe;
+        background: #ffffff;
+    }
+</style>
+@endpush
+
 @section('content')
-<div class="container py-4">
-    <!-- Header Halaman -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
-        <div>
-            <h4 class="fw-bold text-dark mb-1">
-                <i class="fa-solid fa-file-invoice me-2 text-success"></i> Semakan Permohonan: {{ $application->reference_no }} @include('admin.permohonan._jenis_badge', ['application' => $application])
-            </h4>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="badge bg-secondary font-monospace"><i class="fa-solid fa-calendar-days me-1"></i> Tarikh Hantar: {{ $application->created_at->format('d/m/Y h:i A') }}</span>
+<div class="container-fluid py-3 px-3 px-md-4" style="max-width: 1320px;">
+    <!-- Header Halaman Korporat -->
+    @php
+        $masjidHeaderConf = $application->masjidConfirmation;
+        $jawiHeaderConf = $application->jawiConfirmation;
+        $jawiHeaderLulus = in_array($jawiHeaderConf?->status, ['APPROVED', 'DISAHKAN'], true);
+        $masjidHeaderLulus = in_array($masjidHeaderConf?->status, ['APPROVED', 'DISAHKAN'], true);
+        $headerAdalahBaharu = !$application->isRevision();
+    @endphp
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-building-columns me-1"></i> SEMAKAN PERMOHONAN JAWI
+                </span>
+                <span class="badge bg-white text-primary fw-bold font-monospace" style="font-size: 0.72rem;">
+                    {{ $application->reference_no }}
+                </span>
+                @include('admin.permohonan._jenis_badge', ['application' => $application])
 
-                @php
-                    $masjidHeaderConf = $application->masjidConfirmation;
-                    $jawiHeaderConf = $application->jawiConfirmation;
-                    $jawiHeaderLulus = in_array($jawiHeaderConf?->status, ['APPROVED', 'DISAHKAN'], true);
-                    $masjidHeaderLulus = in_array($masjidHeaderConf?->status, ['APPROVED', 'DISAHKAN'], true);
-                    $headerAdalahBaharu = !$application->isRevision();
-                @endphp
-
-                {{-- 1. SEMAKAN JAWI --}}
-                @if($jawiHeaderLulus)
-                    <span class="badge bg-success"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: DISAHKAN</span>
-                @elseif($jawiHeaderConf?->status === 'REJECTED' && $application->status !== 'PENDING')
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: DIPULANGKAN</span>
-                @elseif($jawiHeaderConf?->status === 'REJECTED')
-                    <span class="badge bg-primary"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: DIHANTAR SEMULA</span>
-                @else
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: MENUNGGU</span>
-                @endif
-
-                {{-- 2. SOKONGAN MASJID --}}
-                @if($masjidHeaderLulus)
-                    <span class="badge bg-success"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: DISOKONG</span>
-                @elseif($masjidHeaderConf?->status === 'REJECTED' && $application->status !== 'PENDING')
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: DIPULANGKAN</span>
-                @elseif($masjidHeaderConf?->status === 'REJECTED')
-                    <span class="badge bg-primary"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: DIHANTAR SEMULA</span>
-                @elseif($headerAdalahBaharu && !$jawiHeaderLulus)
-                    <span class="badge bg-light text-secondary border"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: BELUM DIHANTAR</span>
-                @else
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: MENUNGGU</span>
-                @endif
-
-                {{-- 3. TEMUJANJI LAWATAN TAPAK --}}
-                @if($application->appointment)
-                    <span class="badge bg-primary text-white"><i class="fa-solid fa-calendar-check me-1"></i> TEMUJANJI: {{ $application->appointment->tarikh_temujanji?->format('d/m/Y') }}</span>
-                @endif
-
-                {{-- 4. STATUS KESELURUHAN --}}
+                {{-- STATUS KESELURUHAN --}}
                 @if($application->status === 'APPROVED')
-                    <span class="badge bg-success"><i class="fa-solid fa-circle-check me-1"></i> KESELURUHAN: DILULUSKAN</span>
+                    <span class="badge bg-success text-white fw-bold shadow-sm" style="font-size: 0.72rem;"><i class="fa-solid fa-circle-check me-1"></i> DILULUSKAN</span>
                 @elseif($application->correctionReturnStage() !== null)
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-rotate-left me-1"></i> KESELURUHAN: DIPULANGKAN UNTUK PEMBETULAN</span>
+                    <span class="badge bg-warning text-dark fw-bold shadow-sm" style="font-size: 0.72rem;"><i class="fa-solid fa-rotate-left me-1"></i> DIPULANGKAN UNTUK PEMBETULAN</span>
                 @elseif($application->status === 'REJECTED')
-                    <span class="badge bg-danger"><i class="fa-solid fa-circle-xmark me-1"></i> KESELURUHAN: DITOLAK</span>
+                    <span class="badge bg-danger text-white fw-bold shadow-sm" style="font-size: 0.72rem;"><i class="fa-solid fa-circle-xmark me-1"></i> DITOLAK</span>
                 @elseif($headerAdalahBaharu && $jawiHeaderLulus && !$masjidHeaderLulus)
-                    <span class="badge bg-info text-dark"><i class="fa-solid fa-clock me-1"></i> MENUNGGU SOKONGAN MASJID</span>
+                    <span class="badge bg-info text-dark fw-bold" style="font-size: 0.72rem;"><i class="fa-solid fa-clock me-1"></i> MENUNGGU SOKONGAN MASJID</span>
                 @else
-                    <span class="badge bg-info text-dark"><i class="fa-solid fa-clock me-1"></i> DALAM PROSES JAWI</span>
+                    <span class="badge bg-info text-dark fw-bold" style="font-size: 0.72rem;"><i class="fa-solid fa-clock me-1"></i> DALAM PROSES JAWI</span>
+                @endif
+            </div>
+
+            <h4 class="fw-bold text-white mb-1">{{ $application->nama_surau ?: 'Semakan Permohonan: ' . $application->reference_no }}</h4>
+
+            <div class="small text-white-50">
+                Tarikh Hantar: <strong class="text-white">{{ $application->created_at->format('d/m/Y h:i A') }}</strong>
+                &nbsp;&bull;&nbsp; Semakan JAWI:
+                <strong class="text-white">
+                    @if($jawiHeaderLulus) Disahkan @elseif($jawiHeaderConf?->status === 'REJECTED' && $application->status !== 'PENDING') Dipulangkan @elseif($jawiHeaderConf?->status === 'REJECTED') Dihantar Semula @else Menunggu @endif
+                </strong>
+                &nbsp;&bull;&nbsp; Sokongan Masjid:
+                <strong class="text-white">
+                    @if($masjidHeaderLulus) Disokong @elseif($masjidHeaderConf?->status === 'REJECTED' && $application->status !== 'PENDING') Dipulangkan @elseif($masjidHeaderConf?->status === 'REJECTED') Dihantar Semula @elseif($headerAdalahBaharu && !$jawiHeaderLulus) Belum Dihantar @else Menunggu @endif
+                </strong>
+                @if($application->appointment)
+                    &nbsp;&bull;&nbsp; Temujanji Lawatan: <strong class="text-white">{{ $application->appointment->tarikh_temujanji?->format('d/m/Y') }}</strong>
                 @endif
             </div>
         </div>
+    </div>
+
+    <!-- Bar Tindakan & Navigasi -->
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <a href="{{ route('admin.jawi.pengesahan.index') }}" class="btn btn-light border btn-sm fw-semibold text-dark px-3 py-1.5">
+            <i class="fa-solid fa-arrow-left me-1.5 text-muted"></i> Kembali ke Senarai
+        </a>
         <div class="d-flex flex-wrap align-items-center gap-2">
             @if($application->bolehCetakSuratPendaftaran())
-                <a href="{{ route('laporan.permohonan.surat-pendaftaran', $application->id) }}" target="_blank" class="btn btn-success btn-sm fw-semibold shadow-sm">
+                <a href="{{ route('laporan.permohonan.surat-pendaftaran', $application->id) }}" target="_blank" class="btn btn-success btn-sm fw-semibold px-3 py-1.5 shadow-sm">
                     <i class="fa-solid fa-file-circle-check me-1"></i> Surat Pengesahan (PDF)
                 </a>
             @endif
-            <a href="{{ route('admin.jawi.pengesahan.cetak', $application->id) }}" target="_blank" class="btn btn-primary btn-sm fw-medium shadow-sm">
+            <a href="{{ route('admin.jawi.pengesahan.cetak', $application->id) }}" target="_blank" class="btn btn-primary btn-sm fw-semibold px-3 py-1.5 shadow-sm">
                 <i class="fa-solid fa-print me-1"></i> Cetak Permohonan (PDF)
-            </a>
-            <a href="{{ route('admin.jawi.pengesahan.index') }}" class="btn btn-outline-secondary btn-sm fw-medium">
-                <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Senarai
             </a>
         </div>
     </div>
@@ -89,179 +241,324 @@
         </div>
     @endif
 
-    <div class="row g-4">
-        <!-- Ruang Paparan Kesemua Maklumat Permohonan -->
+    @php
+        $totalPenduduk = ($application->penduduk_lelaki ?? 0) + ($application->penduduk_perempuan ?? 0);
+        $bilAjkPermohonan = $application->committees->count();
+        $bilDokumenPermohonan = isset($application->documents) ? $application->documents->count() : 0;
+        $bilDokumenDisahkan = isset($application->documents) ? $application->documents->where('is_disahkan', true)->count() : 0;
+        $adaBankPermohonan = filled($application->nama_bank) || filled($application->no_akaun_bank);
+    @endphp
+
+    {{-- ── BAR 4 KAD KPI RINGKASAN PERMOHONAN (BOLEH DIKLIK KE TAB) ── --}}
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="jawi-kpi-card js-open-app-tab" data-target-tab="#app-tab-profil-btn">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="jawi-kpi-icon" style="background-color: #eff6ff; color: #1e3a8a; border: 1px solid #dbeafe;">
+                        <i class="fa-solid fa-mosque"></i>
+                    </span>
+                    <span class="badge {{ ($application->masjid?->nama_masjid || $application->kariah_masjid) ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' }}" style="font-size: 0.67rem;">
+                        {{ ($application->masjid?->nama_masjid || $application->kariah_masjid) ? 'Kariah Ada' : 'Perlu Tetap' }}
+                    </span>
+                </div>
+                <div class="text-muted small fw-semibold">Profil &amp; Tapak Surau</div>
+                <div class="fw-bold text-dark mt-1 text-truncate" style="font-size: 0.94rem;">{{ $application->kategori_surau ?? '-' }}</div>
+                <div class="text-muted text-truncate mt-0.5" style="font-size: 0.74rem;">
+                    {{ $application->masjid?->nama_masjid ?? $application->kariah_masjid ?? 'Kariah belum ditetapkan' }}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+            <div class="jawi-kpi-card js-open-app-tab" data-target-tab="#app-tab-bank-btn">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="jawi-kpi-icon" style="background-color: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0;">
+                        <i class="fa-solid fa-people-group"></i>
+                    </span>
+                    <span class="badge {{ $adaBankPermohonan ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-secondary border' }}" style="font-size: 0.67rem;">
+                        {{ $adaBankPermohonan ? 'Akaun Bank Ada' : 'Belum Buka Bank' }}
+                    </span>
+                </div>
+                <div class="text-muted small fw-semibold">Penduduk &amp; Kewangan</div>
+                <div class="fw-bold text-dark mt-1 font-monospace" style="font-size: 0.96rem;">{{ number_format($totalPenduduk) }} Orang</div>
+                <div class="text-muted mt-0.5" style="font-size: 0.74rem;">
+                    Lelaki {{ number_format($application->penduduk_lelaki ?? 0) }} &bull; Perempuan {{ number_format($application->penduduk_perempuan ?? 0) }}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+            <div class="jawi-kpi-card js-open-app-tab" data-target-tab="#app-tab-ajk-btn">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="jawi-kpi-icon" style="background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a;">
+                        <i class="fa-solid fa-users"></i>
+                    </span>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.67rem;">
+                        AJK Penaja
+                    </span>
+                </div>
+                <div class="text-muted small fw-semibold">Senarai Jawatankuasa</div>
+                <div class="fw-bold text-dark mt-1 font-monospace" style="font-size: 0.96rem;">{{ $bilAjkPermohonan }} Orang</div>
+                <div class="text-muted text-truncate mt-0.5" style="font-size: 0.74rem;">
+                    Pemohon: {{ $application->pemohon_nama ?? '-' }}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+            <div class="jawi-kpi-card js-open-app-tab" data-target-tab="#app-tab-dokumen-btn">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="jawi-kpi-icon" style="background-color: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd;">
+                        <i class="fa-solid fa-folder-open"></i>
+                    </span>
+                    <span class="badge {{ ($bilDokumenPermohonan > 0 && $bilDokumenDisahkan === $bilDokumenPermohonan) ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' }}" style="font-size: 0.67rem;">
+                        {{ $bilDokumenDisahkan }}/{{ $bilDokumenPermohonan }} Disahkan
+                    </span>
+                </div>
+                <div class="text-muted small fw-semibold">Dokumen Sokongan</div>
+                <div class="fw-bold text-dark mt-1 font-monospace" style="font-size: 0.96rem;">{{ $bilDokumenPermohonan }} Fail</div>
+                <div class="text-muted mt-0.5" style="font-size: 0.74rem;">
+                    Minit, salinan IC &amp; akuan pemohon
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 align-items-start">
+        <!-- Ruang Paparan Kesemua Maklumat Permohonan (4 TAB KORPORAT) -->
         <div class="col-lg-8">
+            <div class="jawi-corp-card overflow-hidden">
+                <ul class="nav nav-tabs jawi-main-tabs flex-nowrap overflow-auto" id="tabMaklumatPermohonanJawi" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active d-inline-flex align-items-center gap-1.5"
+                                id="app-tab-profil-btn"
+                                data-bs-toggle="tab"
+                                data-bs-target="#app-tab-profil"
+                                type="button"
+                                role="tab"
+                                aria-controls="app-tab-profil"
+                                aria-selected="true">
+                            <i class="fa-solid fa-mosque"></i>
+                            <span>1. Profil &amp; Tapak</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link d-inline-flex align-items-center gap-1.5"
+                                id="app-tab-bank-btn"
+                                data-bs-toggle="tab"
+                                data-bs-target="#app-tab-bank"
+                                type="button"
+                                role="tab"
+                                aria-controls="app-tab-bank"
+                                aria-selected="false">
+                            <i class="fa-solid fa-building-columns"></i>
+                            <span>2. Bank &amp; Penduduk</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link d-inline-flex align-items-center gap-1.5"
+                                id="app-tab-ajk-btn"
+                                data-bs-toggle="tab"
+                                data-bs-target="#app-tab-ajk"
+                                type="button"
+                                role="tab"
+                                aria-controls="app-tab-ajk"
+                                aria-selected="false">
+                            <i class="fa-solid fa-users"></i>
+                            <span>3. Senarai AJK</span>
+                            <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle font-monospace" style="font-size: 0.66rem;">{{ $bilAjkPermohonan }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link d-inline-flex align-items-center gap-1.5"
+                                id="app-tab-dokumen-btn"
+                                data-bs-toggle="tab"
+                                data-bs-target="#app-tab-dokumen"
+                                type="button"
+                                role="tab"
+                                aria-controls="app-tab-dokumen"
+                                aria-selected="false">
+                            <i class="fa-solid fa-file-shield"></i>
+                            <span>4. Dokumen &amp; Akuan</span>
+                            <span class="badge rounded-pill bg-light text-secondary border font-monospace" style="font-size: 0.66rem;">{{ $bilDokumenPermohonan }}</span>
+                        </button>
+                    </li>
+                </ul>
 
-            <!-- Seksyen 1: Maklumat Am Surau -->
-            <div class="card border-0 shadow-sm rounded-3 mb-4">
-                <div class="card-header text-white fw-bold py-2.5" style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%);">
-                    1. Maklumat Surau
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-md-6"><strong>Nama Surau:</strong> <div class="text-secondary">{{ $application->nama_surau ?? '-' }}</div></div>
-                        <div class="col-md-6"><strong>Kategori Surau:</strong> <div class="text-secondary">{{ $application->kategori_surau ?? '-' }}</div></div>
-                        <div class="col-md-6">
-                            <strong>Kariah Masjid:</strong>
-                            <div class="text-secondary">
-                                @if($application->masjid?->nama_masjid || $application->kariah_masjid)
-                                    {{ $application->masjid?->nama_masjid ?? $application->kariah_masjid }}
-                                @else
-                                    <span class="badge bg-warning text-dark">Belum ditetapkan (ditentukan oleh JAWI)</span>
-                                @endif
-                            </div>
-                        </div>
-                        <div class="col-md-6"><strong>No. Telefon Surau:</strong> <div class="text-secondary">{{ $application->no_tel_surau ?? '-' }}</div></div>
-                        <div class="col-md-6"><strong>Alamat Surau:</strong> <div class="text-secondary">{{ $application->alamat_surau ?? '-' }}</div></div>
-                        <div class="col-md-6"><strong>Alamat Surat-Menyurat:</strong> <div class="text-secondary">{{ $application->alamat_surat ?? '-' }}</div></div>
-                    </div>
-                </div>
-            </div>
+                <div class="tab-content" id="tabMaklumatPermohonanJawiContent">
 
-            <!-- Seksyen 2: Maklumat Tapak & Struktur Bangunan -->
-            <div class="card border-0 shadow-sm rounded-3 mb-4">
-                <div class="card-header text-white fw-bold py-2.5" style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%);">
-                    2. Maklumat Tapak & Struktur Bangunan
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <!-- Kawasan Tapak & Butiran -->
-                        <div class="col-md-6">
-                            <strong>Kawasan Tapak:</strong> 
-                            <div class="text-secondary">
-                                {{ $application->kawasan_surau ?? '-' }}
-                                @if(($application->kawasan_surau === 'Lain-lain' || !empty($application->kawasan_lain)) && $application->kawasan_lain)
-                                    <span class="text-muted">({{ $application->kawasan_lain }})</span>
-                                @endif
-                            </div>
-                        </div>
-
-                        <!-- Taraf Tapak -->
-                        <div class="col-md-6">
-                            <strong>Taraf Tapak Bangunan:</strong> 
-                            <div class="text-secondary">{{ $application->taraf_tapak ?? '-' }}</div>
-                        </div>
-
-                        <!-- No Lot / Geran Tanah -->
-                        <div class="col-md-6">
-                            <strong>No. Lot / Geran Tanah:</strong> 
-                            <div class="text-secondary font-monospace fw-bold">{{ $application->no_lot_geran ?? '-' }}</div>
-                        </div>
-
-                        <!-- Surau Berdekatan & Jarak -->
-                        <div class="col-md-6">
-                            <strong>Surau Berdekatan (Jarak):</strong> 
-                            <div class="text-secondary">
-                                {{ $application->nama_surau_berdekatan ?? '-' }} 
-                                @if($application->jarak_surau_berdekatan)
-                                    <span class="badge bg-light text-dark border ms-1">{{ $application->jarak_surau_berdekatan }} KM</span>
-                                @endif
-                            </div>
-                        </div>
-
-                        <hr class="my-2 text-muted opacity-25">
-
-                        <!-- Jenis Bangunan -->
-                        <div class="col-md-3">
-                            <strong>Jenis Bangunan:</strong> 
-                            <div class="text-secondary">{{ $application->jenis_bangunan ?? '-' }}</div>
+                    {{-- ══════════════════════════════════════════════════ --}}
+                    {{-- TAB 1: PROFIL SURAU & MAKLUMAT TAPAK / BANGUNAN    --}}
+                    {{-- ══════════════════════════════════════════════════ --}}
+                    <div class="tab-pane fade show active p-3 p-md-4" id="app-tab-profil" role="tabpanel" aria-labelledby="app-tab-profil-btn">
+                        <div class="jawi-section-title">
+                            <span><i class="fa-solid fa-circle-info me-1.5"></i>Maklumat Am Surau</span>
                         </div>
 
-                        <!-- Tingkat Bangunan -->
-                        <div class="col-md-3">
-                            <strong>Tingkat Bangunan:</strong> 
-                            <div class="text-secondary">{{ $application->tingkat_bangunan ?? '-' }}</div>
-                        </div>
-
-                        <!-- Tahun Didirikan -->
-                        <div class="col-md-3">
-                            <strong>Tahun Didirikan:</strong> 
-                            <div class="text-secondary font-monospace">{{ $application->tahun_didirikan ?? '-' }}</div>
-                        </div>
-
-                        <!-- Perbelanjaan Pembinaan -->
-                        <div class="col-md-3">
-                            <strong>Kos Pembinaan:</strong> 
-                            <div class="text-secondary font-monospace fw-bold text-success">
-                                RM {{ number_format($application->jumlah_perbelanjaan ?? 0, 2) }}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Seksyen 3: Kemudahan & Kelengkapan -->
-            <!-- <div class="card border-0 shadow-sm rounded-3 mb-4">
-                <div class="card-header text-white fw-bold py-2.5" style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%);">
-                    <i class="fa-solid fa-faucet-drip me-2 text-success"></i> 3. Kemudahan & Kelengkapan
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-md-4"><strong>Tempat Wuduk:</strong> <div class="text-secondary">{{ $application->kemudahan_wuduk ? 'Ada' : 'Tiada' }}</div></div>
-                        <div class="col-md-4"><strong>Bilik Tandas:</strong> <div class="text-secondary">{{ $application->kemudahan_tandas ? 'Ada' : 'Tiada' }}</div></div>
-                        <div class="col-md-4"><strong>Pembesar Suara (PA System):</strong> <div class="text-secondary">{{ $application->kemudahan_pa_system ? 'Ada' : 'Tiada' }}</div></div>
-                        <div class="col-md-4"><strong>Pendingin Hawa / Kipas:</strong> <div class="text-secondary">{{ $application->kemudahan_pendingin_hawa ? 'Ada' : 'Tiada' }}</div></div>
-                        <div class="col-md-4"><strong>Kawasan Tempat Letak Kereta:</strong> <div class="text-secondary">{{ $application->kemudahan_parkir ? 'Ada' : 'Tiada' }}</div></div>
-                        <div class="col-md-4"><strong>Bilik Pengurusan / Stor:</strong> <div class="text-secondary">{{ $application->kemudahan_stor ? 'Ada' : 'Tiada' }}</div></div>
-                    </div>
-                </div>
-            </div> -->
-
-            <!-- Seksyen 3: Maklumat Bank & Sumber Kewangan -->
-            <div class="card border-0 shadow-sm rounded-3 mb-4">
-                <div class="card-header text-white fw-bold py-2.5" style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%);">
-                    3. Maklumat Bank & Sumber Kewangan
-                </div>
-                <div class="card-body">
-                    
-                    <!-- Sub-Seksyen A: Maklumat Bank -->
-                    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
-                        <i class="fa-solid fa-building-columns me-1 text-success"></i> Maklumat Bank
-                    </h6>
-                    
-                    <div class="row g-3 mb-4">
-                        @if(blank($application->nama_bank) && blank($application->no_akaun_bank))
-                            <div class="col-12">
-                                <div class="alert alert-warning py-2 px-3 mb-0 small">
-                                    <i class="fa-solid fa-circle-info me-1"></i>
-                                    <strong>Belum Mempunyai Akaun Bank:</strong> Pembukaan akaun akan dibuat selepas pelantikan AJK dalam AGM Bil. 1 dan dilengkapkan oleh Bendahari Surau.
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Nama Surau</div>
+                                    <div class="jawi-info-val">{{ $application->nama_surau ?? '-' }}</div>
                                 </div>
                             </div>
-                        @else
                             <div class="col-md-6">
-                                <strong>Nama Bank:</strong>
-                                <div class="text-secondary fw-semibold">{{ $application->nama_bank ?? '-' }}</div>
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Kategori Surau</div>
+                                    <div class="jawi-info-val">{{ $application->kategori_surau ?? '-' }}</div>
+                                </div>
                             </div>
-                            
                             <div class="col-md-6">
-                                <strong>No. Akaun Bank:</strong>
-                                <div class="text-secondary font-monospace fw-bold">{{ $application->no_akaun_bank ?? '-' }}</div>
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Kariah Masjid</div>
+                                    <div class="jawi-info-val">
+                                        @if($application->masjid?->nama_masjid || $application->kariah_masjid)
+                                            {{ $application->masjid?->nama_masjid ?? $application->kariah_masjid }}
+                                        @else
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Belum ditetapkan (ditentukan oleh JAWI)</span>
+                                        @endif
+                                    </div>
+                                </div>
                             </div>
+                            <div class="col-md-6">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">No. Telefon Surau</div>
+                                    <div class="jawi-info-val font-monospace">{{ $application->no_tel_surau ?? '-' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Alamat Surau</div>
+                                    <div class="jawi-info-val fw-normal text-secondary">{{ $application->alamat_surau ?? '-' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Alamat Surat-Menyurat</div>
+                                    <div class="jawi-info-val fw-normal text-secondary">{{ $application->alamat_surat ?? '-' }}</div>
+                                </div>
+                            </div>
+                        </div>
 
-                            <div class="col-md-6">
-                                <strong>Alamat Cawangan Bank:</strong>
-                                <div class="text-secondary">{{ $application->alamat_bank ?? '-' }}</div>
-                            </div>
+                        <div class="jawi-section-title">
+                            <span><i class="fa-solid fa-building me-1.5"></i>Maklumat Tapak &amp; Struktur Bangunan</span>
+                        </div>
 
+                        <div class="row g-3 mb-3">
                             <div class="col-md-6">
-                                <strong>Penama Akaun Bank:</strong>
-                                <div class="text-secondary">{{ $application->penama_akaun ?? '-' }}</div>
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Kawasan Tapak</div>
+                                    <div class="jawi-info-val">
+                                        {{ $application->kawasan_surau ?? '-' }}
+                                        @if(($application->kawasan_surau === 'Lain-lain' || !empty($application->kawasan_lain)) && $application->kawasan_lain)
+                                            <span class="text-muted fw-normal">({{ $application->kawasan_lain }})</span>
+                                        @endif
+                                    </div>
+                                </div>
                             </div>
-                        @endif
+                            <div class="col-md-6">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Taraf Tapak Bangunan</div>
+                                    <div class="jawi-info-val">{{ $application->taraf_tapak ?? '-' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">No. Lot / Geran Tanah</div>
+                                    <div class="jawi-info-val font-monospace">{{ $application->no_lot_geran ?? '-' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Surau Berdekatan &amp; Jarak</div>
+                                    <div class="jawi-info-val">
+                                        {{ $application->nama_surau_berdekatan ?? '-' }}
+                                        @if($application->jarak_surau_berdekatan)
+                                            <span class="badge bg-white text-dark border ms-1 font-monospace">{{ $application->jarak_surau_berdekatan }} KM</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-6 col-md-3">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Jenis Bangunan</div>
+                                    <div class="jawi-info-val">{{ $application->jenis_bangunan ?? '-' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Tingkat</div>
+                                    <div class="jawi-info-val">{{ $application->tingkat_bangunan ?? '-' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Tahun Didirikan</div>
+                                    <div class="jawi-info-val font-monospace">{{ $application->tahun_didirikan ?? '-' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Kos Pembinaan</div>
+                                    <div class="jawi-info-val font-monospace text-success">RM {{ number_format($application->jumlah_perbelanjaan ?? 0, 2) }}</div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <!-- Sub-Seksyen B: Maklumat Sumber Kewangan Surau -->
-                    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
-                        <i class="fa-solid fa-hand-holding-dollar me-1 text-success"></i> Maklumat Sumber Kewangan
-                    </h6>
-                    
-                    <div class="mt-3">
-                        @php
-                            // 1. Dapatkan data sumber kewangan
-                            $dataSumber = $application->sumber_kewangan;
+                    {{-- ══════════════════════════════════════════════════ --}}
+                    {{-- TAB 2: BANK, SUMBER KEWANGAN, PENDUDUK & AKTIVITI  --}}
+                    {{-- ══════════════════════════════════════════════════ --}}
+                    <div class="tab-pane fade p-3 p-md-4" id="app-tab-bank" role="tabpanel" aria-labelledby="app-tab-bank-btn">
+                        <div class="jawi-section-title">
+                            <span><i class="fa-solid fa-building-columns me-1.5"></i>Maklumat Akaun Bank</span>
+                        </div>
 
-                            // 2. Jika data adalah string JSON, tukarkan kepada Array PHP
+                        <div class="row g-3 mb-4">
+                            @if(blank($application->nama_bank) && blank($application->no_akaun_bank))
+                                <div class="col-12">
+                                    <div class="alert alert-warning border-warning-subtle py-2.5 px-3 mb-0 small rounded-3">
+                                        <i class="fa-solid fa-circle-info me-1.5"></i>
+                                        <strong>Belum Mempunyai Akaun Bank:</strong> Pembukaan akaun akan dibuat selepas pelantikan AJK dalam AGM Bil. 1 dan dilengkapkan oleh Bendahari Surau.
+                                    </div>
+                                </div>
+                            @else
+                                <div class="col-md-6">
+                                    <div class="jawi-info-tile">
+                                        <div class="jawi-info-label">Nama Bank</div>
+                                        <div class="jawi-info-val">{{ $application->nama_bank ?? '-' }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="jawi-info-tile">
+                                        <div class="jawi-info-label">No. Akaun Bank</div>
+                                        <div class="jawi-info-val font-monospace">{{ $application->no_akaun_bank ?? '-' }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="jawi-info-tile">
+                                        <div class="jawi-info-label">Alamat Cawangan Bank</div>
+                                        <div class="jawi-info-val fw-normal text-secondary">{{ $application->alamat_bank ?? '-' }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="jawi-info-tile">
+                                        <div class="jawi-info-label">Penama Akaun Bank</div>
+                                        <div class="jawi-info-val fw-normal text-secondary">{{ $application->penama_akaun ?? '-' }}</div>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="jawi-section-title">
+                            <span><i class="fa-solid fa-hand-holding-dollar me-1.5"></i>Sumber Kewangan Surau</span>
+                        </div>
+
+                        @php
+                            $dataSumber = $application->sumber_kewangan;
                             if (is_string($dataSumber)) {
                                 $decoded = json_decode($dataSumber, true);
                                 if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
@@ -270,370 +567,258 @@
                                     $dataSumber = array_map('trim', explode(',', $dataSumber));
                                 }
                             }
+                            $sumberBersih = is_array($dataSumber) ? array_values(array_filter($dataSumber, fn ($s) => filled($s))) : [];
                         @endphp
 
-                        <div class="table-responsive">
-                            <table class="table table-bordered table-sm align-middle mb-0" style="font-size: 0.85rem;">
-                                <thead class="bg-light text-secondary small text-uppercase">
+                        <div class="table-responsive border rounded-3 mb-4">
+                            <table class="table table-sm table-hover align-middle mb-0 small">
+                                <thead class="table-light text-secondary text-uppercase" style="font-size: 0.72rem;">
                                     <tr>
-                                        <th class="text-center" style="width: 50px;">Bil.</th>
-                                        <th>Butiran Sumber Kewangan Surau</th>
+                                        <th class="text-center py-2" style="width: 52px;">Bil.</th>
+                                        <th class="py-2">Butiran Sumber Kewangan Surau</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @if(is_array($dataSumber) && count($dataSumber) > 0)
-                                        @foreach($dataSumber as $index => $sumber)
-                                            @if(!empty($sumber))
-                                                <tr>
-                                                    <td class="text-center font-monospace text-muted fw-bold">{{ $loop->iteration }}</td>
-                                                    <td class="text-secondary fw-medium">{{ $sumber }}</td>
-                                                </tr>
-                                            @endif
-                                        @endforeach
-                                    @else
+                                    @forelse($sumberBersih as $sumber)
+                                        <tr>
+                                            <td class="text-center font-monospace text-muted fw-bold">{{ $loop->iteration }}</td>
+                                            <td class="text-dark fw-medium">{{ $sumber }}</td>
+                                        </tr>
+                                    @empty
                                         <tr>
                                             <td colspan="2" class="text-center text-muted py-3">
                                                 <i class="fa-solid fa-circle-info me-1"></i> Tiada sumber kewangan dinyatakan.
                                             </td>
                                         </tr>
-                                    @endif
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="jawi-section-title">
+                            <span><i class="fa-solid fa-people-group me-1.5"></i>Statistik Penduduk Islam</span>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-4">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Penduduk Lelaki</div>
+                                    <div class="h5 mb-0 fw-bold text-dark font-monospace">
+                                        {{ number_format($application->penduduk_lelaki ?? 0) }} <span class="fs-6 fw-normal text-muted">Orang</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Penduduk Perempuan</div>
+                                    <div class="h5 mb-0 fw-bold text-dark font-monospace">
+                                        {{ number_format($application->penduduk_perempuan ?? 0) }} <span class="fs-6 fw-normal text-muted">Orang</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="p-3 rounded-3 border bg-success bg-opacity-10 border-success border-opacity-25 h-100">
+                                    <div class="text-success fw-bold text-uppercase" style="font-size: 0.71rem; letter-spacing: 0.03em;">Jumlah Keseluruhan</div>
+                                    <div class="h5 mb-0 fw-bold text-success font-monospace mt-1">
+                                        {{ number_format($totalPenduduk) }} <span class="fs-6 fw-normal">Orang</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="jawi-section-title">
+                            <span><i class="fa-solid fa-book-quran me-1.5"></i>Kekerapan Aktiviti &amp; Pengajian (Sebulan)</span>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Kelas Pengajian</div>
+                                    <div class="jawi-info-val font-monospace">
+                                        <span class="fs-5 text-primary">{{ $application->kelas_pengajian_sebulan ?? 0 }}</span> <span class="fw-normal text-muted small">kali / bulan</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Ceramah / Syarahan Umum</div>
+                                    <div class="jawi-info-val font-monospace">
+                                        <span class="fs-5 text-primary">{{ $application->ceramah_sebulan ?? 0 }}</span> <span class="fw-normal text-muted small">kali / bulan</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="jawi-info-tile">
+                                    <div class="jawi-info-label">Kelas Kanak-Kanak</div>
+                                    <div class="jawi-info-val font-monospace">
+                                        <span class="fs-5 text-primary">{{ $application->kelas_kanak_sebulan ?? 0 }}</span> <span class="fw-normal text-muted small">kali / bulan</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- ══════════════════════════════════════════════════ --}}
+                    {{-- TAB 3: SENARAI AHLI JAWATANKUASA (AJK) SURAU       --}}
+                    {{-- ══════════════════════════════════════════════════ --}}
+                    <div class="tab-pane fade p-3 p-md-4" id="app-tab-ajk" role="tabpanel" aria-labelledby="app-tab-ajk-btn">
+                        <div class="jawi-section-title">
+                            <span><i class="fa-solid fa-users me-1.5"></i>Senarai Ahli Jawatankuasa (AJK) Penaja</span>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">{{ $bilAjkPermohonan }} Orang</span>
+                        </div>
+
+                        <div class="table-responsive border rounded-3">
+                            <table class="table table-hover align-middle mb-0 small">
+                                <thead class="table-light text-secondary text-uppercase" style="font-size: 0.72rem;">
+                                    <tr>
+                                        <th class="ps-3 text-center py-2.5" style="width: 46px;">Bil.</th>
+                                        <th class="py-2.5">Maklumat AJK &amp; Alamat</th>
+                                        <th class="text-center py-2.5" style="width: 155px;">Jawatan</th>
+                                        <th class="pe-3 py-2.5" style="width: 210px;">Maklumat Perhubungan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($application->committees as $index => $ajk)
+                                        @php
+                                            $isApplicant = $ajk->is_applicant || ($application->pemohon_ic == ($ajk->ic_no ?? $ajk->ic ?? $ajk->ajk_ic_no));
+                                            $jawatanNama = $ajk->jawatan ?? $ajk->ajk_jawatan ?? 'AJK';
+                                            $badgeJawatanColor = match(strtolower(trim($jawatanNama))) {
+                                                'pengerusi', 'pengerusi surau' => 'bg-danger-subtle text-danger border-danger-subtle',
+                                                'timbalan pengerusi', 'naib pengerusi' => 'bg-warning-subtle text-warning-emphasis border-warning-subtle',
+                                                'setiausaha', 'setiausaha surau' => 'bg-primary-subtle text-primary border-primary-subtle',
+                                                'penolong setiausaha' => 'bg-info-subtle text-info-emphasis border-info-subtle',
+                                                'bendahari', 'bendahari surau' => 'bg-success-subtle text-success border-success-subtle',
+                                                default => 'bg-light text-secondary border'
+                                            };
+                                            $icAjk = $ajk->ic_no ?? $ajk->ic ?? $ajk->ajk_ic_no ?? '-';
+                                            $alamatAjk = $ajk->alamat ?? $ajk->ajk_alamat ?? '-';
+                                        @endphp
+                                        <tr class="{{ $isApplicant ? 'bg-success bg-opacity-10' : '' }}">
+                                            <td class="ps-3 text-center font-monospace text-muted fw-bold">{{ $index + 1 }}</td>
+                                            <td class="py-2.5">
+                                                <div class="d-flex flex-wrap align-items-center gap-1.5">
+                                                    <span class="fw-bold text-dark">{{ $ajk->nama ?? $ajk->ajk_nama }}</span>
+                                                    @if($isApplicant)
+                                                        <span class="badge bg-success text-white px-2 py-0.5" style="font-size: 0.65rem;">
+                                                            <i class="fa-solid fa-user-check me-1"></i>Pemohon Utama
+                                                        </span>
+                                                    @endif
+                                                </div>
+                                                <div class="text-muted font-monospace" style="font-size: 0.74rem;">No. KP: {{ $icAjk }}</div>
+                                                <div class="text-secondary mt-1" style="font-size: 0.75rem;">
+                                                    <i class="fa-solid fa-location-dot text-muted me-1"></i>{{ $alamatAjk }}
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge border {{ $badgeJawatanColor }} fw-semibold px-2 py-1" style="font-size: 0.72rem;">
+                                                    {{ $jawatanNama }}
+                                                </span>
+                                            </td>
+                                            <td class="pe-3" style="font-size: 0.78rem;">
+                                                <div class="text-dark font-monospace">
+                                                    <i class="fa-solid fa-phone text-muted me-1" style="width: 14px;"></i>{{ $ajk->no_tel ?? $ajk->ajk_no_tel ?? '-' }}
+                                                </div>
+                                                <div class="text-muted text-truncate mt-0.5" style="max-width: 195px;" title="{{ $ajk->email ?? $ajk->ajk_email ?? '-' }}">
+                                                    <i class="fa-solid fa-envelope text-muted me-1" style="width: 14px;"></i>{{ $ajk->email ?? $ajk->ajk_email ?? '-' }}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="4" class="text-center py-4 text-muted">
+                                                <i class="fa-solid fa-folder-xmark me-1"></i> Tiada rekod AJK ditemui.
+                                            </td>
+                                        </tr>
+                                    @endforelse
                                 </tbody>
                             </table>
                         </div>
                     </div>
 
-                </div>
-            </div>
-
-            <!-- Seksyen 4: Maklumat Penduduk & Aktiviti Surau -->
-            <div class="card border-0 shadow-sm rounded-3 mb-4">
-                <div class="card-header text-white fw-bold py-2.5" style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%);">
-                    4. Maklumat Penduduk & Aktiviti Surau
-                </div>
-                <div class="card-body">
-                    
-                    <!-- Sub-Seksyen A: Statistik Penduduk Islam -->
-                    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
-                        <i class="fa-solid fa-people-group me-1 text-success"></i> Statisik Penduduk Islam
-                    </h6>
-                    
-                    <div class="row g-3 mb-4">
-                        <div class="col-md-4">
-                            <div class="p-3 border rounded bg-light">
-                                <div class="text-muted small fw-semibold mb-1">Lelaki</div>
-                                <div class="h5 mb-0 fw-bold text-dark font-monospace">
-                                    {{ number_format($application->penduduk_lelaki ?? 0) }} <span class="fs-6 fw-normal text-muted">Orang</span>
-                                </div>
-                            </div>
+                    {{-- ══════════════════════════════════════════════════ --}}
+                    {{-- TAB 4: DOKUMEN SOKONGAN & AKUAN PEMOHON            --}}
+                    {{-- ══════════════════════════════════════════════════ --}}
+                    <div class="tab-pane fade p-3 p-md-4" id="app-tab-dokumen" role="tabpanel" aria-labelledby="app-tab-dokumen-btn">
+                        <div class="jawi-section-title">
+                            <span><i class="fa-solid fa-file-lines me-1.5"></i>Fail Dokumen Sokongan &amp; Minit Mesyuarat</span>
+                            <span class="badge bg-light text-secondary border font-monospace">{{ $bilDokumenDisahkan }}/{{ $bilDokumenPermohonan }} Disahkan</span>
                         </div>
 
-                        <div class="col-md-4">
-                            <div class="p-3 border rounded bg-light">
-                                <div class="text-muted small fw-semibold mb-1">Perempuan</div>
-                                <div class="h5 mb-0 fw-bold text-dark font-monospace">
-                                    {{ number_format($application->penduduk_perempuan ?? 0) }} <span class="fs-6 fw-normal text-muted">Orang</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="p-3 border rounded bg-success bg-opacity-10 border-success border-opacity-25">
-                                <div class="text-success small fw-bold mb-1">Jumlah Keseluruhan</div>
-                                <div class="h5 mb-0 fw-bold text-success font-monospace">
+                        <div class="row g-3 mb-4">
+                            @if(isset($application->documents) && $application->documents->count() > 0)
+                                @foreach($application->documents as $doc)
                                     @php
-                                        $totalPenduduk = ($application->penduduk_lelaki ?? 0) + ($application->penduduk_perempuan ?? 0);
+                                        $jenisRaw = strtoupper($doc->jenis_dokumen ?? $doc->nama_dokumen ?? '');
+                                        $labelMapping = [
+                                            'MINIT_MESYUARAT'   => 'Minit Mesyuarat Penubuhan',
+                                            'IC_PENGERUSI'      => 'Salinan IC Pengerusi',
+                                            'IC_SETIAUSAHA'     => 'Salinan IC Setiausaha',
+                                            'IC_BENDAHARI'      => 'Salinan IC Bendahari',
+                                            'PENGESAHAN_KIBLAT' => 'Surat Pengesahan Arah Kiblat',
+                                            'SALINAN_IC_AJK'    => 'Salinan IC AJK (Gabungan)',
+                                        ];
+                                        $tajukDokumen = $labelMapping[$jenisRaw] ?? ucwords(str_replace('_', ' ', strtolower($jenisRaw)));
+                                        $filePath = $doc->fail_path ?? $doc->file_path;
+                                        $ext = $filePath ? strtoupper(pathinfo($filePath, PATHINFO_EXTENSION)) : 'PDF/Imej';
                                     @endphp
-                                    {{ number_format($totalPenduduk) }} <span class="fs-6 fw-normal text-success">Orang</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Sub-Seksyen B: Kekerapan Aktiviti Surau (Sebulan) -->
-                    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
-                        <i class="fa-solid fa-book-quran me-1 text-success"></i> Kekerapan Aktiviti & Pengajian (Sebulan)
-                    </h6>
-
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <strong>Kelas Pengajian:</strong>
-                            <div class="text-secondary mt-1">
-                                <span class="badge bg-light text-dark border font-monospace fs-6">
-                                    {{ $application->kelas_pengajian_sebulan ?? 0 }}
-                                </span> kali sebulan
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <strong>Ceramah / Syarahan Umum:</strong>
-                            <div class="text-secondary mt-1">
-                                <span class="badge bg-light text-dark border font-monospace fs-6">
-                                    {{ $application->ceramah_sebulan ?? 0 }}
-                                </span> kali sebulan
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <strong>Kelas Didikan Kanak-Kanak:</strong>
-                            <div class="text-secondary mt-1">
-                                <span class="badge bg-light text-dark border font-monospace fs-6">
-                                    {{ $application->kelas_kanak_sebulan ?? 0 }}
-                                </span> kali sebulan
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-            <!-- Seksyen 5: Ahli Jawatankuasa (Jadual Bertingkat UI Baharu) -->
-            <div class="card border-0 shadow-sm rounded-3 mb-4">
-                <div class="card-header text-white fw-bold py-2.5" style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%);">
-                    5. Senarai Ahli Jawatankuasa (AJK) Surau
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-bordered align-middle mb-0 small">
-                            <thead class="bg-light text-secondary small text-uppercase">
-                                <tr>
-                                    <th class="ps-3 text-center" style="width: 40px;">Bil.</th>
-                                    <th>Maklumat Peribadi</th>
-                                    <th class="text-center">Jawatan</th>
-                                    <th>Maklumat Untuk Dihubungi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($application->committees as $index => $ajk)
-                                    @php
-                                        $isApplicant = $ajk->is_applicant || ($application->pemohon_ic == ($ajk->ic_no ?? $ajk->ic ?? $ajk->ajk_ic_no));
-                                        
-                                        // Dapatkan teks jawatan & tetapkan warna badge secara dinamik
-                                        $jawatanNama = $ajk->jawatan ?? $ajk->ajk_jawatan ?? 'AJK';
-                                        $badgeJawatanColor = match(strtolower(trim($jawatanNama))) {
-                                            'pengerusi', 'pengerusi surau' => 'bg-danger text-danger border-danger',
-                                            'timbalan pengerusi', 'naib pengerusi' => 'bg-warning text-dark border-warning',
-                                            'setiausaha', 'setiausaha surau' => 'bg-primary text-primary border-primary',
-                                            'penolong setiausaha' => 'bg-info text-info border-info',
-                                            'bendahari', 'bendahari surau' => 'bg-success text-success border-success',
-                                            default => 'bg-secondary text-secondary border-secondary'
-                                        };
-                                    @endphp
-                                    
-                                    <!-- Baris Maklumat Utama -->
-                                    <tr class="{{ $isApplicant ? 'bg-success bg-opacity-10' : '' }} border-bottom-0">
-                                        <td class="ps-3 text-center font-monospace text-muted fw-bold" rowspan="2">{{ $index + 1 }}</td>
-                                        
-                                        <!-- Kolum 1: Maklumat Peribadi (Nama, IC, Status Pemohon Utama) -->
-                                        <td>
-                                            <div class="text-muted font-monospace">
-                                                <span>Nama: {{ $ajk->nama ?? $ajk->ajk_nama }}</span>
+                                    <div class="col-md-6">
+                                        <div class="jawi-doc-card d-flex justify-content-between align-items-center gap-2 h-100">
+                                            <div class="d-flex align-items-center gap-2.5 overflow-hidden">
+                                                <div class="rounded-2 d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                                     style="width: 36px; height: 36px; background: {{ $doc->is_disahkan ? '#f0fdf4' : '#eff6ff' }}; color: {{ $doc->is_disahkan ? '#15803d' : '#1e3a8a' }};">
+                                                    <i class="fa-solid fa-file-pdf"></i>
+                                                </div>
+                                                <div class="overflow-hidden">
+                                                    <div class="fw-bold small text-dark text-truncate" title="{{ $tajukDokumen }}">{{ $tajukDokumen }}</div>
+                                                    <div class="d-flex align-items-center gap-1 flex-wrap mt-0.5">
+                                                        <span class="badge bg-white text-secondary border font-monospace" style="font-size: 0.66rem;">{{ $ext }}</span>
+                                                        @if($doc->is_disahkan)
+                                                            <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.66rem;">
+                                                                <i class="fa-solid fa-circle-check me-1"></i>Disahkan
+                                                            </span>
+                                                        @endif
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <div class="text-muted font-monospace">
-                                                No. KP: {{ $ajk->ic_no ?? $ajk->ic ?? $ajk->ajk_ic_no ?? '-' }}
-                                            </div>
-                                            @if($isApplicant)
-                                                <span class="badge bg-success px-2 py-0.5" style="font-size: 0.7rem;">
-                                                    <i class="fa-solid fa-user-check me-1"></i> Pemohon Utama
-                                                </span>
+
+                                            @if($filePath)
+                                                <a href="{{ asset('storage/' . $filePath) }}" target="_blank" class="btn btn-sm btn-outline-primary fw-semibold flex-shrink-0 px-2.5">
+                                                    <i class="fa-solid fa-eye me-1"></i>Lihat
+                                                </a>
+                                            @else
+                                                <span class="badge bg-secondary">Tiada Fail</span>
                                             @endif
-                                        </td>
-
-                                        <!-- Kolum 2: Jawatan -->
-                                        <td class="font-monospace text-dark text-center">
-                                            <span class="badge bg-opacity-10 border border-opacity-25 font-monospace {{ $badgeJawatanColor }} ">
-                                                {{ $jawatanNama }}
-                                            </span>
-                                        </td>
-
-                                        <!-- Kolum 3: No. Tel -->
-                                        <td class="font-monospace text-dark">
-                                            No. Tel: {{ $ajk->no_tel ?? $ajk->ajk_no_tel ?? '-' }}<br>
-                                            E-Mel: {{ $ajk->email ?? $ajk->ajk_email ?? '-' }}
-                                        </td>
-                                    </tr>
-
-                                    <!-- Baris Sub-Row Khusus Alamat Rumah -->
-                                    <tr class="{{ $isApplicant ? 'bg-success bg-opacity-10' : 'bg-light bg-opacity-50' }}">
-                                        <td colspan="4" class="py-2 text-secondary border-top-0">
-                                            <small class="fw-semibold text-dark"> Alamat Rumah:</small>
-                                            <span class="text-dark">{{ $ajk->alamat ?? $ajk->ajk_alamat ?? '-' }}</span>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="5" class="text-center py-4 text-muted">
-                                            <i class="fa-solid fa-folder-xmark me-1"></i> Tiada rekod AJK ditemui.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- =========================================================
-                SEKsyen 6: DOKUMEN SOKONGAN & MINIT MESYUARAT
-            ========================================================= -->
-
-            <div class="card border-0 shadow-sm rounded-3 mb-4">
-
-                <div class="card-header text-white fw-bold py-2.5" style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%);">
-                    6. Dokumen Sokongan & Minit Mesyuarat
-                </div>
-
-                <div class="card-body">
-
-                    <!-- DOKUMEN SOKONGAN -->
-                    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
-                        <i class="fa-solid fa-file-lines me-1 text-success"></i>
-                        Fail Dokumen Sokongan
-                    </h6>
-
-                    <div class="row g-3 mb-4">
-
-                        @if(isset($application->documents)
-                            && $application->documents->count() > 0)
-
-                            @foreach($application->documents as $doc)
-
-                                @php
-                                    $jenisRaw = strtoupper(
-                                        $doc->jenis_dokumen
-                                        ?? $doc->nama_dokumen
-                                        ?? ''
-                                    );
-
-                                    $labelMapping = [
-                                        'MINIT_MESYUARAT'   => 'Minit Mesyuarat Penubuhan',
-                                        'IC_PENGERUSI'      => 'Salinan IC Pengerusi',
-                                        'IC_SETIAUSAHA'     => 'Salinan IC Setiausaha',
-                                        'IC_BENDAHARI'      => 'Salinan IC Bendahari',
-                                        'PENGESAHAN_KIBLAT' => 'Surat Pengesahan Arah Kiblat',
-                                        'SALINAN_IC_AJK'    => 'Salinan IC AJK (Gabungan)',
-                                    ];
-
-                                    $tajukDokumen =
-                                        $labelMapping[$jenisRaw]
-                                        ?? ucwords(
-                                            str_replace(
-                                                '_',
-                                                ' ',
-                                                strtolower($jenisRaw)
-                                            )
-                                        );
-
-                                    $filePath =
-                                        $doc->fail_path
-                                        ?? $doc->file_path;
-
-                                    $ext = $filePath
-                                        ? strtoupper(
-                                            pathinfo(
-                                                $filePath,
-                                                PATHINFO_EXTENSION
-                                            )
-                                        )
-                                        : 'PDF/Imej';
-                                @endphp
-
-                                <div class="col-md-6">
-
-                                    <div class="p-3 border rounded bg-light
-                                                d-flex justify-content-between
-                                                align-items-center">
-
-                                        <div class="overflow-hidden me-2">
-
-                                            <div class="fw-bold small text-dark text-truncate">
-                                                {{ $tajukDokumen }}
-                                            </div>
-
-                                            <div class="text-muted small d-flex align-items-center gap-1 flex-wrap mt-0.5">
-                                                Format:
-                                                <span class="badge bg-light text-dark border font-monospace">
-                                                    {{ $ext }}
-                                                </span>
-                                                @if($doc->is_disahkan)
-                                                    <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                                        <i class="fa-solid fa-circle-check me-1"></i>Disahkan
-                                                    </span>
-                                                @endif
-                                            </div>
-
                                         </div>
-
-
-                                        @if($filePath)
-
-                                            <a
-                                                href="{{ asset('storage/' . $filePath) }}"
-                                                target="_blank"
-                                                class="btn btn-sm btn-outline-success flex-shrink-0">
-
-                                                <i class="fa-solid fa-eye me-1"></i>
-                                                Lihat Fail
-
-                                            </a>
-
-                                        @else
-
-                                            <span class="badge bg-secondary">
-                                                Tiada Fail
-                                            </span>
-
-                                        @endif
-
                                     </div>
-
+                                @endforeach
+                            @else
+                                <div class="col-12">
+                                    <div class="p-4 border rounded-3 bg-light text-center text-muted small">
+                                        <i class="fa-solid fa-folder-xmark me-1"></i> Tiada fail dokumen sokongan dimuat naik.
+                                    </div>
                                 </div>
+                            @endif
+                        </div>
 
-                            @endforeach
+                        <div class="jawi-section-title">
+                            <span><i class="fa-solid fa-file-signature me-1.5"></i>Akuan Pengesahan Pemohon</span>
+                        </div>
 
-                        @else
-
-                            <div class="col-12">
-
-                                <div class="p-3 border rounded bg-light
-                                            text-center text-muted small">
-
-                                    <i class="fa-solid fa-folder-xmark me-1"></i>
-
-                                    Tiada fail dokumen sokongan dimuat naik.
-
+                        <div class="p-3 rounded-3 border bg-success bg-opacity-10 border-success border-opacity-25">
+                            <div class="d-flex align-items-start gap-2.5">
+                                <i class="fa-solid fa-circle-check text-success fa-lg mt-0.5 flex-shrink-0"></i>
+                                <div>
+                                    <div class="fw-bold text-success small mb-1">Pengesahan Diperakukan oleh Pemohon</div>
+                                    <p class="small text-secondary mb-0">
+                                        Pemohon (<strong>{{ $application->pemohon_nama }}</strong>) telah mengesahkan bahawa segala maklumat yang diberikan di dalam permohonan pendaftaran ini adalah sah, benar, dan betul semasa penghantaran borang.
+                                    </p>
                                 </div>
-
-                            </div>
-
-                        @endif
-
-                    </div>
-
-
-                </div>
-
-            </div>
-
-            <!-- Seksyen 7: Akuan Pengesahan Pemohon -->
-            <div class="card border-0 shadow-sm rounded-3 mb-4">
-                <div class="card-header text-white fw-bold py-2.5" style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%);">
-                    7. Akuan Pengesahan Pemohon
-                </div>
-                <div class="card-body">
-                    <div class="alert alert-success bg-success bg-opacity-10 border border-success border-opacity-25 mb-0 p-3">
-                        <div class="d-flex align-items-start">
-                            <i class="fa-solid fa-circle-check text-success fa-lg me-3 mt-1"></i>
-                            <div>
-                                <h6 class="fw-bold text-success mb-1">Pengesahan Diperakukan oleh Pemohon</h6>
-                                <p class="small text-secondary mb-0">
-                                    Pemohon (<strong>{{ $application->pemohon_nama }}</strong>) telah mengesahkan bahawa segala maklumat yang diberikan di dalam permohonan pendaftaran ini adalah sah, benar, dan betul semasa penghantaran borang.
-                                </p>
                             </div>
                         </div>
                     </div>
+
                 </div>
             </div>
-
         </div>
 
         <!-- =========================================================
@@ -705,38 +890,38 @@
                 @endphp
 
                 <!-- =====================================================
-                    PANEL BERFASA PENTADBIR JAWI (3 TAB STEPPER)
+                    PANEL BERFASA PENTADBIR JAWI (3 TAB STEPPER KORPORAT)
                 ====================================================== -->
-                <div class="card border-0 shadow-sm rounded-3 mb-3 overflow-hidden">
-                    <div class="card-header text-white py-3 d-flex justify-content-between align-items-center" style="background: linear-gradient(135deg, #1e3a8a 0%, #0369a1 100%);">
+                <div class="jawi-corp-card mb-3 overflow-hidden">
+                    <div class="px-3 py-3 border-bottom bg-white d-flex justify-content-between align-items-center gap-2">
                         <div>
-                            <div class="fw-bold">
-                                <i class="fa-solid fa-sliders me-2"></i>Proses Pengesahan JAWI
+                            <div class="fw-bold text-dark small text-uppercase" style="letter-spacing: 0.03em;">
+                                <i class="fa-solid fa-sliders text-primary me-1.5"></i>Proses Pengesahan JAWI
                             </div>
-                            <small class="opacity-75">{{ $isNewApp ? 'Semakan JAWI → Sokongan Masjid → Lawatan & Pengesahan' : '3 fasa semakan & kelulusan permohonan' }}</small>
+                            <div class="text-muted" style="font-size: 0.72rem;">{{ $isNewApp ? 'Semakan JAWI → Sokongan Masjid → Lawatan & Sah' : '3 fasa semakan & kelulusan permohonan' }}</div>
                         </div>
                         @if($isZonApproved)
-                            <span class="badge bg-success border border-white border-opacity-50 fw-bold">LULUS</span>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle fw-bold">LULUS</span>
                         @elseif($isJawiDocReturnedWaiting || $isZonReturnedWaiting)
-                            <span class="badge bg-warning text-dark fw-bold">DIPULANGKAN</span>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-bold">DIPULANGKAN</span>
                         @elseif($isNewApp && !$isJawiDocApproved)
-                            <span class="badge bg-warning text-dark fw-bold">FASA 1</span>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-bold">FASA 1</span>
                         @elseif(!$isMasjidApproved)
-                            <span class="badge bg-info text-dark fw-bold">{{ $isMasjidReturnedWaiting ? 'DIPULANGKAN MASJID' : 'MENUNGGU MASJID' }}</span>
+                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle fw-bold">{{ $isMasjidReturnedWaiting ? 'DIPULANGKAN MASJID' : 'MENUNGGU MASJID' }}</span>
                         @elseif($hasAppointment)
-                            <span class="badge bg-light text-primary fw-bold">FASA 3</span>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold">FASA 3</span>
                         @elseif($isJawiDocApproved)
-                            <span class="badge bg-light text-primary fw-bold">FASA 2</span>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold">FASA 2</span>
                         @else
-                            <span class="badge bg-warning text-dark fw-bold">FASA 1</span>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-bold">FASA 1</span>
                         @endif
                     </div>
 
                     {{-- NAVIGASI 3 FASA --}}
-                    <div class="bg-light border-bottom p-2">
-                        <ul class="nav nav-pills nav-fill gap-1" id="jawiStepperTabs" role="tablist">
+                    <div class="p-2.5 border-bottom bg-white">
+                        <ul class="nav nav-pills nav-fill jawi-side-tabs" id="jawiStepperTabs" role="tablist">
                             <li class="nav-item" role="presentation">
-                                <button class="nav-link py-2 px-2 small fw-semibold {{ $activeTab === 'dokumen' ? 'active' : '' }}"
+                                <button class="nav-link {{ $activeTab === 'dokumen' ? 'active' : '' }}"
                                         id="tab-jawi-dokumen"
                                         data-bs-toggle="tab"
                                         data-bs-target="#pane-jawi-dokumen"
@@ -749,7 +934,7 @@
                                     @elseif($isJawiDocReturnedWaiting)
                                         <i class="fa-solid fa-rotate-left text-warning me-1"></i>
                                     @elseif($isJawiDocResubmitted)
-                                        <i class="fa-solid fa-paper-plane text-primary me-1"></i>
+                                        <i class="fa-solid fa-paper-plane me-1"></i>
                                     @else
                                         <span class="badge rounded-pill bg-secondary bg-opacity-25 text-dark me-1">1</span>
                                     @endif
@@ -757,7 +942,7 @@
                                 </button>
                             </li>
                             <li class="nav-item" role="presentation">
-                                <button class="nav-link py-2 px-2 small fw-semibold {{ $activeTab === 'lawatan' ? 'active' : '' }}"
+                                <button class="nav-link {{ $activeTab === 'lawatan' ? 'active' : '' }}"
                                         id="tab-jawi-lawatan"
                                         data-bs-toggle="tab"
                                         data-bs-target="#pane-jawi-lawatan"
@@ -774,7 +959,7 @@
                                 </button>
                             </li>
                             <li class="nav-item" role="presentation">
-                                <button class="nav-link py-2 px-2 small fw-semibold {{ $activeTab === 'keputusan' ? 'active' : '' }}"
+                                <button class="nav-link {{ $activeTab === 'keputusan' ? 'active' : '' }}"
                                         id="tab-jawi-keputusan"
                                         data-bs-toggle="tab"
                                         data-bs-target="#pane-jawi-keputusan"
@@ -785,7 +970,7 @@
                                     @elseif($isZonReturnedWaiting)
                                         <i class="fa-solid fa-rotate-left text-warning me-1"></i>
                                     @elseif($isZonResubmitted)
-                                        <i class="fa-solid fa-paper-plane text-primary me-1"></i>
+                                        <i class="fa-solid fa-paper-plane me-1"></i>
                                     @elseif(!$hasAppointment && !$isZonConfirmed)
                                         <i class="fa-solid fa-lock opacity-50 me-1"></i>
                                     @else
@@ -2717,6 +2902,19 @@ document.addEventListener('DOMContentLoaded', function () {
                 bootstrap.Tab.getOrCreateInstance(tabEl).show();
             } else if (tabEl) {
                 tabEl.click();
+            }
+        });
+    });
+
+    // Tukar tab panel kiri melalui 4 kad KPI
+    document.querySelectorAll('.js-open-app-tab').forEach((card) => {
+        card.addEventListener('click', function () {
+            const targetBtn = document.querySelector(this.dataset.targetTab);
+            if (targetBtn && window.bootstrap) {
+                bootstrap.Tab.getOrCreateInstance(targetBtn).show();
+                document.getElementById('tabMaklumatPermohonanJawi')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } else if (targetBtn) {
+                targetBtn.click();
             }
         });
     });

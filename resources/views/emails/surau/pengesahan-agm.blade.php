@@ -6,12 +6,13 @@
     $label    = \App\Models\SurauAgmPengesahan::ITEM_LABEL;
     $calon    = $p->pentadbir_calon ?? [];
 
-    $tajukHeader = $disahkan
-        ? 'Keputusan AGM: Disahkan JAWI'
-        : 'Keputusan AGM: Perlu Pembetulan';
+    $isBawa = $m->isBawaKeHadapan();
+    $tajukHeader = $isBawa
+        ? ($disahkan ? 'Rekod AJK Sedia Ada: Disahkan JAWI' : 'Rekod AJK Sedia Ada: Perlu Pembetulan')
+        : ($disahkan ? 'Keputusan AGM: Disahkan JAWI' : 'Keputusan AGM: Perlu Pembetulan');
 
     $subHeader = $disahkan
-        ? 'Pengesahan Mesyuarat Agung Tahunan Berjaya'
+        ? ($isBawa ? 'Pengesahan AJK Penggal Semasa Berjaya' : 'Pengesahan Mesyuarat Agung Tahunan Berjaya')
         : 'Tindakan Pembetulan Diperlukan Oleh Pentadbir Surau';
 
     $badgeStatus = $disahkan
@@ -46,9 +47,17 @@
                             <p>Tuan/Puan <strong>{{ $surau->user?->name ?? 'Pentadbir Surau' }}</strong>,</p>
                             
                             @if($disahkan)
-                                <p>Dimaklumkan bahawa Pentadbir JAWI telah menyemak dan <strong>MENGESAHKAN</strong> keputusan Mesyuarat Agung Tahunan (AGM) bagi surau tuan/puan seperti butiran berikut:</p>
+                                @if($isBawa)
+                                    <p>Dimaklumkan bahawa Pentadbir JAWI telah menyemak dan <strong>MENGESAHKAN</strong> pendaftaran <strong>AJK Penggal Semasa (Surau Sedia Ada)</strong> bagi surau tuan/puan seperti butiran berikut:</p>
+                                @else
+                                    <p>Dimaklumkan bahawa Pentadbir JAWI telah menyemak dan <strong>MENGESAHKAN</strong> keputusan Mesyuarat Agung Tahunan (AGM) bagi surau tuan/puan seperti butiran berikut:</p>
+                                @endif
                             @else
-                                <p>Dimaklumkan bahawa keputusan Mesyuarat Agung Tahunan (AGM) bagi surau tuan/puan telah disemak oleh Pentadbir JAWI dan <strong>MEMERLUKAN PEMBETULAN</strong> sebelum dapat disahkan sepenuhnya:</p>
+                                @if($isBawa)
+                                    <p>Dimaklumkan bahawa pendaftaran <strong>AJK Penggal Semasa (Surau Sedia Ada)</strong> bagi surau tuan/puan telah disemak oleh Pentadbir JAWI dan <strong>MEMERLUKAN PEMBETULAN</strong> sebelum dapat disahkan sepenuhnya:</p>
+                                @else
+                                    <p>Dimaklumkan bahawa keputusan Mesyuarat Agung Tahunan (AGM) bagi surau tuan/puan telah disemak oleh Pentadbir JAWI dan <strong>MEMERLUKAN PEMBETULAN</strong> sebelum dapat disahkan sepenuhnya:</p>
+                                @endif
                             @endif
 
                             <!-- SUMMARY TABLE -->
@@ -58,17 +67,19 @@
                                     <td><strong>{{ $surau->nama_surau }}</strong></td>
                                 </tr>
                                 <tr style="border-bottom:1px solid #e2e8f0;">
-                                    <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Mesyuarat</td>
-                                    <td>Mesyuarat Agung Tahunan Bil. {{ $m->bilangan }} ({{ $m->tahun }})</td>
+                                    <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">{{ $isBawa ? 'Jenis Pendaftaran' : 'Mesyuarat' }}</td>
+                                    <td>{{ $isBawa ? 'Pendaftaran AJK Penggal Semasa (Surau Sedia Ada)' : "Mesyuarat Agung Tahunan Bil. {$m->bilangan} ({$m->tahun})" }}</td>
                                 </tr>
                                 <tr style="border-bottom:1px solid #e2e8f0;">
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Sesi Pelantikan</td>
                                     <td><strong style="color:#1e40af; font-family:monospace; font-size:14px; background:#eff6ff; padding:2px 8px; border-radius:4px; border:1px solid #bfdbfe;">{{ $m->sesi->label }}</strong></td>
                                 </tr>
-                                <tr style="border-bottom:1px solid #e2e8f0;">
-                                    <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Tarikh Mesyuarat</td>
-                                    <td>{{ $m->tarikhMelayu() }}</td>
-                                </tr>
+                                @unless($isBawa)
+                                    <tr style="border-bottom:1px solid #e2e8f0;">
+                                        <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Tarikh Mesyuarat</td>
+                                        <td>{{ $m->tarikhMelayu() }}</td>
+                                    </tr>
+                                @endunless
                                 <tr>
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Status Pengesahan</td>
                                     <td>{!! $badgeStatus !!}</td>
@@ -92,7 +103,7 @@
                                     @endphp
                                     <tr style="{{ $loop->last ? '' : 'border-bottom:1px solid #e2e8f0;' }}">
                                         <td style="vertical-align:top; background-color:#f8fafc; width:45%;">
-                                            <strong style="color:#334155;">{{ $label[$item] }}</strong>
+                                            <strong style="color:#334155;">{{ $m->labelItemPengesahan($item) }}</strong>
                                             @if($item === 'pentadbir')
                                                 <div style="font-size:12px; color:#64748b; margin-top:2px;">
                                                     {{ $p->pentadbir_pilihan === 'KEKAL' ? 'Kekalkan pentadbir semasa' : 'Pentadbir baharu: ' . ($calon['nama'] ?? '-') . ' (' . ($calon['jawatan'] ?? '') . ')' }}

@@ -222,12 +222,17 @@ class PengesahanPengerusiV2Controller extends Controller
     {
         $surau = $this->activeSurau();
         $sesi = $surau->sesiBagiTahun($tahun) ?? $surau->sesiSemasa();
-        $tetapan = SurauKewanganV2Tetapan::where('surau_id', $surau->id)->where('tahun', $tahun)->first();
-        $bakiAwal = (float) ($tetapan?->jumlah_baki_awal ?? 0.0);
+        $tetapan = SurauKewanganV2Tetapan::untukSurauDanTahun($surau, $tahun);
+        $bulanMula = $tetapan->bulanMulaEfektif();
+        $jumlahBulanAktif = 13 - $bulanMula;
+        $bakiAwal = (float) ($tetapan->jumlah_baki_awal ?? 0.0);
         $transaksiTahun = SurauKewanganV2Transaksi::where('surau_id', $surau->id)->whereYear('tarikh', $tahun)->get();
 
-        $totalPendapatan = (float) $transaksiTahun->where('jenis', 'PENDAPATAN')->sum('jumlah');
-        $totalPerbelanjaan = (float) $transaksiTahun->where('jenis', 'PERBELANJAAN')->sum('jumlah');
+        $transaksiPendapatan = $transaksiTahun->where('jenis', 'PENDAPATAN');
+        $transaksiPerbelanjaan = $transaksiTahun->where('jenis', 'PERBELANJAAN');
+
+        $totalPendapatan = (float) $transaksiPendapatan->sum('jumlah');
+        $totalPerbelanjaan = (float) $transaksiPerbelanjaan->sum('jumlah');
         $lebihan = $totalPendapatan - $totalPerbelanjaan;
         $bakiBuku = $bakiAwal + $lebihan;
 
@@ -255,15 +260,15 @@ class PengesahanPengerusiV2Controller extends Controller
             ]);
         }
 
-        $pendapatanByKategori = $transaksiTahun->where('jenis', 'PENDAPATAN')->groupBy('kategori')->map->sum('jumlah');
-        $perbelanjaanByKategori = $transaksiTahun->where('jenis', 'PERBELANJAAN')->groupBy('kategori')->map->sum('jumlah');
+        $pendapatanByKategori = $transaksiPendapatan->groupBy('kategori')->map->sum('jumlah');
+        $perbelanjaanByKategori = $transaksiPerbelanjaan->groupBy('kategori')->map->sum('jumlah');
 
         // Kumpulan transaksi mengikut kategori dan disusun mengikut tarikh (Tab 2 & Tab 3)
-        $transaksiPendapatanGrouped = $transaksiTahun->where('jenis', 'PENDAPATAN')
+        $transaksiPendapatanGrouped = $transaksiPendapatan
             ->sortBy('tarikh')
             ->groupBy('kategori');
 
-        $transaksiPerbelanjaanGrouped = $transaksiTahun->where('jenis', 'PERBELANJAAN')
+        $transaksiPerbelanjaanGrouped = $transaksiPerbelanjaan
             ->sortBy('tarikh')
             ->groupBy('kategori');
 
@@ -271,6 +276,67 @@ class PengesahanPengerusiV2Controller extends Controller
             ->where('bulan_tahun', 'like', "{$tahun}-%")
             ->orderBy('bulan_tahun')
             ->get();
+
+        // Pecahan baki akhir tahun (Tunai vs Bank) & semakan keseimbangan/varians bulanan
+        $pecahanAkhirTahun = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, sprintf('%04d-12', $tahun));
+        $bakiTunaiAkhirTahun = $pecahanAkhirTahun['akhir_tunai'];
+        $bakiBankAkhirTahun = $pecahanAkhirTahun['akhir_bank'];
+
+        $namaBulanMs = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Mac', 4 => 'April',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Julai', 8 => 'Ogos',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Disember',
+        ];
+        $tutupByKod = $senaraiTutupBulan->keyBy('bulan_tahun');
+        $bulanDisahkanAktif = 0;
+        $bulanBankVarians = 0;
+        $bulanBankTiadaPenyata = 0;
+        $senaraiBulanVarians = [];
+
+        for ($m = $bulanMula; $m <= 12; $m++) {
+            $kod = sprintf('%04d-%02d', $tahun, $m);
+            $tb = $tutupByKod->get($kod);
+            $bankAktifBln = $surau->adakahAkaunBankAktifPadaBulan($kod);
+
+            if ($tb && $tb->status === 'DISAHKAN') {
+                $bulanDisahkanAktif++;
+            }
+
+            if ($tb && $tb->baki_penyata_bank !== null) {
+                $bakiBankBulanIni = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
+                $variansBln = round($bakiBankBulanIni - (float) $tb->baki_penyata_bank, 2);
+                if (abs($variansBln) >= 0.01) {
+                    $bulanBankVarians++;
+                    $senaraiBulanVarians[] = [
+                        'kod' => $kod,
+                        'nama' => $namaBulanMs[$m] . ' ' . $tahun,
+                        'buku_bank' => $bakiBankBulanIni,
+                        'penyata_bank' => (float) $tb->baki_penyata_bank,
+                        'varians' => $variansBln,
+                    ];
+                }
+            } elseif ($bankAktifBln) {
+                $bulanBankTiadaPenyata++;
+            }
+        }
+
+        $tbDisember = $tutupByKod->get(sprintf('%04d-12', $tahun));
+        $bakiPenyataBankDisember = $tbDisember?->baki_penyata_bank;
+        $variansBankDisember = $bakiPenyataBankDisember !== null
+            ? round($bakiBankAkhirTahun - (float) $bakiPenyataBankDisember, 2)
+            : null;
+
+        $statistikSemakan = [
+            'bulan_aktif_disahkan' => $bulanDisahkanAktif,
+            'jumlah_bulan_aktif' => $jumlahBulanAktif,
+            'bulan_bank_varians' => $bulanBankVarians,
+            'bulan_bank_tiada_penyata' => $bulanBankTiadaPenyata,
+            'senarai_bulan_varians' => $senaraiBulanVarians,
+            'pendapatan_jumlah' => $transaksiPendapatan->count(),
+            'pendapatan_tiada_lampiran' => $transaksiPendapatan->filter(fn ($t) => empty($t->fail_resit_path))->count(),
+            'perbelanjaan_jumlah' => $transaksiPerbelanjaan->count(),
+            'perbelanjaan_tiada_lampiran' => $transaksiPerbelanjaan->filter(fn ($t) => empty($t->fail_resit_path))->count(),
+        ];
 
         $ajkList = $sesi ? SurauCommittee::where('agm_sesi_id', $sesi->id)->get() : collect();
 
@@ -291,11 +357,18 @@ class PengesahanPengerusiV2Controller extends Controller
             'tahun',
             'penyata',
             'tetapan',
+            'bulanMula',
+            'jumlahBulanAktif',
+            'statistikSemakan',
             'totalPendapatan',
             'totalPerbelanjaan',
             'lebihan',
             'bakiBuku',
             'bakiAkhirBuku',
+            'bakiTunaiAkhirTahun',
+            'bakiBankAkhirTahun',
+            'bakiPenyataBankDisember',
+            'variansBankDisember',
             'pendapatanByKategori',
             'perbelanjaanByKategori',
             'transaksiPendapatanGrouped',

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Jawi;
 use App\Http\Controllers\Controller;
 use App\Models\Tetapan;
 use App\Services\SuratPengesahanPendaftaranService;
+use App\Services\SuratPentauliahanService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
  * Tetapan surat rasmi JAWI:
  * - Tetapan Umum (Kepala Surat, No. Rujukan Fail & Bilangan Seterusnya, Slogan Kerajaan & Penutup Tandatangan)
  * - Tab 1: Surat Pengesahan Pendaftaran Surau (boleh sunting isi + pemegang tempat + pratonton PDF)
- * - Tab 2: Surat Pentauliahan AJK (format statutori AGM Bil. 1)
+ * - Tab 2: Surat Pentauliahan AJK (Halaman 1 boleh sunting + pratonton PDF; Halaman 2 Lampiran AJK kekal automatik)
  */
 class TetapanSuratController extends Controller
 {
@@ -23,6 +24,9 @@ class TetapanSuratController extends Controller
         'surat.slogan_1',
         'surat.slogan_2',
         'surat.penutup_tandatangan',
+        'surat.penerima',
+        'surat.tajuk',
+        'surat.kandungan',
         'surat.pautan_garis_panduan',
         'surat.salinan_kepada',
         'surat_pendaftaran.penerima',
@@ -36,13 +40,27 @@ class TetapanSuratController extends Controller
     public function edit(Request $request)
     {
         $tetapan = collect(self::KUNCI)->mapWithKeys(fn ($k) => [$k => Tetapan::ambil($k)])->all();
+        $tetapan['surat_pendaftaran.kandungan'] = SuratPengesahanPendaftaranService::sanitasiKandunganHtml(
+            (string) ($tetapan['surat_pendaftaran.kandungan'] ?? '')
+        );
+        $tetapan['surat.kandungan'] = SuratPengesahanPendaftaranService::sanitasiKandunganHtml(
+            (string) ($tetapan['surat.kandungan'] ?? '')
+        );
+
         $kepalaSurat = Tetapan::ambil('surat.kepala_surat_path');
         $placeholders = SuratPengesahanPendaftaranService::PLACEHOLDERS;
+        $placeholdersPentauliahan = SuratPentauliahanService::PLACEHOLDERS;
         $tabAktif = in_array($request->query('tab'), ['pendaftaran', 'pentauliahan'], true)
             ? $request->query('tab')
             : session('tetapan_surat_tab', 'pendaftaran');
 
-        return view('admin.jawi.tetapan-surat', compact('tetapan', 'kepalaSurat', 'placeholders', 'tabAktif'));
+        return view('admin.jawi.tetapan-surat', compact(
+            'tetapan',
+            'kepalaSurat',
+            'placeholders',
+            'placeholdersPentauliahan',
+            'tabAktif'
+        ));
     }
 
     public function update(Request $request)
@@ -63,11 +81,14 @@ class TetapanSuratController extends Controller
             // Tab 1: Surat Pengesahan Pendaftaran Surau
             'pendaftaran_penerima'         => ['required', 'string', 'max:500'],
             'pendaftaran_tajuk'            => ['required', 'string', 'max:300'],
-            'pendaftaran_kandungan'        => ['required', 'string', 'max:5000'],
+            'pendaftaran_kandungan'        => ['required', 'string', 'max:12000'],
             'pendaftaran_salinan_kepada'   => ['nullable', 'string', 'max:3000'],
             'pendaftaran_sk_auto_surau'    => ['nullable', 'boolean'],
             'pendaftaran_sk_auto_masjid'   => ['nullable', 'boolean'],
             // Tab 2: Surat Pentauliahan AJK
+            'pentauliahan_penerima'        => ['required', 'string', 'max:500'],
+            'pentauliahan_tajuk'           => ['required', 'string', 'max:300'],
+            'pentauliahan_kandungan'       => ['required', 'string', 'max:15000'],
             'pautan_garis_panduan'         => ['nullable', 'url', 'max:255'],
             'salinan_kepada'               => ['nullable', 'string', 'max:3000'],
         ], [], [
@@ -81,9 +102,26 @@ class TetapanSuratController extends Controller
             'pendaftaran_tajuk'            => 'Tajuk surat (Pendaftaran)',
             'pendaftaran_kandungan'        => 'Kandungan surat (Pendaftaran)',
             'pendaftaran_salinan_kepada'   => 'Salinan kepada tambahan (Pendaftaran)',
+            'pentauliahan_penerima'        => 'Penerima surat (Pentauliahan)',
+            'pentauliahan_tajuk'           => 'Tajuk surat (Pentauliahan)',
+            'pentauliahan_kandungan'       => 'Kandungan surat (Pentauliahan)',
             'pautan_garis_panduan'         => 'Pautan garis panduan',
             'salinan_kepada'               => 'Salinan kepada (Pentauliahan)',
         ]);
+
+        $kandunganPendaftaranBersih = SuratPengesahanPendaftaranService::sanitasiKandunganHtml($data['pendaftaran_kandungan']);
+        if (trim(strip_tags($kandunganPendaftaranBersih)) === '') {
+            return back()
+                ->withInput()
+                ->withErrors(['pendaftaran_kandungan' => 'Kandungan / isi Surat Pengesahan Pendaftaran tidak boleh kosong.']);
+        }
+
+        $kandunganPentauliahanBersih = SuratPengesahanPendaftaranService::sanitasiKandunganHtml($data['pentauliahan_kandungan']);
+        if (trim(strip_tags($kandunganPentauliahanBersih)) === '') {
+            return back()
+                ->withInput()
+                ->withErrors(['pentauliahan_kandungan' => 'Kandungan / isi Surat Pentauliahan AJK tidak boleh kosong.']);
+        }
 
         // Simpan Tetapan Umum (dikongsi bersama semua surat rasmi)
         Tetapan::simpan('surat.no_rujukan_fail', trim($data['no_rujukan_fail']));
@@ -95,12 +133,15 @@ class TetapanSuratController extends Controller
         // Simpan Tab 1: Surat Pengesahan Pendaftaran Surau
         Tetapan::simpan('surat_pendaftaran.penerima', trim($data['pendaftaran_penerima']));
         Tetapan::simpan('surat_pendaftaran.tajuk', trim($data['pendaftaran_tajuk']));
-        Tetapan::simpan('surat_pendaftaran.kandungan', trim($data['pendaftaran_kandungan']));
+        Tetapan::simpan('surat_pendaftaran.kandungan', $kandunganPendaftaranBersih);
         Tetapan::simpan('surat_pendaftaran.salinan_kepada', trim((string) ($data['pendaftaran_salinan_kepada'] ?? '')));
         Tetapan::simpan('surat_pendaftaran.sk_auto_surau', $request->boolean('pendaftaran_sk_auto_surau') ? '1' : '0');
         Tetapan::simpan('surat_pendaftaran.sk_auto_masjid', $request->boolean('pendaftaran_sk_auto_masjid') ? '1' : '0');
 
         // Simpan Tab 2: Surat Pentauliahan AJK
+        Tetapan::simpan('surat.penerima', trim($data['pentauliahan_penerima']));
+        Tetapan::simpan('surat.tajuk', trim($data['pentauliahan_tajuk']));
+        Tetapan::simpan('surat.kandungan', $kandunganPentauliahanBersih);
         Tetapan::simpan('surat.pautan_garis_panduan', $data['pautan_garis_panduan'] ?? '');
         Tetapan::simpan('surat.salinan_kepada', trim((string) ($data['salinan_kepada'] ?? '')));
 
@@ -131,6 +172,14 @@ class TetapanSuratController extends Controller
     }
 
     /**
+     * Jana pratonton contoh PDF Surat Pentauliahan AJK (Halaman 1 + Lampiran, tanpa mengubah nombor turutan).
+     */
+    public function pratontonPentauliahan(SuratPentauliahanService $surat)
+    {
+        return $surat->pdfPratonton(Auth::user())->stream('Pratonton-Surat-Pentauliahan-AJK.pdf');
+    }
+
+    /**
      * Tetapkan semula kandungan Surat Pengesahan Pendaftaran ke templat lalai (bilangan turutan dikekalkan).
      */
     public function resetPendaftaran()
@@ -151,5 +200,27 @@ class TetapanSuratController extends Controller
         return redirect()
             ->route('admin.jawi.tetapan-surat.edit', ['tab' => 'pendaftaran'])
             ->with('success', 'Templat Surat Pengesahan Pendaftaran Surau telah ditetapkan semula kepada format lalai (nombor turutan dikekalkan).');
+    }
+
+    /**
+     * Tetapkan semula kandungan Surat Pentauliahan AJK ke templat lalai (bilangan turutan dikekalkan).
+     */
+    public function resetPentauliahan()
+    {
+        foreach ([
+            'surat.penerima',
+            'surat.tajuk',
+            'surat.kandungan',
+            'surat.pautan_garis_panduan',
+            'surat.salinan_kepada',
+        ] as $kunci) {
+            Tetapan::simpan($kunci, Tetapan::LALAI[$kunci]);
+        }
+
+        activity()->useLog('jawi')->causedBy(Auth::user())->log('Templat Surat Pentauliahan AJK ditetapkan semula ke format lalai.');
+
+        return redirect()
+            ->route('admin.jawi.tetapan-surat.edit', ['tab' => 'pentauliahan'])
+            ->with('success', 'Templat Surat Pentauliahan AJK telah ditetapkan semula kepada format lalai (nombor turutan dikekalkan).');
     }
 }

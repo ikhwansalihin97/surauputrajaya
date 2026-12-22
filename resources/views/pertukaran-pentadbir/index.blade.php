@@ -12,15 +12,20 @@
 <div class="container py-4" style="max-width: 900px;">
 
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex align-items-center position-relative">
-            <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                <i class="fa-solid fa-user-shield fa-lg"></i>
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-user-shield me-1"></i> PERALIHAN AKSES SISTEM
+                </span>
+                @if($menunggu->isNotEmpty())
+                    <span class="badge bg-warning text-dark fw-bold shadow-sm" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-bell me-1"></i> {{ $menunggu->count() }} MENUNGGU PENGESAHAN
+                    </span>
+                @endif
             </div>
-            <div>
-                <h4 class="fw-bold mb-0 text-white">Serah Tugas &amp; Pelantikan Jawatan Surau</h4>
-                <small class="text-white-50">Terima atau tolak pelantikan peranan sistem dalam Sistem e-Surau JAWI.</small>
+            <h4 class="fw-bold mb-1 text-white">Serah Tugas &amp; Pelantikan Jawatan Surau</h4>
+            <div class="small text-white-50">
+                Terima atau tolak pelantikan peranan sistem dalam Sistem Pengurusan Surau Jumaat dan Surau Komuniti JAWI Putrajaya.
             </div>
         </div>
     </div>

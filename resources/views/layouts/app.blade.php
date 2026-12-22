@@ -169,6 +169,20 @@
             }
         }
 
+        /* ── Bar Tindakan & Navigasi Korporat Di Bawah Header ── */
+        .page-action-bar {
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            padding: 0.65rem 1rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+
+        .page-action-bar .btn {
+            border-radius: 0.5rem;
+            font-size: 0.81rem;
+        }
+
         /* ── Initial Avatar ── */
         .avatar-initial {
             width: 34px;

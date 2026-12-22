@@ -61,10 +61,10 @@ class SurauKewanganV2Transaksi extends Model
     ];
 
     public const KAEDAH_BIASA = [
-        'BANK_TRANSFER' => 'Pindahan Bank',
-        'TUNAI' => 'Tunai',
-        'QR_DUITNOW' => 'QR DuitNow',
-        'CEK' => 'Cek',
+        'TUNAI' => 'Tunai (Akaun Tunai di Tangan)',
+        'BANK_TRANSFER' => 'Pindahan Bank (Akaun Bank)',
+        'QR_DUITNOW' => 'QR DuitNow (Akaun Bank)',
+        'CEK' => 'Cek (Akaun Bank)',
     ];
 
     public const KAEDAH_PINDAHAN = [

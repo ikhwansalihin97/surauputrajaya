@@ -35,6 +35,7 @@ class Surau extends Model
         'application_id',
         'user_id',
         'no_rujukan_jawi',
+        'surat_pendaftaran_lama_path',
         'tarikh_pembukaan_akaun',
         'created_by',
     ];
@@ -94,6 +95,14 @@ class Surau extends Model
     public static function adaDataDirektori(): bool
     {
         return static::untukDirektori()->exists();
+    }
+
+    /**
+     * Semak sama ada salinan surat pendaftaran lama JAWI telah dimuat naik.
+     */
+    public function adaSuratPendaftaranLama(): bool
+    {
+        return filled($this->surat_pendaftaran_lama_path);
     }
 
     public function application()

@@ -6,23 +6,43 @@
 
     @include('surau._pemilih')
 
-    <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 position-relative">
-            <div class="d-flex align-items-center">
-                <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                    <i class="fa-solid fa-people-roof fa-lg"></i>
-                </div>
-                <div>
-                    <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
-                        <i class="fa-solid fa-calendar-days me-1"></i> MESYUARAT AGUNG TAHUNAN (AGM)
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
-                    <small class="text-white-50">Setiap sesi meliputi tempoh pelantikan dua tahun: Bil. 1 (tahun pelantikan AJK) dan Bil. 2 (tahun kedua).</small>
-                </div>
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-people-roof me-1"></i> MESYUARAT AGUNG TAHUNAN (AGM)
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-calendar-days me-1"></i> {{ $sesiList->count() }} SESI DIREKOD
+                </span>
             </div>
-            <a href="{{ route('surau.agm.create') }}" class="btn btn-light fw-bold flex-shrink-0">
+            <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
+            <div class="small text-white-50">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
+                Setiap sesi meliputi tempoh pelantikan dua tahun: Bil. 1 (tahun pelantikan AJK) dan Bil. 2 (tahun kedua).
+            </div>
+        </div>
+    </div>
+
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('dashboard') }}" class="btn btn-light border btn-sm fw-semibold text-dark px-3 py-1.5">
+                <i class="fa-solid fa-arrow-left me-1.5 text-muted"></i> Papan Pemuka
+            </a>
+            <span class="vr mx-1 d-none d-sm-inline-block text-secondary opacity-25"></span>
+            <nav aria-label="breadcrumb" class="d-none d-sm-block">
+                <ol class="breadcrumb mb-0" style="font-size: 0.78rem;">
+                    <li class="breadcrumb-item text-muted">Pengurusan Surau</li>
+                    <li class="breadcrumb-item active fw-semibold text-dark" aria-current="page">Mesyuarat AGM</li>
+                </ol>
+            </nav>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('surau.agm.create') }}" class="btn btn-primary btn-sm fw-bold px-3 py-1.5 shadow-sm">
                 <i class="fa-solid fa-plus me-1"></i> Rekod Mesyuarat AGM
             </a>
         </div>
@@ -65,7 +85,12 @@
                         $sesiDikunciJawi = $sesi->mesyuarat->contains(fn ($mesy) => $mesy->dikunciPengesahan());
                     @endphp
                     @if($semasa)
-                        @if($bil1 && $bil1->kehadiran_count > 0)
+                        @if($bil1 && $bil1->isBawaKeHadapan())
+                            <a href="{{ route('surau.jawatankuasa.edit') }}" class="btn btn-sm btn-outline-primary fw-semibold">
+                                <i class="fa-solid fa-users me-1"></i>
+                                {{ $bil1->status_pengesahan === 'PERLU_PEMBETULAN' ? 'Betulkan AJK Sedia Ada' : 'Lihat AJK Semasa' }}
+                            </a>
+                        @elseif($bil1 && $bil1->kehadiran_count > 0)
                             <a href="{{ route('surau.agm.keputusan.index', $bil1) }}#ajk" class="btn btn-sm btn-outline-primary fw-semibold">
                                 <i class="fa-solid fa-users me-1"></i> {{ $sesi->committees_count ? 'Senarai AJK (AGM Bil. 1)' : 'Lantik AJK (AGM Bil. 1)' }}
                             </a>
@@ -87,15 +112,40 @@
                 </div>
             </div>
             <div class="card-body p-3 p-md-4">
+                @if($semasa && $bil1 && $bil1->isBawaKeHadapan() && $bil1->status_pengesahan === 'DISAHKAN' && (int) $sesi->tahun_tamat <= now()->year)
+                    <div class="alert alert-warning border-0 shadow-sm small mb-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2" style="border-left:4px solid #d97706 !important;">
+                        <div>
+                            <i class="fa-solid fa-triangle-exclamation me-1 text-warning-emphasis"></i>
+                            <strong>Penggal {{ $sesi->label }} Tamat Tahun Ini ({{ now()->year }}):</strong>
+                            Rekod AJK sedia ada telah disahkan. Sila laksanakan <strong>Mesyuarat AGM Bil. 1</strong> bagi pelantikan AJK penggal baharu (<strong>{{ now()->year }}/{{ now()->year + 2 }}</strong>).
+                        </div>
+                        <a href="{{ route('surau.agm.create') }}" class="btn btn-sm btn-warning fw-bold text-nowrap">
+                            <i class="fa-solid fa-calendar-plus me-1"></i> Rekod AGM Bil. 1 Baharu
+                        </a>
+                    </div>
+                @endif
                 <div class="row g-3">
                     @foreach([1, 2] as $bil)
-                        @php $m = $sesi->mesyuarat->firstWhere('bilangan', $bil); @endphp
+                        @php
+                            $m = $sesi->mesyuarat->firstWhere('bilangan', $bil);
+                            $bil2TamatLama = $bil === 2 && !$m && $bil1 && $bil1->isBawaKeHadapan() && $bil1->agm_bil2_selesai_sebelum_sistem;
+                        @endphp
                         <div class="col-md-6">
-                            <div class="border rounded-3 p-3 h-100 {{ $m ? '' : 'bg-light-subtle' }}">
+                            <div class="border rounded-3 p-3 h-100 {{ ($m || $bil2TamatLama) ? '' : 'bg-light-subtle' }}">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="badge {{ $m ? 'bg-success' : 'bg-secondary-subtle text-secondary-emphasis' }}">
-                                        Bil. {{ $bil }} ({{ $sesi->tahunBagi($bil) }})
-                                    </span>
+                                    @if($m && $m->isBawaKeHadapan())
+                                        <span class="badge bg-info text-dark">
+                                            <i class="fa-solid fa-users-gear me-1"></i>AJK Sedia Ada (Bawa Ke Hadapan)
+                                        </span>
+                                    @elseif($bil2TamatLama)
+                                        <span class="badge bg-secondary">
+                                            Bil. 2 ({{ $sesi->tahunBagi(2) }}) &bull; Sebelum Sistem
+                                        </span>
+                                    @else
+                                        <span class="badge {{ $m ? 'bg-success' : 'bg-secondary-subtle text-secondary-emphasis' }}">
+                                            Bil. {{ $bil }} ({{ $sesi->tahunBagi($bil) }})
+                                        </span>
+                                    @endif
                                     @if($m && $m->dikunciPengesahan())
                                         @php [$lbl, $cls, $ikon] = $m->labelStatusPengesahan(); @endphp
                                         <div class="d-flex align-items-center gap-1.5">
@@ -103,6 +153,9 @@
                                                 <i class="fa-solid {{ $ikon }} me-1"></i>{{ $lbl }}
                                             </a>
                                         </div>
+                                    @elseif($m && $m->isBawaKeHadapan())
+                                        @php [$lbl, $cls, $ikon] = $m->labelStatusPengesahan(); @endphp
+                                        <span class="badge {{ $cls }}"><i class="fa-solid {{ $ikon }} me-1"></i>{{ $lbl }}</span>
                                     @elseif($m)
                                         <div class="d-flex gap-1">
                                             <a href="{{ route('surau.agm.edit', $m) }}" class="btn btn-sm btn-outline-primary" title="Kemaskini">
@@ -116,7 +169,36 @@
                                         </div>
                                     @endif
                                 </div>
-                                @if($m)
+                                @if($m && $m->isBawaKeHadapan())
+                                    <div class="small">
+                                        <div class="text-muted mb-2">
+                                            Rekod penggal &amp; AJK sedia ada yang didaftarkan melalui menu <strong>Jawatankuasa Surau</strong> berpandukan Surat Pentauliahan rasmi JAWI.
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            @if($m->adaSuratPentauliahanLama())
+                                                <a href="{{ route('surau.agm.surat-pentauliahan-lama', $m) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-semibold mb-1">
+                                                    <i class="fa-solid fa-file-pdf me-1"></i> Surat Pentauliahan Sedia Ada
+                                                </a>
+                                            @endif
+                                            @if($m->status_pengesahan)
+                                                <a href="{{ route('surau.agm.pengesahan.index', $m) }}" class="btn btn-sm btn-outline-success fw-semibold mb-1">
+                                                    <i class="fa-solid fa-stamp me-1"></i> Pengesahan JAWI
+                                                    @if($m->status_pengesahan === 'PERLU_PEMBETULAN')<i class="fa-solid fa-circle-exclamation text-danger ms-1"></i>@endif
+                                                </a>
+                                            @endif
+                                            @if($m->status_pengesahan === 'PERLU_PEMBETULAN')
+                                                <a href="{{ route('surau.jawatankuasa.edit') }}" class="btn btn-sm btn-danger fw-semibold mb-1">
+                                                    <i class="fa-solid fa-pen-to-square me-1"></i> Betulkan Rekod
+                                                </a>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @elseif($bil2TamatLama)
+                                    <div class="small text-muted">
+                                        <i class="fa-solid fa-circle-check text-success me-1"></i>
+                                        AGM Bil. 2 bagi penggal <strong>{{ $sesi->label }}</strong> telah selesai / tamat sebelum surau menggunakan sistem ini. Mesyuarat seterusnya ialah <strong>AGM Bil. 1</strong> bagi penggal baharu.
+                                    </div>
+                                @elseif($m)
                                     <div class="small">
                                         <div class="mb-1"><i class="fa-regular fa-calendar me-2 text-muted"></i>{{ $m->tarikh->locale('ms')->translatedFormat('d F Y') }}</div>
                                         <div class="mb-1"><i class="fa-regular fa-clock me-2 text-muted"></i>{{ \Carbon\Carbon::parse($m->masa)->format('g:i A') }}</div>
@@ -160,15 +242,29 @@
                 <i class="fa-solid fa-calendar-plus fa-xl" style="color:#d97706;"></i>
             </div>
             <h5 class="fw-bold mb-2">Tiada Rekod Mesyuarat Agung Tahunan</h5>
-            <p class="text-muted small mb-4 mx-auto" style="max-width:480px;">
-                Sila rekodkan Mesyuarat Agung Tahunan surau terlebih dahulu. Senarai Ahli Jawatankuasa (AJK)
-                hanya boleh diisi selepas sesi AGM direkodkan.
-            </p>
-            <div>
-                <a href="{{ route('surau.agm.create') }}" class="btn btn-primary fw-bold px-4">
-                    <i class="fa-solid fa-plus me-1"></i> Rekod Mesyuarat AGM
-                </a>
-            </div>
+            @if($surau->isSediaAda())
+                <p class="text-muted small mb-4 mx-auto" style="max-width:540px;">
+                    Sebagai <strong>Surau Sedia Ada</strong>, jika surau anda telah mempunyai barisan AJK yang ditauliahkan oleh JAWI bagi penggal semasa, sila daftarkan AJK sedia ada terlebih dahulu di menu <strong>Jawatankuasa Surau</strong>. Jika anda ingin mengadakan AGM pelantikan baharu terus, klik <strong>Rekod Mesyuarat AGM</strong>.
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a href="{{ route('surau.jawatankuasa.edit') }}" class="btn btn-primary fw-bold px-4">
+                        <i class="fa-solid fa-users-gear me-1"></i> Daftar AJK Penggal Semasa (Sedia Ada)
+                    </a>
+                    <a href="{{ route('surau.agm.create') }}" class="btn btn-outline-secondary fw-semibold px-4">
+                        <i class="fa-solid fa-plus me-1"></i> Rekod Mesyuarat AGM Baharu
+                    </a>
+                </div>
+            @else
+                <p class="text-muted small mb-4 mx-auto" style="max-width:480px;">
+                    Sila rekodkan Mesyuarat Agung Tahunan surau terlebih dahulu. Senarai Ahli Jawatankuasa (AJK)
+                    hanya boleh diisi selepas sesi AGM direkodkan.
+                </p>
+                <div>
+                    <a href="{{ route('surau.agm.create') }}" class="btn btn-primary fw-bold px-4">
+                        <i class="fa-solid fa-plus me-1"></i> Rekod Mesyuarat AGM
+                    </a>
+                </div>
+            @endif
         </div>
     @endforelse
 </div>

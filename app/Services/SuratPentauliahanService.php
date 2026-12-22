@@ -25,6 +25,16 @@ class SuratPentauliahanService
 
     public const BLOK_TANDATANGAN_LALAI = "b.p. Pengarah\nJabatan Agama Islam Wilayah Persekutuan";
 
+    public const PLACEHOLDERS = [
+        '{NAMA_SURAU}'           => 'Nama rasmi surau',
+        '{ALAMAT_SURAU}'         => 'Alamat lengkap surau',
+        '{KARIAH_MASJID}'        => 'Nama masjid kariah surau',
+        '{TEMPOH_MULA}'          => 'Tarikh kuat kuasa lantikan AJK (tarikh mesyuarat AGM)',
+        '{TEMPOH_TAMAT}'         => 'Tarikh tamat tempoh lantikan AJK (31 Disember tahun tamat)',
+        '{PAUTAN_GARIS_PANDUAN}' => 'Pautan Garis Panduan JAWI yang ditetapkan di bawah',
+        '{SESI_AGM}'             => 'Label sesi AGM (cth. 2026–2029)',
+    ];
+
     /** Tetapkan no. rujukan, tarikh (mengikut tarikh kelulusan JAWI) dan penandatangan */
     public function pastikanMaklumat(SurauAgmMesyuarat $mesyuarat): SurauAgmMesyuarat
     {
@@ -66,35 +76,180 @@ class SuratPentauliahanService
         $penandatangan = $mesyuarat->penandatanganSurat;
         $ajk = SurauCommittee::where('agm_sesi_id', $mesyuarat->agm_sesi_id)->orderBy('id')->get();
 
-        $alamatBaris = collect(preg_split('/\r\n|\r|\n/', (string) ($surau->alamat_surat ?: $surau->alamat_surau)))
-            ->map(fn ($l) => trim($l, " \t,"))->filter()->values();
+        $alamatBaris = SuratPengesahanPendaftaranService::formatAlamatTigaBaris((string) ($surau->alamat_surat ?: $surau->alamat_surau));
+        $alamatSebaris = implode(', ', $alamatBaris);
+        $tempohMula = $mesyuarat->tarikh->locale('ms')->translatedFormat('j F Y');
+        $tempohTamat = '31 Disember ' . $mesyuarat->sesi->tahun_tamat;
+        $pautan = trim((string) Tetapan::ambil('surat.pautan_garis_panduan'));
 
-        $data = [
-            'mesyuarat'     => $mesyuarat,
-            'surau'         => $surau,
-            'ajk'           => $ajk,
-            'alamatBaris'   => $alamatBaris,
-            'alamatSebaris' => $alamatBaris->implode(', '),
-            'tarikhMasihi'  => $tarikhSurat->locale('ms')->translatedFormat('j F Y'),
-            'tarikhHijri'   => $this->tarikhHijri($tarikhSurat),
-            'tempohMula'    => $mesyuarat->tarikh->locale('ms')->translatedFormat('j F Y'),
-            'tempohTamat'   => '31 Disember ' . $mesyuarat->sesi->tahun_tamat,
-            'pautan'        => Tetapan::ambil('surat.pautan_garis_panduan'),
-            'salinan'       => $this->salinanKepada($surau),
-            'kepalaSurat'   => $this->gambar(Tetapan::ambil('surat.kepala_surat_path'), 'public'),
-            'jata'          => $this->gambar(public_path('images/jata-negara.png')),
-            'logo'          => $this->gambar(public_path('images/surat/logo-jawi.png')),
-            'tulisanJawi'   => $this->gambar(public_path('images/surat/tulisan-jawi.png')),
-            'penandatangan' => $penandatangan,
-            'tandatangan'   => $this->gambar($penandatangan?->tandatangan_path, 'local'),
-            'blok'          => $this->blokTandatangan($penandatangan),
+        $nilai = [
+            '{NAMA_SURAU}'           => (string) $surau->nama_surau,
+            '{ALAMAT_SURAU}'         => $alamatSebaris ?: '-',
+            '{KARIAH_MASJID}'        => (string) ($surau->masjid?->nama_masjid ?? '-'),
+            '{TEMPOH_MULA}'          => $tempohMula,
+            '{TEMPOH_TAMAT}'         => $tempohTamat,
+            '{PAUTAN_GARIS_PANDUAN}' => $pautan,
+            '{SESI_AGM}'             => (string) ($mesyuarat->sesi?->label ?? '-'),
         ];
 
+        $data = $this->binaDataView(
+            rujKami: (string) $mesyuarat->surat_no_rujukan,
+            tarikhSurat: $tarikhSurat,
+            tarikhLampiran: $mesyuarat->surat_tarikh->format('d/m/Y'),
+            namaSurau: (string) $surau->nama_surau,
+            alamatBaris: $alamatBaris,
+            alamatSebaris: $alamatSebaris,
+            tempohMula: $tempohMula,
+            tempohTamat: $tempohTamat,
+            ajk: $ajk,
+            nilaiPlaceholder: $nilai,
+            salinan: $this->salinanKepada($surau),
+            penandatangan: $penandatangan,
+            adalahPratonton: false
+        );
+
+        return $this->janaPdf($data, (string) $mesyuarat->surat_no_rujukan);
+    }
+
+    /**
+     * Jana PDF pratonton contoh Surat Pentauliahan AJK (Halaman 1 + Lampiran) tanpa menaikkan nombor turutan.
+     */
+    public function pdfPratonton(?User $pegawai = null)
+    {
+        $tarikhSurat = now();
+        $fail = trim((string) Tetapan::ambil('surat.no_rujukan_fail'));
+        $bil = max(1, (int) Tetapan::ambil('surat.bil_seterusnya', '1'));
+        $rujKamiContoh = "{$fail} ({$bil})";
+
+        $namaSurau = 'Surau Al-Ikhlas Presint 9';
+        $alamatBaris = SuratPengesahanPendaftaranService::formatAlamatTigaBaris('No. 12, Jalan P9B, Presint 9, 62250 Putrajaya');
+        $alamatSebaris = implode(', ', $alamatBaris);
+        $tempohMula = $tarikhSurat->copy()->locale('ms')->translatedFormat('j F Y');
+        $tempohTamat = '31 Disember ' . ($tarikhSurat->year + 3);
+        $pautan = trim((string) Tetapan::ambil('surat.pautan_garis_panduan'));
+
+        $nilai = [
+            '{NAMA_SURAU}'           => $namaSurau,
+            '{ALAMAT_SURAU}'         => $alamatSebaris,
+            '{KARIAH_MASJID}'        => 'Masjid Putra',
+            '{TEMPOH_MULA}'          => $tempohMula,
+            '{TEMPOH_TAMAT}'         => $tempohTamat,
+            '{PAUTAN_GARIS_PANDUAN}' => $pautan,
+            '{SESI_AGM}'             => $tarikhSurat->year . '–' . ($tarikhSurat->year + 3),
+        ];
+
+        $ajkContoh = collect([
+            (object) ['nama' => 'Haji Ahmad bin Abdullah', 'ic_no' => '750512145521', 'jawatan' => 'Pengerusi'],
+            (object) ['nama' => 'Mohd Faizal bin Ismail', 'ic_no' => '820918085413', 'jawatan' => 'Setiausaha'],
+            (object) ['nama' => 'Siti Aminah binti Yusof', 'ic_no' => '841103105286', 'jawatan' => 'Bendahari'],
+        ]);
+
+        $masjidContoh = (object) [
+            'nama_masjid' => 'Masjid Putra',
+            'alamat'      => "Persiaran Persekutuan, Presint 1\n62502 Putrajaya",
+        ];
+
+        $data = $this->binaDataView(
+            rujKami: $rujKamiContoh,
+            tarikhSurat: $tarikhSurat,
+            tarikhLampiran: $tarikhSurat->format('d/m/Y'),
+            namaSurau: $namaSurau,
+            alamatBaris: $alamatBaris,
+            alamatSebaris: $alamatSebaris,
+            tempohMula: $tempohMula,
+            tempohTamat: $tempohTamat,
+            ajk: $ajkContoh,
+            nilaiPlaceholder: $nilai,
+            salinan: $this->salinanKepada((object) ['masjid' => $masjidContoh]),
+            penandatangan: $pegawai,
+            adalahPratonton: true
+        );
+
+        return $this->janaPdf($data, $rujKamiContoh);
+    }
+
+    private function binaDataView(
+        string $rujKami,
+        Carbon $tarikhSurat,
+        string $tarikhLampiran,
+        string $namaSurau,
+        array $alamatBaris,
+        string $alamatSebaris,
+        string $tempohMula,
+        string $tempohTamat,
+        $ajk,
+        array $nilaiPlaceholder,
+        array $salinan,
+        ?User $penandatangan,
+        bool $adalahPratonton
+    ): array {
+        $penerimaMentah = trim((string) Tetapan::ambil('surat.penerima'));
+        $tajukMentah = trim((string) Tetapan::ambil('surat.tajuk'));
+        $kandunganMentah = trim((string) Tetapan::ambil('surat.kandungan'));
+
+        $nilaiPenerima = $nilaiPlaceholder;
+        if (!empty($alamatBaris)) {
+            $nilaiPenerima['{ALAMAT_SURAU}'] = implode("\n", $alamatBaris);
+        }
+
+        $penerimaBaris = collect(preg_split('/\r\n|\r|\n/', strtr($penerimaMentah, $nilaiPenerima)))
+            ->map(fn ($l) => trim($l))
+            ->filter()
+            ->values()
+            ->all();
+
+        $tajukSurat = mb_strtoupper(strtr($tajukMentah, $nilaiPlaceholder));
+
+        $htmlBersih = SuratPengesahanPendaftaranService::sanitasiKandunganHtml($kandunganMentah);
+        $nilaiEscaped = [];
+        foreach ($nilaiPlaceholder as $kunci => $val) {
+            $nilaiEscaped[$kunci] = e($val);
+        }
+        $kandunganHtml = strtr($htmlBersih, $nilaiEscaped);
+        // Jika pautan garis panduan kosong, buang perenggan pautan kosong
+        $kandunganHtml = (string) preg_replace('/<p>\s*(?:<u>\s*<\/u>)?\s*<\/p>/i', '', $kandunganHtml);
+        // Selaraskan jarak nombor perenggan ("2.    ...")
+        $kandunganHtml = (string) preg_replace(
+            '/<p>\s*(<(?:strong|em|u)>)?(\d+\.)\s+/i',
+            '<p>$1$2&nbsp;&nbsp;&nbsp;&nbsp;',
+            $kandunganHtml
+        );
+
+        return [
+            'rujKami'         => $rujKami,
+            'namaSurau'       => $namaSurau,
+            'alamatBaris'     => $alamatBaris,
+            'alamatSebaris'   => $alamatSebaris,
+            'tarikhMasihi'    => $tarikhSurat->copy()->locale('ms')->translatedFormat('j F Y'),
+            'tarikhHijri'     => $this->tarikhHijri($tarikhSurat),
+            'tarikhLampiran'  => $tarikhLampiran,
+            'tempohMula'      => $tempohMula,
+            'tempohTamat'     => $tempohTamat,
+            'ajk'             => $ajk,
+            'penerimaBaris'   => $penerimaBaris,
+            'tajukSurat'      => $tajukSurat,
+            'kandunganHtml'   => $kandunganHtml,
+            'salinan'         => $salinan,
+            'slogan1'         => trim((string) Tetapan::ambil('surat.slogan_1')),
+            'slogan2'         => trim((string) Tetapan::ambil('surat.slogan_2')),
+            'penutupTtd'      => trim((string) Tetapan::ambil('surat.penutup_tandatangan')),
+            'kepalaSurat'     => $this->gambar(Tetapan::ambil('surat.kepala_surat_path'), 'public'),
+            'jata'            => $this->gambar(public_path('images/jata-negara.png')),
+            'logo'            => $this->gambar(public_path('images/surat/logo-jawi.png')),
+            'tulisanJawi'     => $this->gambar(public_path('images/surat/tulisan-jawi.png')),
+            'penandatangan'   => $penandatangan,
+            'tandatangan'     => $this->gambar($penandatangan?->tandatangan_path, 'local'),
+            'blok'            => $this->blokTandatangan($penandatangan),
+            'adalahPratonton' => $adalahPratonton,
+        ];
+    }
+
+    private function janaPdf(array $data, string $rujukan)
+    {
         $pdf = Pdf::loadView('pdf.surat-pentauliahan-ajk', $data)->setPaper('a4');
 
         // No. rujukan di bahagian atas setiap halaman surat selepas halaman pertama (bukan pada Lampiran)
         $pdf->render();
-        $rujukan = $mesyuarat->surat_no_rujukan;
         $pdf->getDomPDF()->getCanvas()->page_script(function ($halaman, $jumlah, $canvas, $fontMetrics) use ($rujukan) {
             if ($halaman > 1 && $halaman < $jumlah) {
                 $font = $fontMetrics->getFont('Helvetica');

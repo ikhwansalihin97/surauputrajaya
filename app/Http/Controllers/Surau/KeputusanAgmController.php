@@ -39,6 +39,10 @@ class KeputusanAgmController extends Controller
     {
         $surau = $this->authorizeMesyuarat($mesyuarat);
 
+        if ($mesyuarat->isBawaKeHadapan()) {
+            return redirect()->route('surau.jawatankuasa.edit');
+        }
+
         if (!$mesyuarat->kehadiran()->exists()) {
             return redirect()->route('surau.agm.kehadiran.index', $mesyuarat)
                 ->with('error', 'Sila rekodkan kehadiran mesyuarat terlebih dahulu. Keputusan Mesyuarat dibuka selepas mesyuarat diadakan.');
@@ -257,6 +261,16 @@ class KeputusanAgmController extends Controller
         $namaBankPaparan = $rekodBankTerkini?->nama_bank ?? $tetapan?->nama_bank ?? $surau->nama_bank ?? null;
         $noAkaunPaparan = $rekodBankTerkini?->no_akaun_bank ?? $tetapan?->no_akaun_bank ?? $surau->no_akaun_bank ?? null;
 
+        $bulanMula = $tetapan?->bulanMulaEfektif() ?? 1;
+        $pecahanAkhirTahun = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, sprintf('%04d-12', $tahun));
+        $bakiTunaiAkhirTahun = $pecahanAkhirTahun['akhir_tunai'];
+        $bakiBankAkhirTahun = $pecahanAkhirTahun['akhir_bank'];
+        $tbDisember = $senaraiTutupBulan->firstWhere('bulan_tahun', sprintf('%04d-12', $tahun));
+        $bakiPenyataBankDisember = $tbDisember?->baki_penyata_bank;
+        $variansBankDisember = $bakiPenyataBankDisember !== null
+            ? round($bakiBankAkhirTahun - (float) $bakiPenyataBankDisember, 2)
+            : null;
+
         // Senarai AJK bagi sesi mesyuarat
         $ajkList = $sesi ? SurauCommittee::where('agm_sesi_id', $sesi->id)->get() : collect();
 
@@ -344,10 +358,15 @@ class KeputusanAgmController extends Controller
             'mesyuarat',
             'penyata',
             'tetapan',
+            'bulanMula',
             'totalPendapatan',
             'totalPerbelanjaan',
             'lebihan',
             'bakiBuku',
+            'bakiTunaiAkhirTahun',
+            'bakiBankAkhirTahun',
+            'bakiPenyataBankDisember',
+            'variansBankDisember',
             'pendapatanByKategori',
             'perbelanjaanByKategori',
             'transaksiPendapatanGrouped',

@@ -18,6 +18,12 @@
         .rujukan td { padding: 0; font-size: 11.5pt; vertical-align: top; }
         .tak-pecah { page-break-inside: avoid; }
         .blok-ttd { line-height: 1.3; }
+        .isi-surat p { margin: 0 0 12px; text-align: justify; }
+        .isi-surat ol, .isi-surat ul { margin: 0 0 12px 24px; padding: 0; }
+        .isi-surat li { margin: 0 0 6px; text-align: justify; }
+        .isi-surat strong, .isi-surat b { font-weight: bold; }
+        .isi-surat em, .isi-surat i { font-style: italic; }
+        .isi-surat u { text-decoration: underline; }
         .watermark {
             position: fixed;
             top: 42%;
@@ -83,9 +89,7 @@
     <p class="b" style="margin-bottom:16px;">{{ $tajukSurat }}</p>
 
     {{-- ── ISI / PERENGGAN SURAT (DINAMIK DARIPADA TETAPAN SURAT) ── --}}
-    @foreach($perengganHtml as $perenggan)
-        <p>{!! $perenggan !!}</p>
-    @endforeach
+    <div class="isi-surat">{!! $kandunganHtml !!}</div>
 
     {{-- ── SLOGAN & BLOK TANDATANGAN PEGAWAI JAWI ── --}}
     <div class="tak-pecah">

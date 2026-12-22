@@ -112,8 +112,12 @@
     {{-- ── SURAU BERDAFTAR (DIDAFTAR JAWI ATAU PERMOHONAN DILULUSKAN) ── --}}
     @php
         $surau->load('committees');
-        $wajibProfil = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan', 'tahun_didirikan'];
-        $maklumatLengkap = collect($wajibProfil)->every(fn ($f) => filled($surau->{$f}));
+        $wajibProfil = ['alamat_surau', 'alamat_surat', 'kawasan_surau', 'taraf_tapak', 'jenis_bangunan', 'tingkat_bangunan'];
+        if (!$surau->isSediaAda()) {
+            $wajibProfil[] = 'tahun_didirikan';
+        }
+        $maklumatLengkap = $surau->status_maklumat === 'DIKEMASKINI_SEPENUHNYA'
+            || collect($wajibProfil)->every(fn ($f) => filled($surau->{$f}));
         $akaunBankLengkap = filled($surau->nama_bank) && filled($surau->no_akaun_bank);
         $ajkLengkap = $surau->committees->isNotEmpty();
         $sesiSemasa = $sesiSemasa ?? $surau->sesiSemasa();
@@ -152,50 +156,63 @@
     @endif
 
     {{-- ── 1. HERO WELCOME BANNER PENTADBIR SURAU ── --}}
-    <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div>
-                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                    <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
-                        <i class="fa-solid fa-kaaba me-1"></i> DASHBOARD SETIAUSAHA / PENTADBIR SURAU
-                    </span>
-                    <span class="badge bg-white text-success fw-bold" style="font-size: 0.72rem;">
-                        <i class="fa-solid fa-circle-check me-1"></i> SURAU BERDAFTAR
-                    </span>
-                    @if($jumlahTindakanSurau > 0)
-                        <a href="#widgetTindakanPautanSurau"
-                           id="btnHeroTindakanSurau"
-                           class="badge bg-danger text-white fw-bold text-decoration-none shadow-sm"
-                           style="font-size: 0.72rem; cursor: pointer;"
-                           title="Klik untuk lihat senarai tindakan segera">
-                            <i class="fa-solid fa-bell me-1"></i> {{ $jumlahTindakanSurau }} TINDAKAN SEGERA
-                        </a>
-                    @else
-                        <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 fw-semibold" style="font-size: 0.72rem;">
-                            <i class="fa-solid fa-check-double me-1"></i> Tiada Tindakan Tertunggak
-                        </span>
-                    @endif
-                </div>
-                <h4 class="fw-bold text-white mb-1">{{ $surau->nama_surau }}</h4>
-                <div class="text-white-50 small mt-1">
-                    No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
-                    &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
-                    &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
-                </div>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-                @if($application && $application->bolehCetakSuratPendaftaran())
-                    <a href="{{ route('laporan.permohonan.surat-pendaftaran', $application->id) }}" target="_blank" class="btn btn-hero-glass-dash btn-sm fw-semibold px-3 py-2 rounded-3">
-                        <i class="fa-solid fa-file-circle-check me-1"></i> Surat Pengesahan
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-kaaba me-1"></i> DASHBOARD SETIAUSAHA / PENTADBIR SURAU
+                </span>
+                <span class="badge bg-white text-success fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-circle-check me-1"></i> SURAU BERDAFTAR
+                </span>
+                @if($jumlahTindakanSurau > 0)
+                    <a href="#widgetTindakanPautanSurau"
+                       id="btnHeroTindakanSurau"
+                       class="badge bg-danger text-white fw-bold text-decoration-none shadow-sm"
+                       style="font-size: 0.72rem; cursor: pointer;"
+                       title="Klik untuk lihat senarai tindakan segera">
+                        <i class="fa-solid fa-bell me-1"></i> {{ $jumlahTindakanSurau }} TINDAKAN SEGERA
                     </a>
+                @else
+                    <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 fw-semibold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> Tiada Tindakan Tertunggak
+                    </span>
                 @endif
-                <a href="{{ route('surau.agm.index') }}" class="btn btn-light btn-sm fw-bold px-3 py-2 rounded-3 shadow-sm" style="color: #1e3a8a;">
-                    <i class="fa-solid fa-people-roof me-1"></i> Mesyuarat AGM
-                </a>
-                <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahunKew) }}" class="btn btn-hero-glass-dash btn-sm fw-semibold px-3 py-2 rounded-3">
-                    <i class="fa-solid fa-file-invoice-dollar me-1"></i> Penyata Kewangan {{ $tahunKew }}
-                </a>
             </div>
+            <h4 class="fw-bold text-white mb-1">{{ $surau->nama_surau }}</h4>
+            <div class="text-white-50 small">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
+                Sesi Semasa: <strong class="text-white">{{ $sesiSemasa ? 'Sesi ' . $sesiSemasa->label : 'Tiada Sesi Aktif' }}</strong>
+                &nbsp;&bull;&nbsp; Tahun Kewangan: <strong class="text-white">{{ $tahunKew }}</strong>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── BAR TINDAKAN PANTAS PENTADBIR SURAU ── --}}
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span class="small fw-semibold text-muted">
+            <i class="fa-solid fa-bolt text-primary me-1.5"></i> Tindakan Pantas Pentadbir Surau
+        </span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if($application && $application->bolehCetakSuratPendaftaran())
+                <a href="{{ route('laporan.permohonan.surat-pendaftaran', $application->id) }}" target="_blank" class="btn btn-outline-success btn-sm fw-semibold px-3 py-1.5">
+                    <i class="fa-solid fa-file-circle-check me-1"></i> Surat Pengesahan
+                </a>
+            @elseif($surau->adaSuratPendaftaranLama())
+                <a href="{{ route('surau.surat-pendaftaran-lama', $surau->id) }}" target="_blank" class="btn btn-outline-danger btn-sm fw-semibold px-3 py-1.5">
+                    <i class="fa-solid fa-file-pdf me-1"></i> Surat Pendaftaran JAWI
+                </a>
+            @endif
+            <a href="{{ route('surau.agm.index') }}" class="btn btn-primary btn-sm fw-bold px-3 py-1.5 shadow-sm">
+                <i class="fa-solid fa-people-roof me-1"></i> Mesyuarat AGM
+            </a>
+            <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahunKew) }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5">
+                <i class="fa-solid fa-file-invoice-dollar me-1"></i> Penyata Kewangan {{ $tahunKew }}
+            </a>
         </div>
     </div>
 

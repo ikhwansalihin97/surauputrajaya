@@ -44,21 +44,18 @@
         HEADER KORPORAT
     ========================================================== --}}
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 position-relative">
-            <div class="d-flex align-items-center">
-                <div class="rounded-3 p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm"
-                     style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                    <i class="fa-solid fa-user-pen fa-lg"></i>
-                </div>
-                <div>
-                    <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size: 0.7rem; letter-spacing: 0.05em;">
-                        <i class="fa-solid fa-id-card me-1"></i> PROFIL PENGGUNA
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">Kemaskini Profil Saya</h4>
-                    <small class="text-white-50">
-                        Kemaskini maklumat peribadi, perkhidmatan, kata laluan dan spesimen tandatangan rasmi anda.
-                    </small>
-                </div>
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-id-card me-1"></i> PROFIL PENGGUNA
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-user-check me-1"></i> {{ Auth::user()->email }}
+                </span>
+            </div>
+            <h4 class="fw-bold text-white mb-1">Kemaskini Profil Saya &mdash; {{ Auth::user()->name }}</h4>
+            <div class="small text-white-50">
+                Kemaskini maklumat peribadi, kata laluan dan spesimen tandatangan rasmi anda.
             </div>
         </div>
     </div>
@@ -139,74 +136,10 @@
                             </div>
                         </div>
 
-                        {{-- MAKLUMAT PERKHIDMATAN --}}
-                        <div class="mb-3">
-                            <div class="fw-bold text-primary border-bottom pb-2 small text-uppercase" style="letter-spacing: 0.03em;">
-                                <i class="fa-solid fa-briefcase me-1"></i> Maklumat Perkhidmatan
-                            </div>
-                        </div>
-
-                        <div class="row g-3 mb-4 align-items-end">
-                            <div class="col-md-8">
-                                <label class="form-label fw-semibold small">
-                                    Jawatan <span class="text-danger">*</span>
-                                </label>
-                                <input type="text" name="jawatan"
-                                       class="form-control form-control-sm @error('jawatan') is-invalid @enderror"
-                                       value="{{ old('jawatan', $user->jawatan) }}" required>
-                                @error('jawatan') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                            </div>
-
-                            <div class="col-md-4">
-                                <label class="form-label fw-semibold small">Gred</label>
-                                <input type="text" name="gred"
-                                       class="form-control form-control-sm @error('gred') is-invalid @enderror"
-                                       value="{{ old('gred', $user->gred) }}">
-                                @error('gred') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                            </div>
-
-                            <div class="col-md-8">
-                                <label class="form-label fw-semibold small">Skim Perkhidmatan</label>
-                                <input type="text" name="skim_perkhidmatan"
-                                       class="form-control form-control-sm @error('skim_perkhidmatan') is-invalid @enderror"
-                                       value="{{ old('skim_perkhidmatan', $user->skim_perkhidmatan) }}">
-                                @error('skim_perkhidmatan') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                            </div>
-
-                            <div class="col-md-4">
-                                <label class="form-label fw-semibold small">
-                                    Status Perkhidmatan <span class="text-danger">*</span>
-                                </label>
-                                @php
-                                    $statusPerkhidmatan = old('status_perkhidmatan', $user->status_perkhidmatan);
-                                @endphp
-                                <select name="status_perkhidmatan"
-                                        class="form-select form-select-sm @error('status_perkhidmatan') is-invalid @enderror" required>
-                                    <option value="">-- Pilih Status --</option>
-                                    @foreach(['TETAP' => 'TETAP', 'KONTRAK' => 'KONTRAK', 'SAMBILAN' => 'SAMBILAN', 'LAIN_LAIN' => 'LAIN-LAIN'] as $value => $label)
-                                        <option value="{{ $value }}" @selected($statusPerkhidmatan === $value)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                                @error('status_perkhidmatan') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold small">Agensi</label>
-                                <input type="text" class="form-control form-control-sm bg-light"
-                                       value="{{ $user->agency?->name ?? '-' }}" disabled>
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold small">Jabatan / Bahagian</label>
-                                <input type="text" class="form-control form-control-sm bg-light"
-                                       value="{{ $user->department?->name ?? '-' }}" disabled>
-                            </div>
-                        </div>
-
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
                             <small class="text-muted">
                                 <i class="fa-solid fa-circle-info me-1"></i>
-                                E-mel, No. KP, agensi dan jabatan hanya boleh dikemaskini oleh pentadbir sistem.
+                                E-mel dan No. Kad Pengenalan hanya boleh dikemaskini oleh pentadbir sistem.
                             </small>
                             <button type="submit" class="btn btn-primary btn-sm fw-semibold px-4 shadow-sm" style="background-color: #1e40af; border-color: #1e40af;">
                                 <i class="fa-solid fa-floppy-disk me-1"></i> Simpan Perubahan

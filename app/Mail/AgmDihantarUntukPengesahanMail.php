@@ -28,6 +28,12 @@ class AgmDihantarUntukPengesahanMail extends Mailable
         $surau = $this->mesyuarat->sesi->surau->nama_surau;
         $jenis = $this->pusingan->pusingan > 1 ? 'Penyerahan Semula' : 'Penyerahan Baharu';
 
+        if ($this->mesyuarat->isBawaKeHadapan()) {
+            return new Envelope(
+                subject: "[PENGESAHAN AJK SEDIA ADA] {$jenis} Rekod AJK Penggal Semasa: {$surau} (Sesi {$this->mesyuarat->sesi->label})"
+            );
+        }
+
         return new Envelope(
             subject: "[PENGESAHAN AGM] {$jenis} Keputusan Mesyuarat: {$surau} (Bil. {$this->mesyuarat->bilangan}/{$this->mesyuarat->tahun})"
         );

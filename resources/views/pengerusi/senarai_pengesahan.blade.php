@@ -5,48 +5,38 @@
 
     @include('surau._pemilih')
 
-    {{-- ── 1. HERO HEADER (STANDARD SEPERTI MODUL KEWANGAN V2) ── --}}
+    {{-- ── 1. HERO HEADER KORPORAT ── --}}
     <div class="hero-welcome-card p-4 mb-3 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div class="d-flex align-items-center">
-                <div class="rounded-3 p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm"
-                     style="width: 52px; height: 52px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.28);">
-                    <i class="fa-solid fa-stamp fa-lg"></i>
-                </div>
-                <div>
-                    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                        <span class="badge bg-white bg-opacity-25 text-white" style="font-size:0.70rem; letter-spacing:0.05em;">
-                            MODUL KEWANGAN &bull; PENGESAHAN PENGERUSI
-                        </span>
-                        @if($menungguCount > 0)
-                            <span class="badge bg-warning text-dark fw-bold" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-bell me-1"></i> {{ $menungguCount }} Menunggu Pengesahan
-                            </span>
-                        @else
-                            <span class="badge bg-white bg-opacity-25 text-white" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-check me-1"></i> Tiada Tindakan Tertunggak
-                            </span>
-                        @endif
-                        @if($kuiriCount > 0)
-                            <span class="badge bg-danger text-white fw-bold" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-triangle-exclamation me-1"></i> {{ $kuiriCount }} Dalam Kuiri
-                            </span>
-                        @endif
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
-                    <div class="small text-white-50">
-                        <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</strong> &bull; Tugasan Pengesahan Laporan Aliran Bulanan
-                    </div>
-                </div>
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-stamp me-1"></i> PENGESAHAN ALIRAN BULANAN PENGERUSI
+                </span>
+                @if($menungguCount > 0)
+                    <span class="badge bg-warning text-dark fw-bold shadow-sm" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-bell me-1"></i> {{ $menungguCount }} MENUNGGU PENGESAHAN
+                    </span>
+                @else
+                    <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 fw-semibold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> Tiada Tindakan Tertunggak
+                    </span>
+                @endif
+                @if($kuiriCount > 0)
+                    <span class="badge bg-danger text-white fw-bold shadow-sm" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-triangle-exclamation me-1"></i> {{ $kuiriCount }} DALAM KUIRI
+                    </span>
+                @endif
             </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <div class="border border-white border-opacity-25 rounded-3 px-3 py-2 text-white" style="background: rgba(255, 255, 255, 0.15);">
-                    <div style="font-size: 10.5px; opacity: 0.85;">BAKI BUKU TUNAI ({{ $tahun }})</div>
-                    <div class="fw-bold fs-5 lh-1 mt-1">RM {{ number_format($bakiAkhirBuku, 2) }}</div>
-                </div>
+            <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
+            <div class="small text-white-50">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
+                Sesi Semasa: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</strong>
+                &nbsp;&bull;&nbsp; Tahun Kewangan: <strong class="text-white">{{ $tahun }}</strong>
+                &nbsp;&bull;&nbsp; Baki Buku Tunai ({{ $tahun }}): <strong class="text-white font-monospace">RM {{ number_format($bakiAkhirBuku, 2) }}</strong>
             </div>
         </div>
     </div>

@@ -28,62 +28,57 @@
     @endif
 
     {{-- HERO BANNER LEJAR TAHUNAN --}}
-    <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div class="d-flex align-items-center">
-                <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 58px; height: 58px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                    <i class="fa-solid fa-book-bookmark fa-2xl"></i>
-                </div>
-                <div>
-                    <div class="d-flex align-items-center gap-2 mb-1.5 flex-wrap">
-                        <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size:0.72rem; letter-spacing:0.04em;">
-                            <i class="fa-solid fa-book-open me-1"></i> BUKU LEJAR TRANSAKSI TAHUNAN
-                        </span>
-                        <span class="badge bg-white text-primary fw-bold" style="font-size:0.72rem;">
-                            <i class="fa-solid fa-calendar me-1"></i> TAHUN {{ $tahun }}
-                        </span>
-                    </div>
-                    <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
-                    <div class="small text-white-50">
-                        Rekod Penuh Aliran Tunai &amp; Bank Tahun <strong>{{ $tahun }}</strong>
-                        &nbsp;&bull;&nbsp; Sesi: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi' }}</strong>
-                        &nbsp;&bull;&nbsp; No. Akaun: <strong class="text-white font-monospace">{{ $surau->no_akaun_bank ?: '-' }}</strong>
-                        @if($surau->tarikh_pembukaan_akaun)
-                            &nbsp;&bull;&nbsp; Dibuka: <strong class="text-white">{{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') }}</strong>
-                        @endif
-                    </div>
-                </div>
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-book-open me-1"></i> BUKU LEJAR TRANSAKSI TAHUNAN
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-calendar me-1"></i> TAHUN {{ $tahun }}
+                </span>
             </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                {{-- Pemilih Tukar Tahun --}}
-                <div class="dropdown">
-                    <button class="btn btn-light btn-sm fw-semibold dropdown-toggle shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="fa-regular fa-calendar-days me-1 text-primary"></i> Tukar Tahun ({{ $tahun }})
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                        @foreach($senaraiTahunLain as $thn)
-                            <li>
-                                <a class="dropdown-item py-1.5 {{ (int) $thn === (int) $tahun ? 'active fw-bold' : '' }}" href="{{ route('surau.kewangan_v2.tahunan.lejar', $thn) }}">
-                                    Tahun {{ $thn }} @if((int) $thn === (int) date('Y')) <span class="badge bg-primary text-white ms-1" style="font-size:0.65rem;">Semasa</span> @endif
-                                </a>
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
-
-                {{-- Butang Ke Borang Tahunan --}}
-                <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahun) }}" class="btn btn-outline-light btn-sm fw-semibold shadow-sm">
-                    <i class="fa-solid fa-file-invoice-dollar me-1"></i> Borang AGM {{ $tahun }}
-                </a>
-
-                {{-- Butang Ke Senarai Tahun --}}
-                <a href="{{ route('surau.kewangan_v2.tahunan.index') }}" class="btn btn-outline-light btn-sm fw-semibold shadow-sm">
-                    <i class="fa-solid fa-arrow-left me-1"></i> Senarai Tahun
-                </a>
+            <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
+            <div class="small text-white-50">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
             </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
+                Sesi: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi' }}</strong>
+                &nbsp;&bull;&nbsp; No. Akaun: <strong class="text-white font-monospace">{{ $surau->no_akaun_bank ?: '-' }}</strong>
+                @if($surau->tarikh_pembukaan_akaun)
+                    &nbsp;&bull;&nbsp; Dibuka: <strong class="text-white">{{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('d M Y') }}</strong>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    {{-- BAR TINDAKAN & NAVIGASI LEJAR TAHUNAN --}}
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('surau.kewangan_v2.tahunan.index') }}" class="btn btn-light border btn-sm fw-semibold text-dark px-3 py-1.5">
+                <i class="fa-solid fa-arrow-left me-1.5 text-muted"></i> Senarai Tahun
+            </a>
+            <div class="dropdown">
+                <button class="btn btn-light border btn-sm fw-semibold dropdown-toggle px-3 py-1.5" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa-regular fa-calendar-days me-1 text-primary"></i> Tukar Tahun ({{ $tahun }})
+                </button>
+                <ul class="dropdown-menu shadow-sm">
+                    @foreach($senaraiTahunLain as $thn)
+                        <li>
+                            <a class="dropdown-item py-1.5 {{ (int) $thn === (int) $tahun ? 'active fw-bold' : '' }}" href="{{ route('surau.kewangan_v2.tahunan.lejar', $thn) }}">
+                                Tahun {{ $thn }} @if((int) $thn === (int) date('Y')) <span class="badge bg-primary text-white ms-1" style="font-size:0.65rem;">Semasa</span> @endif
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('surau.kewangan_v2.tahunan.show', $tahun) }}" class="btn btn-primary btn-sm fw-bold px-3 py-1.5 shadow-sm">
+                <i class="fa-solid fa-file-invoice-dollar me-1"></i> Borang AGM {{ $tahun }}
+            </a>
         </div>
     </div>
 
@@ -419,12 +414,12 @@
                             <select name="kategori" id="edit_modal_kategori" class="form-select" required></select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold">Kaedah Bayaran</label>
-                            <select name="kaedah_bayaran" id="edit_kaedah_bayaran" class="form-select">
-                                <option value="BANK_TRANSFER">Pindahan Bank</option>
-                                <option value="TUNAI">Tunai</option>
-                                <option value="QR_DUITNOW">QR DuitNow</option>
-                                <option value="CEK">Cek</option>
+                            <label class="form-label small fw-bold">Kaedah Bayaran <span class="text-danger">*</span></label>
+                            <select name="kaedah_bayaran" id="edit_kaedah_bayaran" class="form-select" required>
+                                <option value="TUNAI">Tunai (Akaun Tunai di Tangan)</option>
+                                <option value="BANK_TRANSFER">Pindahan Bank (Akaun Bank)</option>
+                                <option value="QR_DUITNOW">QR DuitNow (Akaun Bank)</option>
+                                <option value="CEK">Cek (Akaun Bank)</option>
                             </select>
                         </div>
                     </div>

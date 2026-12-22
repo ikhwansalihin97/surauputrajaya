@@ -16,7 +16,7 @@ class TwoFactorMiddleware
             // 1. Logik Paksaan First Login: Wajib aktifkan 2FA jika kali pertama log masuk
             if ($user->is_first_login && !$user->google2fa_enabled) {
                 if (!$request->is('2fa/setup') && !$request->is('2fa/enable') && !$request->is('logout')) {
-                    return redirect()->route('2fa.setup')->with('warning', 'Log masuk kali pertama: Anda diwajibkan mengaktifkan 2FA terlebih dahulu.');
+                    return redirect()->route('2fa.setup')->with('warning', 'Pengesahan Google Authenticator (2FA) diwajibkan bagi akaun anda. Sila imbas Kod QR untuk mengaktifkan 2FA terlebih dahulu.');
                 }
             }
 

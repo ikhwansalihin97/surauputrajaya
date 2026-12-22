@@ -50,18 +50,22 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     form.addEventListener('submit', function (e) {
-        const invalid = [...form.querySelectorAll('input, select, textarea')]
-            .filter(el => !el.disabled && el.offsetParent !== null && !el.checkValidity());
+        const submitter = e.submitter || form.querySelector('button[type="submit"]');
+        const abaikanValidasi = submitter && submitter.hasAttribute('formnovalidate');
+
+        const invalid = abaikanValidasi
+            ? []
+            : [...form.querySelectorAll('input, select, textarea')]
+                .filter(el => !el.disabled && el.offsetParent !== null && !el.checkValidity());
 
         form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
 
         if (invalid.length === 0) {
             // Borang sah: matikan butang simpan serta-merta (synchronous) sebelum submit
-            const submitBtn = form.querySelector('button[type="submit"]');
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.classList.add('opacity-75', 'disabled');
-                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan...';
+            if (submitter) {
+                submitter.disabled = true;
+                submitter.classList.add('opacity-75', 'disabled');
+                submitter.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan...';
             }
             return; // biar borang submit seperti biasa
         }

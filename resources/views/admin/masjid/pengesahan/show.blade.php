@@ -4,105 +4,81 @@
 <div class="container py-4">
 
     {{-- =========================================================
-        HEADER
+        HEADER KORPORAT
     ========================================================== --}}
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
-        <div>
-            <h4 class="fw-bold text-dark mb-1">
-                <i class="fa-solid fa-mosque me-2" style="color: #0891b2;"></i>
-                Semakan Pendaftaran Surau
-            </h4>
+    @php
+        $masjidConfirmation = $application->masjidConfirmation;
+        $masjidStatus = $masjidConfirmation?->status;
+    @endphp
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-mosque me-1"></i> SEMAKAN KARIAH MASJID
+                </span>
 
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-
-                {{-- Reference No --}}
                 @if(!empty($application->reference_no))
-                    <span class="badge bg-secondary font-monospace">
-                        <i class="fa-solid fa-hashtag me-1"></i>
+                    <span class="badge bg-white text-primary fw-bold font-monospace" style="font-size: 0.72rem;">
                         {{ $application->reference_no }}
                     </span>
                     @include('admin.permohonan._jenis_badge', ['application' => $application])
                 @elseif(!empty($masjid->reference_no))
-                    <span class="badge bg-secondary font-monospace">
-                        <i class="fa-solid fa-hashtag me-1"></i>
+                    <span class="badge bg-white text-primary fw-bold font-monospace" style="font-size: 0.72rem;">
                         {{ $masjid->reference_no }}
                     </span>
                 @endif
 
-                {{-- Tarikh --}}
-                @if(!empty($application->created_at))
-                    <span class="badge bg-secondary font-monospace">
-                        <i class="fa-solid fa-calendar-days me-1"></i>
-                        Tarikh Hantar:
-                        {{ $application->created_at->format('d/m/Y h:i A') }}
+                @if($application->status === 'APPROVED')
+                    <span class="badge bg-success text-white fw-bold shadow-sm" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> DILULUSKAN JAWI
                     </span>
-                @elseif(!empty($masjid->created_at))
-                    <span class="badge bg-secondary font-monospace">
-                        <i class="fa-solid fa-calendar-days me-1"></i>
-                        Tarikh Daftar:
-                        {{ $masjid->created_at->format('d/m/Y h:i A') }}
+                @elseif($masjidStatus === 'APPROVED')
+                    <span class="badge bg-info text-dark fw-bold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> TELAH DISOKONG &mdash; MENUNGGU JAWI
+                    </span>
+                @elseif($masjidStatus === 'REJECTED' && $application->status !== 'PENDING')
+                    <span class="badge bg-warning text-dark fw-bold shadow-sm" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-rotate-left me-1"></i> DIPULANGKAN UNTUK PEMBETULAN
+                    </span>
+                @elseif($masjidStatus === 'REJECTED' && $application->status === 'PENDING')
+                    <span class="badge bg-info text-dark fw-bold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-paper-plane me-1"></i> DIHANTAR SEMULA &mdash; MENUNGGU SEMAKAN
+                    </span>
+                @else
+                    <span class="badge bg-warning text-dark fw-bold shadow-sm" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-clock me-1"></i> MENUNGGU SOKONGAN MASJID
                     </span>
                 @endif
+            </div>
 
-                {{-- =========================================================
-                    STATUS PERINGKAT PENTADBIR MASJID
-                ========================================================= --}}
+            <h4 class="fw-bold text-white mb-1">{{ $application->nama_surau ?: 'Semakan Pendaftaran Surau' }}</h4>
 
-                @php
-                    $masjidConfirmation = $application->masjidConfirmation;
-                    $masjidStatus = $masjidConfirmation?->status;
-                @endphp
-
-                @if($application->status === 'APPROVED')
-
-                    <span class="badge bg-success">
-                        <i class="fa-solid fa-circle-check me-1"></i>
-                        DILULUSKAN JAWI
-                    </span>
-
-                @elseif($masjidStatus === 'APPROVED')
-
-                    <span class="badge bg-info text-dark">
-                        <i class="fa-solid fa-circle-check me-1"></i>
-                        TELAH DISOKONG - MENUNGGU PENGESAHAN JAWI
-                    </span>
-
-                @elseif($masjidStatus === 'REJECTED' && $application->status !== 'PENDING')
-
-                    <span class="badge bg-warning text-dark">
-                        <i class="fa-solid fa-rotate-left me-1"></i>
-                        DIPULANGKAN UNTUK PEMBETULAN
-                    </span>
-
-                @elseif($masjidStatus === 'REJECTED' && $application->status === 'PENDING')
-
-                    <span class="badge bg-info text-dark">
-                        <i class="fa-solid fa-paper-plane me-1"></i>
-                        DIHANTAR SEMULA - MENUNGGU SEMAKAN MASJID
-                    </span>
-
-                @else
-
-                    <span class="badge bg-warning text-dark">
-                        <i class="fa-solid fa-clock me-1"></i>
-                        MENUNGGU SOKONGAN MASJID
-                    </span>
-
+            <div class="small text-white-50">
+                @if(!empty($application->created_at))
+                    Tarikh Hantar: <strong class="text-white">{{ $application->created_at->format('d/m/Y h:i A') }}</strong>
+                @elseif(!empty($masjid->created_at))
+                    Tarikh Daftar: <strong class="text-white">{{ $masjid->created_at->format('d/m/Y h:i A') }}</strong>
+                @endif
+                @if(!empty($application->kategori_surau))
+                    &nbsp;&bull;&nbsp; {{ $application->kategori_surau }}
                 @endif
             </div>
         </div>
+    </div>
 
+    {{-- BAR TINDAKAN & NAVIGASI --}}
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <a href="{{ route('admin.masjid.pengesahan.index') }}"
+           class="btn btn-light border btn-sm fw-semibold text-dark px-3 py-1.5">
+            <i class="fa-solid fa-arrow-left me-1.5 text-muted"></i>
+            Kembali ke Senarai
+        </a>
         <div class="d-flex flex-wrap align-items-center gap-2">
             @if($application->bolehCetakSuratPendaftaran())
-                <a href="{{ route('laporan.permohonan.surat-pendaftaran', $application->id) }}" target="_blank" class="btn btn-success btn-sm fw-semibold shadow-sm">
+                <a href="{{ route('laporan.permohonan.surat-pendaftaran', $application->id) }}" target="_blank" class="btn btn-success btn-sm fw-semibold px-3 py-1.5 shadow-sm">
                     <i class="fa-solid fa-file-circle-check me-1"></i> Surat Pengesahan (PDF)
                 </a>
             @endif
-            <a href="{{ route('admin.masjid.pengesahan.index') }}"
-               class="btn btn-outline-secondary btn-sm fw-medium">
-                <i class="fa-solid fa-arrow-left me-1"></i>
-                Kembali ke Senarai
-            </a>
         </div>
     </div>
 

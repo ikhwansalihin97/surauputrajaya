@@ -2,62 +2,59 @@
 
 @section('content')
 <div class="container py-4">
-    <!-- Header Halaman -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
-        <div>
-            <h4 class="fw-bold text-dark mb-1">
-                <i class="fa-solid fa-file-invoice me-2 text-primary"></i> Semakan Permohonan: {{ $application->reference_no }} @include('admin.permohonan._jenis_badge', ['application' => $application])
-            </h4>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="badge bg-secondary font-monospace"><i class="fa-solid fa-calendar-days me-1"></i> Tarikh Hantar: {{ $application->created_at->format('d/m/Y h:i A') }}</span>
-
-                @php
-                    $masjidConf = $application->masjidConfirmation;
-                    $jawiConf   = $application->jawiConfirmation;
-                    $zonConf    = $application->zonConfirmation;
-                    $apt        = $application->appointment;
-                    $jawiLulus  = in_array($jawiConf?->status, ['APPROVED', 'DISAHKAN'], true);
-                    $masjidLulus = in_array($masjidConf?->status, ['APPROVED', 'DISAHKAN'], true);
-                @endphp
-
-                @if($jawiLulus)
-                    <span class="badge bg-success"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: DISAHKAN</span>
-                @elseif($jawiConf?->status === 'REJECTED' && $application->status !== 'PENDING')
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: DIPULANGKAN</span>
-                @else
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-building-columns me-1"></i> SEMAKAN JAWI: MENUNGGU</span>
-                @endif
-
-                @if($masjidLulus)
-                    <span class="badge bg-success"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: DISOKONG</span>
-                @elseif(!$application->isRevision() && !$jawiLulus)
-                    <span class="badge bg-secondary"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: BELUM DIHANTAR</span>
-                @else
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-mosque me-1"></i> SOKONGAN MASJID: MENUNGGU</span>
-                @endif
-
-                @if($apt)
-                    <span class="badge bg-primary"><i class="fa-solid fa-calendar-check me-1"></i> LAWATAN: {{ $apt->tarikh_temujanji?->format('d/m/Y') }}</span>
-                @else
-                    <span class="badge bg-secondary"><i class="fa-solid fa-calendar-xmark me-1"></i> LAWATAN: BELUM DIATUR</span>
-                @endif
+    <!-- Header Halaman Korporat -->
+    @php
+        $masjidConf = $application->masjidConfirmation;
+        $jawiConf   = $application->jawiConfirmation;
+        $zonConf    = $application->zonConfirmation;
+        $apt        = $application->appointment;
+        $jawiLulus  = in_array($jawiConf?->status, ['APPROVED', 'DISAHKAN'], true);
+        $masjidLulus = in_array($masjidConf?->status, ['APPROVED', 'DISAHKAN'], true);
+    @endphp
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-file-invoice me-1"></i> SEMAKAN PERMOHONAN
+                </span>
+                <span class="badge bg-white text-primary fw-bold font-monospace" style="font-size: 0.72rem;">
+                    {{ $application->reference_no }}
+                </span>
+                @include('admin.permohonan._jenis_badge', ['application' => $application])
 
                 @if($application->status === 'APPROVED' || $zonConf?->status === 'APPROVED')
-                    <span class="badge bg-success"><i class="fa-solid fa-circle-check me-1"></i> PENGESAHAN AKHIR: DILULUSKAN</span>
+                    <span class="badge bg-success text-white fw-bold shadow-sm" style="font-size: 0.72rem;"><i class="fa-solid fa-circle-check me-1"></i> DILULUSKAN</span>
                 @elseif($application->correctionReturnStage() !== null)
-                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-rotate-left me-1"></i> DIPULANGKAN UNTUK PEMBETULAN</span>
+                    <span class="badge bg-warning text-dark fw-bold shadow-sm" style="font-size: 0.72rem;"><i class="fa-solid fa-rotate-left me-1"></i> DIPULANGKAN UNTUK PEMBETULAN</span>
                 @elseif($application->status === 'REJECTED' || $zonConf?->status === 'REJECTED')
-                    <span class="badge bg-danger"><i class="fa-solid fa-circle-xmark me-1"></i> PENGESAHAN AKHIR: DITOLAK</span>
+                    <span class="badge bg-danger text-white fw-bold shadow-sm" style="font-size: 0.72rem;"><i class="fa-solid fa-circle-xmark me-1"></i> DITOLAK</span>
                 @else
-                    <span class="badge bg-info text-dark"><i class="fa-solid fa-clock me-1"></i> MENUNGGU PENGESAHAN AKHIR JAWI</span>
+                    <span class="badge bg-info text-dark fw-bold" style="font-size: 0.72rem;"><i class="fa-solid fa-clock me-1"></i> MENUNGGU PENGESAHAN AKHIR JAWI</span>
                 @endif
             </div>
+
+            <h4 class="fw-bold text-white mb-1">{{ $application->nama_surau ?: 'Semakan Permohonan: ' . $application->reference_no }}</h4>
+
+            <div class="small text-white-50">
+                Tarikh Hantar: <strong class="text-white">{{ $application->created_at->format('d/m/Y h:i A') }}</strong>
+                &nbsp;&bull;&nbsp; Semakan JAWI:
+                <strong class="text-white">
+                    @if($jawiLulus) Disahkan @elseif($jawiConf?->status === 'REJECTED' && $application->status !== 'PENDING') Dipulangkan @else Menunggu @endif
+                </strong>
+                &nbsp;&bull;&nbsp; Sokongan Masjid:
+                <strong class="text-white">
+                    @if($masjidLulus) Disokong @elseif(!$application->isRevision() && !$jawiLulus) Belum Dihantar @else Menunggu @endif
+                </strong>
+                &nbsp;&bull;&nbsp; Lawatan:
+                <strong class="text-white">{{ $apt ? $apt->tarikh_temujanji?->format('d/m/Y') : 'Belum Diatur' }}</strong>
+            </div>
         </div>
-        <div>
-            <a href="{{ route('admin.permohonan.index') }}" class="btn btn-outline-secondary btn-sm fw-medium">
-                <i class="fa-solid fa-arrow-left me-1"></i> Kembali ke Senarai
-            </a>
-        </div>
+    </div>
+
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <a href="{{ route('admin.permohonan.index') }}" class="btn btn-light border btn-sm fw-semibold text-dark px-3 py-1.5">
+            <i class="fa-solid fa-arrow-left me-1.5 text-muted"></i> Kembali ke Senarai
+        </a>
     </div>
 
     @if(session('success'))

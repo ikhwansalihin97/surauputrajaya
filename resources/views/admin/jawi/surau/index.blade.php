@@ -4,23 +4,31 @@
 
 <div class="container py-4">
 
-    <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex align-items-center justify-content-between position-relative flex-wrap gap-3">
-            <div class="d-flex align-items-center">
-                <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                    <i class="fa-solid fa-kaaba fa-lg"></i>
-                </div>
-                <div>
-                    <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
-                        <i class="fa-solid fa-building-columns me-1"></i> MODUL JAWI
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">Senarai Surau Berdaftar</h4>
-                    <small class="text-white-50">Surau yang diluluskan melalui permohonan dan surau sedia ada yang didaftarkan oleh JAWI.</small>
-                </div>
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-building-columns me-1"></i> MODUL JAWI
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-kaaba me-1"></i> DIREKTORI SURAU
+                </span>
             </div>
-            <a href="{{ route('admin.jawi.surau.create') }}" class="btn btn-light fw-bold shadow-sm">
+            <h4 class="fw-bold mb-1 text-white">Senarai Surau Berdaftar</h4>
+            <div class="small text-white-50">
+                Surau yang diluluskan melalui permohonan dan surau sedia ada yang didaftarkan oleh JAWI.
+            </div>
+        </div>
+    </div>
+
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('dashboard') }}" class="btn btn-light border btn-sm fw-semibold text-dark px-3 py-1.5">
+                <i class="fa-solid fa-arrow-left me-1.5 text-muted"></i> Papan Pemuka
+            </a>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('admin.jawi.surau.create') }}" class="btn btn-primary btn-sm fw-bold px-3 py-1.5 shadow-sm">
                 <i class="fa-solid fa-plus me-1"></i> Daftar Surau Sedia Ada
             </a>
         </div>
@@ -33,9 +41,12 @@
         </div>
     @endif
 
-    <div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card border-0 shadow-sm rounded-3 mb-3">
         <div class="card-body">
             <form method="GET" action="{{ route('admin.jawi.surau.index') }}" class="row g-2">
+                @if(!empty($statusProfil))
+                    <input type="hidden" name="status_profil" value="{{ $statusProfil }}">
+                @endif
                 <div class="col-md-8">
                     <div class="input-group">
                         <span class="input-group-text bg-light"><i class="fa-solid fa-magnifying-glass text-primary"></i></span>
@@ -44,12 +55,40 @@
                 </div>
                 <div class="col-md-4 d-flex gap-2">
                     <button class="btn btn-primary fw-semibold flex-grow-1">Cari</button>
-                    @if($search)
+                    @if($search || !empty($statusProfil))
                         <a href="{{ route('admin.jawi.surau.index') }}" class="btn btn-light border">Set Semula</a>
                     @endif
                 </div>
             </form>
         </div>
+    </div>
+
+    {{-- TAPISAN PANTAS STATUS PELENGKAPAN SURAU --}}
+    @php
+        $statusSemasa = $statusProfil ?? '';
+        $qAsas = request()->except(['status_profil', 'page']);
+    @endphp
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="{{ route('admin.jawi.surau.index', $qAsas) }}"
+           class="btn btn-sm {{ $statusSemasa === '' ? 'btn-primary fw-bold shadow-sm' : 'btn-outline-secondary bg-white' }}">
+            Semua Surau
+            <span class="badge {{ $statusSemasa === '' ? 'bg-white text-primary' : 'bg-secondary text-white' }} ms-1">{{ $kiraanStatus['semua'] ?? $suraus->total() }}</span>
+        </a>
+        <a href="{{ route('admin.jawi.surau.index', array_merge($qAsas, ['status_profil' => 'BELUM_AKTIF'])) }}"
+           class="btn btn-sm {{ $statusSemasa === 'BELUM_AKTIF' ? 'btn-warning text-dark fw-bold shadow-sm' : 'btn-outline-secondary bg-white' }}">
+            <i class="fa-solid fa-user-clock me-1"></i> Belum Aktif Akaun
+            <span class="badge {{ $statusSemasa === 'BELUM_AKTIF' ? 'bg-dark text-warning' : 'bg-warning text-dark' }} ms-1">{{ $kiraanStatus['belum_aktif'] ?? 0 }}</span>
+        </a>
+        <a href="{{ route('admin.jawi.surau.index', array_merge($qAsas, ['status_profil' => 'BELUM_LENGKAP'])) }}"
+           class="btn btn-sm {{ $statusSemasa === 'BELUM_LENGKAP' ? 'btn-danger fw-bold shadow-sm' : 'btn-outline-secondary bg-white' }}">
+            <i class="fa-solid fa-clipboard-list me-1"></i> Belum Lengkap Profil
+            <span class="badge {{ $statusSemasa === 'BELUM_LENGKAP' ? 'bg-white text-danger' : 'bg-danger text-white' }} ms-1">{{ $kiraanStatus['belum_lengkap'] ?? 0 }}</span>
+        </a>
+        <a href="{{ route('admin.jawi.surau.index', array_merge($qAsas, ['status_profil' => 'LENGKAP'])) }}"
+           class="btn btn-sm {{ $statusSemasa === 'LENGKAP' ? 'btn-success fw-bold shadow-sm' : 'btn-outline-success bg-white' }}">
+            <i class="fa-solid fa-circle-check me-1"></i> Profil Lengkap
+            <span class="badge {{ $statusSemasa === 'LENGKAP' ? 'bg-white text-success' : 'bg-success text-white' }} ms-1">{{ $kiraanStatus['lengkap'] ?? 0 }}</span>
+        </a>
     </div>
 
     <div class="card border-0 shadow-sm rounded-3">
@@ -61,6 +100,7 @@
                         <th>Kariah Masjid</th>
                         <th>Pentadbir Surau</th>
                         <th class="text-center">AJK</th>
+                        <th class="text-center">Status Profil</th>
                         <th class="text-center">Sumber</th>
                         <th class="text-end pe-3">Tindakan</th>
                     </tr>
@@ -91,6 +131,21 @@
                             </td>
                             <td class="text-center small">{{ $surau->committees_count }}</td>
                             <td class="text-center">
+                                @if($surau->status_maklumat === 'DIKEMASKINI_SEPENUHNYA')
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                        <i class="fa-solid fa-circle-check me-1"></i>Lengkap
+                                    </span>
+                                @elseif(!$surau->isSediaAda())
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                        <i class="fa-solid fa-clipboard-check me-1"></i>Menunggu Semakan
+                                    </span>
+                                @else
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                        <i class="fa-solid fa-clock me-1"></i>Belum Lengkap
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="text-center">
                                 @if($surau->isSediaAda())
                                     <span class="badge bg-info-subtle text-info-emphasis border">Sedia Ada</span>
                                 @else
@@ -105,7 +160,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-5">
+                            <td colspan="7" class="text-center text-muted py-5">
                                 <i class="fa-solid fa-kaaba fa-2x mb-2 opacity-50 d-block"></i>
                                 Tiada surau ditemui.
                             </td>

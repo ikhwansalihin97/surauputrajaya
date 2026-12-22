@@ -5,9 +5,10 @@
     $label    = \App\Models\SurauAgmPengesahan::ITEM_LABEL;
     $isSemula = $p->pusingan > 1;
 
-    $tajukHeader = $isSemula
-        ? 'Keputusan AGM Dihantar Semula'
-        : 'Keputusan AGM Menunggu Pengesahan';
+    $isBawa = $m->isBawaKeHadapan();
+    $tajukHeader = $isBawa
+        ? ($isSemula ? 'Rekod AJK Sedia Ada Dihantar Semula' : 'Rekod AJK Sedia Ada Menunggu Pengesahan')
+        : ($isSemula ? 'Keputusan AGM Dihantar Semula' : 'Keputusan AGM Menunggu Pengesahan');
 
     $subHeader = $isSemula
         ? 'Tindakan Semakan Pembetulan oleh Pentadbir JAWI'
@@ -40,7 +41,9 @@
                             <p style="margin-top:0;">Assalamu'alaikum WBT dan Salam Sejahtera,</p>
                             <p>Tuan/Puan <strong>Pentadbir JAWI</strong>,</p>
                             
-                            @if($isSemula)
+                            @if($isBawa)
+                                <p>Dimaklumkan bahawa pihak <strong>{{ $surau->nama_surau }}</strong> (Surau Sedia Ada) telah {{ $isSemula ? 'membuat pembetulan dan MENGHANTAR SEMULA' : 'MENGHANTAR' }} pendaftaran <strong>AJK Penggal Semasa (Sesi {{ $m->sesi->label }})</strong> beserta Salinan Surat Pentauliahan AJK sedia ada untuk semakan dan pengesahan pihak JAWI:</p>
+                            @elseif($isSemula)
                                 <p>Dimaklumkan bahawa pihak <strong>{{ $surau->nama_surau }}</strong> telah membuat pembetulan dan <strong>MENGHANTAR SEMULA</strong> keputusan Mesyuarat Agung Tahunan (Pusingan {{ $p->pusingan }}) untuk semakan serta pengesahan pihak JAWI:</p>
                             @else
                                 <p>Dimaklumkan bahawa pihak <strong>{{ $surau->nama_surau }}</strong> telah selesai melengkapkan dan <strong>MENGHANTAR</strong> keputusan Mesyuarat Agung Tahunan untuk semakan serta pengesahan pihak JAWI:</p>
@@ -57,17 +60,19 @@
                                     <td>{{ $surau->masjid?->nama_masjid ?? '-' }}</td>
                                 </tr>
                                 <tr style="border-bottom:1px solid #e2e8f0;">
-                                    <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Mesyuarat</td>
-                                    <td>Mesyuarat Agung Tahunan Bil. {{ $m->bilangan }} ({{ $m->tahun }})</td>
+                                    <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">{{ $isBawa ? 'Jenis Pendaftaran' : 'Mesyuarat' }}</td>
+                                    <td>{{ $isBawa ? 'Pendaftaran AJK Penggal Semasa (Surau Sedia Ada)' : "Mesyuarat Agung Tahunan Bil. {$m->bilangan} ({$m->tahun})" }}</td>
                                 </tr>
                                 <tr style="border-bottom:1px solid #e2e8f0;">
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Sesi Pelantikan</td>
                                     <td><strong style="color:#1e40af; font-family:monospace; font-size:14px; background:#eff6ff; padding:2px 8px; border-radius:4px; border:1px solid #bfdbfe;">{{ $m->sesi->label }}</strong></td>
                                 </tr>
-                                <tr style="border-bottom:1px solid #e2e8f0;">
-                                    <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Tarikh Mesyuarat</td>
-                                    <td>{{ $m->tarikhMelayu() }}</td>
-                                </tr>
+                                @unless($isBawa)
+                                    <tr style="border-bottom:1px solid #e2e8f0;">
+                                        <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Tarikh Mesyuarat</td>
+                                        <td>{{ $m->tarikhMelayu() }}</td>
+                                    </tr>
+                                @endunless
                                 <tr style="border-bottom:1px solid #e2e8f0;">
                                     <td style="background-color:#f0f7fc; color:#1e3a8a; font-weight:600;">Dihantar Oleh</td>
                                     <td>{{ $p->penghantar?->name ?? $surau->user?->name ?? 'Pentadbir Surau' }} ({{ $p->dihantar_at ? $p->dihantar_at->format('d/m/Y h:i A') : now()->format('d/m/Y h:i A') }})</td>
@@ -90,7 +95,7 @@
                             <ul style="margin:0 0 20px 0; padding-left:20px; font-size:14px; color:#334155;">
                                 @foreach($m->itemPengesahan() as $item)
                                     <li style="margin-bottom:6px;">
-                                        <strong>{{ $label[$item] }}</strong>
+                                        <strong>{{ $m->labelItemPengesahan($item) }}</strong>
                                         @if($p->status($item) === 'DILULUSKAN')
                                             <span style="color:#16a34a; font-size:12px; font-weight:600;">(Telah Diluluskan dalam pusingan terdahulu)</span>
                                         @else

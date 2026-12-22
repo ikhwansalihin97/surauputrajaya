@@ -35,8 +35,14 @@ class EnsureSurauMaklumatLengkap
             return $next($request);
         }
 
+        if (!$surau->isSediaAda()) {
+            return redirect()
+                ->route('surau.maklumat.edit')
+                ->with('info', 'Maklumat daripada permohonan pendaftaran anda telah dipindahkan secara automatik. Sila semak ketepatan dan klik "Sahkan Maklumat Surau" untuk meneruskan ke papan pemuka.');
+        }
+
         return redirect()
             ->route('surau.maklumat.edit')
-            ->with('warning', 'Sila lengkapkan dan simpan maklumat surau sebelum menggunakan menu lain.');
+            ->with('warning', 'Sila lengkapkan dan simpan maklumat asas surau sebelum menggunakan menu lain.');
     }
 }

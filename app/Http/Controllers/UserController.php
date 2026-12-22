@@ -133,6 +133,14 @@ class UserController extends Controller
         }
 
         // ========================================================
+        // 5C. FILTER PENGAKTIFAN AKAUN
+        // ========================================================
+
+        if ($request->input('activation') === 'pending') {
+            $query->whereNotNull('activation_token')->where('activation_token', '!=', '');
+        }
+
+        // ========================================================
         // 6. PER PAGE
         // ========================================================
 
@@ -146,6 +154,15 @@ class UserController extends Controller
             ->latest()
             ->paginate($perPage)
             ->withQueryString();
+
+        // Statistik ringkas KPI pengurusan pengguna
+        $stats = [
+            'total'       => User::count(),
+            'active'      => User::where('is_active', true)->count(),
+            'inactive'    => User::where('is_active', false)->count(),
+            'belum_aktif' => User::whereNotNull('activation_token')->where('activation_token', '!=', '')->count(),
+            'two_fa'      => User::where('google2fa_enabled', true)->count(),
+        ];
 
         // ========================================================
         // DATA UNTUK FILTER / MODAL
@@ -175,6 +192,7 @@ class UserController extends Controller
             'admin.users.index',
             compact(
                 'users',
+                'stats',
                 'roles',
                 'agencies',
                 'departments',
@@ -700,7 +718,7 @@ class UserController extends Controller
      */
     public function reset2fa(Request $request, User $user)
     {
-        if (!$user->google2fa_enabled && empty($user->google2fa_secret)) {
+        if (!$user->google2fa_enabled && empty($user->google2fa_secret) && !$user->is_first_login) {
             return back()->with(
                 'error',
                 "Pengguna '{$user->name}' belum mengaktifkan Google Authenticator (2FA)."
@@ -709,6 +727,7 @@ class UserController extends Controller
 
         $user->google2fa_enabled = false;
         $user->google2fa_secret = null;
+        $user->is_first_login = false;
         $user->save();
 
         activity()
@@ -724,7 +743,49 @@ class UserController extends Controller
 
         return back()->with(
             'success',
-            "Google Authenticator (2FA) bagi {$user->name} berjaya ditetapkan semula. Pengguna boleh log masuk semula dan mengaktifkan 2FA dengan Kod QR baharu."
+            "Google Authenticator (2FA) bagi {$user->name} berjaya ditetapkan semula. Anda boleh mengaktifkan semula 2FA pada bila-bila masa."
+        );
+    }
+
+    /**
+     * ============================================================
+     * AKTIFKAN SEMULA / WAJIBKAN GOOGLE AUTHENTICATOR (2FA)
+     * ============================================================
+     */
+    public function enable2fa(Request $request, User $user)
+    {
+        if ($user->google2fa_enabled) {
+            return back()->with(
+                'error',
+                "Google Authenticator (2FA) bagi '{$user->name}' telah pun aktif."
+            );
+        }
+
+        if ($user->is_first_login) {
+            return back()->with(
+                'error',
+                "Akaun '{$user->name}' telah ditetapkan untuk wajib mengimbas Kod QR 2FA pada log masuk seterusnya."
+            );
+        }
+
+        $user->google2fa_enabled = false;
+        $user->is_first_login = true;
+        $user->save();
+
+        activity()
+            ->useLog('kawalan_keselamatan')
+            ->causedBy($request->user())
+            ->performedOn($user)
+            ->withProperties([
+                'target_user_id' => $user->id,
+                'target_email'   => $user->email,
+                'ip_address'     => $request->ip(),
+            ])
+            ->log("Pentadbir Sistem '{$request->user()->name}' telah mengaktifkan semula kewajipan Google Authenticator (2FA) bagi akaun '{$user->name}' ({$user->email}).");
+
+        return back()->with(
+            'success',
+            "Fungsi Google Authenticator (2FA) bagi {$user->name} telah diaktifkan semula. Pada log masuk seterusnya, pengguna wajib mengimbas Kod QR 2FA sebelum mengakses sistem."
         );
     }
 

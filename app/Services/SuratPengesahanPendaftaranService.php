@@ -217,31 +217,7 @@ class SuratPengesahanPendaftaranService
             ->all();
 
         $tajukSurat = mb_strtoupper(strtr($tajukMentah, $nilaiPlaceholder));
-
-        // Pisahkan perenggan dengan baris kosong dan tebalkan {NO_PENDAFTARAN} secara selamat
-        $nilaiHtml = [];
-        foreach ($nilaiPlaceholder as $kunci => $val) {
-            $escaped = e($val);
-            $nilaiHtml[$kunci] = $kunci === '{NO_PENDAFTARAN}'
-                ? '<span class="b">' . $escaped . '</span>'
-                : $escaped;
-        }
-
-        $perengganHtml = collect(preg_split('/\R\s*\R/', $kandunganMentah))
-            ->map(function ($blok) use ($nilaiHtml) {
-                $teks = trim((string) $blok);
-                if ($teks === '') {
-                    return null;
-                }
-
-                $html = nl2br(strtr(e($teks), $nilaiHtml));
-                // Selaraskan jarak nombor perenggan ("2.    ...") seperti Surat Pentauliahan AJK
-                return preg_replace('/^(\d+\.)\s+/', '$1&nbsp;&nbsp;&nbsp;&nbsp;', $html);
-            })
-            ->filter()
-            ->values()
-            ->all();
-
+        $kandunganHtml = $this->renderKandunganHtml($kandunganMentah, $nilaiPlaceholder);
         $salinan = $this->binaSalinanKepada($namaSurau, $alamatSurauBaris, $namaMasjid, $alamatMasjid);
 
         return [
@@ -250,7 +226,7 @@ class SuratPengesahanPendaftaranService
             'tarikhHijri'     => $this->pentauliahanService->tarikhHijri($tarikhSurat),
             'penerimaBaris'   => $penerimaBaris,
             'tajukSurat'      => $tajukSurat,
-            'perengganHtml'   => $perengganHtml,
+            'kandunganHtml'   => $kandunganHtml,
             'salinan'         => $salinan,
             'slogan1'         => trim((string) Tetapan::ambil('surat.slogan_1')),
             'slogan2'         => trim((string) Tetapan::ambil('surat.slogan_2')),
@@ -264,6 +240,157 @@ class SuratPengesahanPendaftaranService
             'blok'            => $this->pentauliahanService->blokTandatangan($penandatangan),
             'adalahPratonton' => $adalahPratonton,
         ];
+    }
+
+    /**
+     * Sanitasi HTML daripada editor teks terkawal (hanya benarkan tag format surat rasmi selamat
+     * tanpa sebarang atribut/gaya luaran supaya selamat dan tidak merosakkan susun atur DomPDF).
+     */
+    public static function sanitasiKandunganHtml(string $mentah): string
+    {
+        $teks = trim($mentah);
+        if ($teks === '') {
+            return '';
+        }
+
+        // Keserasian data teks biasa (tanpa tag HTML): tukar kepada perenggan <p> bersih
+        if (!preg_match('/<\s*\/?\s*(p|div|br|strong|b|em|i|u|ol|ul|li|span|script|style)\b/i', $teks)) {
+            $perenggan = collect(preg_split('/\R\s*\R/', $teks) ?: [])
+                ->map(function ($blok) {
+                    $b = trim((string) $blok);
+                    if ($b === '') {
+                        return null;
+                    }
+                    $html = nl2br(e($b), false);
+                    $html = str_replace('{NO_PENDAFTARAN}', '<strong>{NO_PENDAFTARAN}</strong>', $html);
+
+                    return '<p>' . $html . '</p>';
+                })
+                ->filter()
+                ->implode('');
+
+            return $perenggan;
+        }
+
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $prev = libxml_use_internal_errors(true);
+        $dom->loadHTML(
+            '<?xml encoding="UTF-8"><div id="__root__">' . $teks . '</div>',
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NOERROR | LIBXML_NOWARNING
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+
+        $root = $dom->getElementById('__root__');
+        if (!$root) {
+            return '';
+        }
+
+        $hasil = '';
+        $penimbalSebaris = '';
+
+        $flushSebaris = function () use (&$hasil, &$penimbalSebaris) {
+            $bersih = trim($penimbalSebaris);
+            if ($bersih !== '' && trim(strip_tags($bersih)) !== '') {
+                $hasil .= '<p>' . $bersih . '</p>';
+            }
+            $penimbalSebaris = '';
+        };
+
+        foreach ($root->childNodes as $anak) {
+            $nama = strtolower($anak->nodeName);
+            if (in_array($nama, ['p', 'div', 'ol', 'ul'], true)) {
+                $flushSebaris();
+                $hasil .= self::bersihNodHtml($anak);
+            } else {
+                $penimbalSebaris .= self::bersihNodHtml($anak);
+            }
+        }
+        $flushSebaris();
+
+        return trim($hasil);
+    }
+
+    private static function bersihNodHtml(\DOMNode $nod): string
+    {
+        if ($nod->nodeType === XML_TEXT_NODE) {
+            return htmlspecialchars($nod->nodeValue ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+
+        if ($nod->nodeType !== XML_ELEMENT_NODE) {
+            return '';
+        }
+
+        $tag = strtolower($nod->nodeName);
+
+        // Buang terus nod berbahaya atau tidak dibenarkan dalam surat rasmi
+        if (in_array($tag, ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'form', 'input', 'button', 'textarea', 'select', 'img', 'link', 'meta'], true)) {
+            return '';
+        }
+
+        if ($tag === 'br') {
+            return '<br>';
+        }
+
+        $dalam = '';
+        foreach ($nod->childNodes as $anak) {
+            $dalam .= self::bersihNodHtml($anak);
+        }
+
+        // Normalisasi tag setara
+        $peta = [
+            'b'   => 'strong',
+            'i'   => 'em',
+            'div' => 'p',
+        ];
+        $tagAkhir = $peta[$tag] ?? $tag;
+
+        if (in_array($tagAkhir, ['p', 'li'], true)) {
+            $teksSahaja = trim(str_replace("\xC2\xA0", ' ', strip_tags($dalam)));
+            if ($teksSahaja === '') {
+                return '';
+            }
+
+            return "<{$tagAkhir}>{$dalam}</{$tagAkhir}>";
+        }
+
+        if (in_array($tagAkhir, ['ol', 'ul'], true)) {
+            if (trim($dalam) === '') {
+                return '';
+            }
+
+            return "<{$tagAkhir}>{$dalam}</{$tagAkhir}>";
+        }
+
+        if (in_array($tagAkhir, ['strong', 'em', 'u'], true)) {
+            if ($dalam === '') {
+                return '';
+            }
+
+            return "<{$tagAkhir}>{$dalam}</{$tagAkhir}>";
+        }
+
+        // Tag lain (cth. span, font, h1-h6 dari MS Word): buang pembungkus tetapi kekalkan teks bersih di dalam
+        return $dalam;
+    }
+
+    private function renderKandunganHtml(string $kandunganMentah, array $nilaiPlaceholder): string
+    {
+        $htmlBersih = self::sanitasiKandunganHtml($kandunganMentah);
+
+        $nilaiEscaped = [];
+        foreach ($nilaiPlaceholder as $kunci => $val) {
+            $nilaiEscaped[$kunci] = e($val);
+        }
+
+        $html = strtr($htmlBersih, $nilaiEscaped);
+
+        // Selaraskan jarak nombor perenggan ("2.    ...") seperti Surat Pentauliahan AJK
+        return (string) preg_replace(
+            '/<p>\s*(<(?:strong|em|u)>)?(\d+\.)\s+/i',
+            '<p>$1$2&nbsp;&nbsp;&nbsp;&nbsp;',
+            $html
+        );
     }
 
     private function binaSalinanKepada(string $namaSurau, array $alamatSurauBaris, ?string $namaMasjid, string $alamatMasjid): array

@@ -6,29 +6,18 @@
         HEADER KORPORAT
     ========================================================== --}}
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex align-items-center justify-content-between position-relative flex-wrap gap-3">
-            <div class="d-flex align-items-center">
-                <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                    <i class="fa-solid fa-folder-open fa-2x"></i>
-                </div>
-                <div>
-                    <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
-                        <i class="fa-solid fa-file-signature me-1"></i> MODUL PENGURUSAN PERMOHONAN
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">
-                        Senarai Permohonan Surau
-                    </h4>
-                    <small class="text-white-50">
-                        Pengurusan, semakan dan kelulusan permohonan pendaftaran surau Wilayah Persekutuan.
-                    </small>
-                </div>
-            </div>
-            <div class="text-end d-none d-md-block">
-                <span class="badge bg-white text-primary px-3 py-2 font-monospace fw-bold shadow-sm" style="font-size: 0.8rem;">
-                    <i class="fa-solid fa-layer-group me-1"></i> {{ $applications->total() }} Permohonan
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-file-signature me-1"></i> MODUL PENGURUSAN PERMOHONAN
                 </span>
+                <span class="badge bg-white text-primary fw-bold font-monospace" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-layer-group me-1"></i> {{ $applications->total() }} PERMOHONAN
+                </span>
+            </div>
+            <h4 class="fw-bold mb-1 text-white">Senarai Permohonan Surau</h4>
+            <div class="small text-white-50">
+                Pengurusan, semakan dan kelulusan permohonan pendaftaran surau Wilayah Persekutuan Putrajaya.
             </div>
         </div>
     </div>

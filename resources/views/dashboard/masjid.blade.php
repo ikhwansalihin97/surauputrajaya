@@ -104,43 +104,47 @@
     @endphp
 
     {{-- ── 1. HERO WELCOME BANNER PENTADBIR MASJID (FULL WIDTH ATAS) ── --}}
-    <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="row align-items-center g-3 position-relative">
-            <div class="col-lg-8">
-                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                    <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
-                        <i class="fa-solid fa-mosque me-1"></i> PORTAL PENTADBIR MASJID
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-mosque me-1"></i> PORTAL PENTADBIR MASJID
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-calendar-day me-1"></i> {{ now()->translatedFormat('l, d F Y') }}
+                </span>
+                @if($jumlahTindakan > 0)
+                    <a href="#widgetTindakanPautanMasjid"
+                       id="btnHeroTindakanMasjid"
+                       class="badge bg-danger text-white fw-bold text-decoration-none shadow-sm"
+                       style="font-size: 0.72rem; cursor: pointer;"
+                       title="Klik untuk lihat senarai tindakan segera">
+                        <i class="fa-solid fa-bell me-1"></i> {{ $jumlahTindakan }} TINDAKAN SEGERA
+                    </a>
+                @else
+                    <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> Tiada Tindakan Tertunggak
                     </span>
-                    <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
-                        <i class="fa-solid fa-calendar-day me-1"></i> {{ now()->translatedFormat('l, d F Y') }}
-                    </span>
-                    @if($jumlahTindakan > 0)
-                        <a href="#widgetTindakanPautanMasjid"
-                           id="btnHeroTindakanMasjid"
-                           class="badge bg-danger text-white fw-bold text-decoration-none shadow-sm"
-                           style="font-size: 0.72rem; cursor: pointer;"
-                           title="Klik untuk lihat senarai tindakan segera">
-                            <i class="fa-solid fa-bell me-1"></i> {{ $jumlahTindakan }} TINDAKAN SEGERA
-                        </a>
-                    @else
-                        <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50" style="font-size: 0.72rem;">
-                            <i class="fa-solid fa-circle-check me-1"></i> Tiada Tindakan Tertunggak
-                        </span>
-                    @endif
-                </div>
-                <h4 class="fw-bold text-white mb-1">Selamat Datang, {{ Auth::user()->name }}</h4>
-                <p class="mb-0 text-white-50" style="font-size: 0.86rem; max-width: 640px;">
-                    Memantau, menyemak &amp; menyokong permohonan pendaftaran surau di bawah seliaan
-                    <strong class="text-white">{{ $jumlahMasjid }} kariah masjid</strong> yang diuruskan oleh anda.
-                </p>
+                @endif
             </div>
-            <div class="col-lg-4 text-lg-end">
-                <a href="{{ route('admin.masjid.pengesahan.index', ['status' => $menungguPengesahan > 0 ? 'BELUM_DISAHKAN' : '']) }}"
-                   class="btn btn-light fw-bold px-3 py-2 shadow-sm rounded-3 hover-lift"
-                   style="font-size: 0.83rem; color: #1e3a8a;">
-                    <i class="fa-solid fa-file-signature me-2"></i> Semak Tindakan Kariah ({{ $menungguPengesahan ?? 0 }})
-                </a>
-            </div>
+            <h4 class="fw-bold text-white mb-1">Selamat Datang, {{ Auth::user()->name }}</h4>
+            <p class="mb-0 text-white-50" style="font-size: 0.86rem; max-width: 680px;">
+                Memantau, menyemak &amp; menyokong permohonan pendaftaran surau di bawah seliaan
+                <strong class="text-white">{{ $jumlahMasjid }} kariah masjid</strong> yang diuruskan oleh anda.
+            </p>
+        </div>
+    </div>
+
+    {{-- ── BAR TINDAKAN PANTAS PENTADBIR MASJID ── --}}
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span class="small fw-semibold text-muted">
+            <i class="fa-solid fa-bolt text-primary me-1.5"></i> Tindakan Pantas Kariah Masjid
+        </span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('admin.masjid.pengesahan.index', ['status' => $menungguPengesahan > 0 ? 'BELUM_DISAHKAN' : '']) }}"
+               class="btn btn-primary btn-sm fw-bold px-3 py-1.5 shadow-sm">
+                <i class="fa-solid fa-file-signature me-1.5"></i> Semak Tindakan Kariah ({{ $menungguPengesahan ?? 0 }})
+            </a>
         </div>
     </div>
 

@@ -39,29 +39,35 @@ class PengesahanAgmService
     public function kekurangan(SurauAgmMesyuarat $mesyuarat, Surau $surau): array
     {
         $kurang = [];
-        if (!$mesyuarat->minit_path) {
+        if ($mesyuarat->isBawaKeHadapan()) {
+            if (!$mesyuarat->adaSuratPentauliahanLama()) {
+                $kurang[] = 'Salinan Surat Pentauliahan AJK Sedia Ada (PDF) belum dimuat naik.';
+            }
+        } elseif (!$mesyuarat->minit_path) {
             $kurang[] = 'Minit mesyuarat belum dimuat naik.';
         }
         if ($mesyuarat->perluLaporanKewangan()) {
             if (!$mesyuarat->laporan_kewangan_path) {
                 $kurang[] = 'Penyata kewangan tahunan belum dijana/dimuat naik.';
             }
-            $adaPenyataBank = \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
-                ->where('bulan_tahun', 'like', "{$mesyuarat->tahunKewangan()}-%")
-                ->whereNotNull('fail_penyata_bank_path')
-                ->exists();
-            if (!$adaPenyataBank) {
-                $kurang[] = 'Salinan Penyata Bank rasmi belum dimuat naik oleh Bendahari.';
-            }
-            if (!$mesyuarat->isPenyataDisahkanPengerusi()) {
-                $kurang[] = 'Penyata kewangan tahunan belum disahkan oleh Pengerusi Surau.';
-            }
-            if (!$mesyuarat->isLengkapAuditDwiPemeriksa()) {
-                $kurang[] = 'Penyata kewangan tahunan belum lengkap diperakukan oleh kedua-dua Pemeriksa Kira-Kira (Perakuan 2/2 diperlukan).';
+            if (!$mesyuarat->bolehMuatNaikPenyataLuarSistem()) {
+                $adaPenyataBank = \App\Models\SurauKewanganV2TutupBulan::where('surau_id', $surau->id)
+                    ->where('bulan_tahun', 'like', "{$mesyuarat->tahunKewangan()}-%")
+                    ->whereNotNull('fail_penyata_bank_path')
+                    ->exists();
+                if (!$adaPenyataBank) {
+                    $kurang[] = 'Salinan Penyata Bank rasmi belum dimuat naik oleh Bendahari.';
+                }
+                if (!$mesyuarat->isPenyataDisahkanPengerusi()) {
+                    $kurang[] = 'Penyata kewangan tahunan belum disahkan oleh Pengerusi Surau.';
+                }
+                if (!$mesyuarat->isLengkapAuditDwiPemeriksa()) {
+                    $kurang[] = 'Penyata kewangan tahunan belum lengkap diperakukan oleh kedua-dua Pemeriksa Kira-Kira (Perakuan 2/2 diperlukan).';
+                }
             }
         }
         foreach ($mesyuarat->itemBelumDibetulkan() as $i) {
-            $kurang[] = SurauAgmPengesahan::ITEM_LABEL[$i] . ' yang ditolak JAWI belum dibetulkan.';
+            $kurang[] = $mesyuarat->labelItemPengesahan($i) . ' yang ditolak JAWI belum dibetulkan.';
         }
         if ($mesyuarat->bilangan === 1) {
             $mesyuarat->syncPentadbirDaripadaSetiausaha();
@@ -183,7 +189,7 @@ class PengesahanAgmService
 
             $ditolak = collect($mesyuarat->itemPengesahan())
                 ->filter(fn ($i) => $pusingan->status($i) === 'DITOLAK')
-                ->map(fn ($i) => SurauAgmPengesahan::ITEM_LABEL[$i])->implode(', ');
+                ->map(fn ($i) => $mesyuarat->labelItemPengesahan($i))->implode(', ');
             $this->log($surau, $jawi, $mesyuarat, $semuaLulus ? 'Keputusan disahkan oleh JAWI' : "Keputusan dikembalikan oleh JAWI untuk pembetulan ({$ditolak})");
 
             if ($semuaLulus) {

@@ -111,57 +111,67 @@
     @endphp
 
     {{-- ── 1. HERO WELCOME CARD PENGERUSI ── --}}
-    <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div>
-                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                    <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
-                        <i class="fa-solid fa-user-tie me-1"></i> DASHBOARD PENGERUSI SURAU
-                    </span>
-                    <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
-                        <i class="fa-solid fa-shield-halved me-1"></i> Modul Kewangan Pintar
-                    </span>
-                    @if($jumlahTindakanPengerusi > 0)
-                        <a href="#widgetTindakanPautanPengerusi"
-                           id="btnHeroTindakanPengerusi"
-                           class="badge bg-danger text-white fw-bold text-decoration-none shadow-sm"
-                           style="font-size: 0.72rem; cursor: pointer;"
-                           title="Klik untuk lihat senarai tindakan segera">
-                            <i class="fa-solid fa-bell me-1"></i> {{ $jumlahTindakanPengerusi }} TINDAKAN SEGERA
-                        </a>
-                    @else
-                        <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 fw-semibold" style="font-size: 0.72rem;">
-                            <i class="fa-solid fa-circle-check me-1"></i> Tiada Tindakan Tertunggak
-                        </span>
-                    @endif
-                </div>
-                <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
-                <div class="small text-white-50">
-                    Sesi Semasa: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</strong>
-                    &nbsp;&bull;&nbsp; Baki Bersih Buku ({{ $tahunV2 }}):
-                    <strong class="text-white font-monospace">RM {{ number_format($bakiSemasaV2, 2) }}</strong>
-                </div>
-            </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-                <a href="{{ route('pengerusi.pengesahan.index') }}" class="btn btn-light btn-sm fw-bold px-3 py-2 rounded-3 shadow-sm" style="color: #1e3a8a;">
-                    <i class="fa-solid fa-calendar-check me-1"></i> Pengesahan Bulanan
-                    @if($v2AliranMenungguCount > 0)
-                        <span class="badge bg-danger ms-1">{{ $v2AliranMenungguCount }}</span>
-                    @endif
-                </a>
-                <a href="{{ route('pengerusi.penyata_v2.show', $tahunV2) }}" class="btn btn-hero-glass-dash btn-sm fw-semibold px-3 py-2 rounded-3">
-                    <i class="fa-solid fa-file-signature me-1"></i> Penyata Tahunan
-                    @if($v2PenyataMenunggu)
-                        <span class="badge bg-danger text-white ms-1">Perlu Sah</span>
-                    @endif
-                </a>
-                @if($penyataTahunanV2 && $penyataTahunanV2->sudahLengkapDiaudit())
-                    <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunV2]) }}" target="_blank" class="btn btn-hero-glass-dash btn-sm fw-semibold px-3 py-2 rounded-3">
-                        <i class="fa-solid fa-file-pdf me-1"></i> PDF Diaudit
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-user-tie me-1"></i> DASHBOARD PENGERUSI SURAU
+                </span>
+                <span class="badge bg-white text-success fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-circle-check me-1"></i> SURAU BERDAFTAR
+                </span>
+                @if($jumlahTindakanPengerusi > 0)
+                    <a href="#widgetTindakanPautanPengerusi"
+                       id="btnHeroTindakanPengerusi"
+                       class="badge bg-danger text-white fw-bold text-decoration-none shadow-sm"
+                       style="font-size: 0.72rem; cursor: pointer;"
+                       title="Klik untuk lihat senarai tindakan segera">
+                        <i class="fa-solid fa-bell me-1"></i> {{ $jumlahTindakanPengerusi }} TINDAKAN SEGERA
                     </a>
+                @else
+                    <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 fw-semibold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> Tiada Tindakan Tertunggak
+                    </span>
                 @endif
             </div>
+            <h4 class="fw-bold text-white mb-1">{{ $surau->nama_surau }}</h4>
+            <div class="text-white-50 small">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
+                Sesi Semasa: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Aktif' }}</strong>
+                &nbsp;&bull;&nbsp; Tahun Kewangan: <strong class="text-white">{{ $tahunV2 }}</strong>
+                &nbsp;&bull;&nbsp; Baki Bersih Buku:
+                <strong class="text-white font-monospace">RM {{ number_format($bakiSemasaV2, 2) }}</strong>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── BAR TINDAKAN PANTAS PENGERUSI ── --}}
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span class="small fw-semibold text-muted">
+            <i class="fa-solid fa-bolt text-primary me-1.5"></i> Tindakan Pantas Pengerusi
+        </span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('pengerusi.pengesahan.index') }}" class="btn btn-primary btn-sm fw-bold px-3 py-1.5 shadow-sm">
+                <i class="fa-solid fa-calendar-check me-1"></i> Pengesahan Bulanan
+                @if($v2AliranMenungguCount > 0)
+                    <span class="badge bg-danger ms-1">{{ $v2AliranMenungguCount }}</span>
+                @endif
+            </a>
+            <a href="{{ route('pengerusi.penyata_v2.show', $tahunV2) }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5">
+                <i class="fa-solid fa-file-signature me-1"></i> Penyata Tahunan
+                @if($v2PenyataMenunggu)
+                    <span class="badge bg-danger text-white ms-1">Perlu Sah</span>
+                @endif
+            </a>
+            @if($penyataTahunanV2 && $penyataTahunanV2->sudahLengkapDiaudit())
+                <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunV2]) }}" target="_blank" class="btn btn-outline-danger btn-sm fw-semibold px-3 py-1.5">
+                    <i class="fa-solid fa-file-pdf me-1"></i> PDF Diaudit
+                </a>
+            @endif
         </div>
     </div>
 

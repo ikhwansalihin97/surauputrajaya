@@ -4,42 +4,45 @@
 <div class="container-fluid py-3">
 
     {{-- HERO BANNER KORPORAT --}}
-    <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div class="d-flex align-items-center">
-                <div class="rounded-3 p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm"
-                     style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                    <i class="fa-solid fa-database fa-xl"></i>
-                </div>
-                <div>
-                    <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size: 0.7rem; letter-spacing: 0.05em;">
-                        <i class="fa-solid fa-shield-halved me-1"></i> PENTADBIR SISTEM · DATA INDUK
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">Penyelenggaraan Jadual Rujukan</h4>
-                    <small class="text-white-50">
-                        Urus rekod rujukan utama sistem: Masjid / Kariah, Agensi, Bahagian / Jabatan, dan Peranan Sistem.
-                    </small>
-                </div>
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-shield-halved me-1"></i> PENTADBIR SISTEM &bull; DATA INDUK
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-database me-1"></i> JADUAL RUJUKAN
+                </span>
             </div>
+            <h4 class="fw-bold mb-1 text-white">Penyelenggaraan Jadual Rujukan</h4>
+            <div class="small text-white-50">
+                Urus rekod rujukan utama sistem: Masjid / Kariah, Agensi, Bahagian / Jabatan, dan Peranan Sistem.
+            </div>
+        </div>
+    </div>
 
-            <div class="d-flex flex-wrap gap-2">
-                @if($tab === 'masjid')
-                    <button type="button" class="btn btn-light fw-bold px-3 py-2 shadow-sm rounded-2 text-primary btn-add-masjid"
-                            data-bs-toggle="modal" data-bs-target="#modalMasjid" style="font-size: 0.83rem;">
-                        <i class="fa-solid fa-plus me-1"></i> Tambah Masjid / Kariah
-                    </button>
-                @elseif($tab === 'agensi')
-                    <button type="button" class="btn btn-light fw-bold px-3 py-2 shadow-sm rounded-2 text-primary btn-add-agensi"
-                            data-bs-toggle="modal" data-bs-target="#modalAgensi" style="font-size: 0.83rem;">
-                        <i class="fa-solid fa-plus me-1"></i> Tambah Agensi
-                    </button>
-                @elseif($tab === 'jabatan')
-                    <button type="button" class="btn btn-light fw-bold px-3 py-2 shadow-sm rounded-2 text-primary btn-add-jabatan"
-                            data-bs-toggle="modal" data-bs-target="#modalJabatan" style="font-size: 0.83rem;">
-                        <i class="fa-solid fa-plus me-1"></i> Tambah Bahagian / Jabatan
-                    </button>
-                @endif
-            </div>
+    {{-- BAR TINDAKAN & NAVIGASI --}}
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <a href="{{ route('dashboard') }}" class="btn btn-light border btn-sm fw-semibold text-dark px-3 py-1.5">
+            <i class="fa-solid fa-arrow-left me-1.5 text-muted"></i> Papan Pemuka
+        </a>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if($tab === 'masjid')
+                <button type="button" class="btn btn-primary btn-sm fw-bold px-3 py-1.5 shadow-sm btn-add-masjid"
+                        data-bs-toggle="modal" data-bs-target="#modalMasjid">
+                    <i class="fa-solid fa-plus me-1"></i> Tambah Masjid / Kariah
+                </button>
+            @elseif($tab === 'agensi')
+                <button type="button" class="btn btn-primary btn-sm fw-bold px-3 py-1.5 shadow-sm btn-add-agensi"
+                        data-bs-toggle="modal" data-bs-target="#modalAgensi">
+                    <i class="fa-solid fa-plus me-1"></i> Tambah Agensi
+                </button>
+            @elseif($tab === 'jabatan')
+                <button type="button" class="btn btn-primary btn-sm fw-bold px-3 py-1.5 shadow-sm btn-add-jabatan"
+                        data-bs-toggle="modal" data-bs-target="#modalJabatan">
+                    <i class="fa-solid fa-plus me-1"></i> Tambah Bahagian / Jabatan
+                </button>
+            @endif
         </div>
     </div>
 

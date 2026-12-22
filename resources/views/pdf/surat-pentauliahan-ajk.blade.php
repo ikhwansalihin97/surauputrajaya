@@ -1,7 +1,5 @@
 @php
     use App\Services\SuratPentauliahanService as S;
-    $namaSurau = $surau->nama_surau;
-    $tajukSurau = mb_strtoupper($namaSurau . ($alamatSebaris ? ', ' . $alamatSebaris : ''));
     $singkatan = fn ($j) => $j === 'Timbalan Pengerusi' ? 'Timb. Pengerusi' : $j;
     $namaPegawai = $penandatangan ? mb_strtoupper($penandatangan->name) : null;
 @endphp
@@ -25,9 +23,29 @@
         .pecah { page-break-before: always; }
         .tak-pecah { page-break-inside: avoid; }
         .blok-ttd { line-height: 1.3; }
+        .isi-surat p { margin: 0 0 12px; text-align: justify; }
+        .isi-surat ol, .isi-surat ul { margin: 0 0 12px 24px; padding: 0; }
+        .isi-surat li { margin: 0 0 6px; text-align: justify; }
+        .isi-surat strong, .isi-surat b { font-weight: bold; }
+        .isi-surat em, .isi-surat i { font-style: italic; }
+        .isi-surat u { text-decoration: underline; }
+        .watermark {
+            position: fixed;
+            top: 42%;
+            left: 12%;
+            font-size: 56pt;
+            font-weight: bold;
+            color: rgba(220, 38, 38, 0.12);
+            transform: rotate(-30deg);
+            z-index: -1;
+        }
     </style>
 </head>
 <body>
+
+    @if(!empty($adalahPratonton))
+        <div class="watermark">PRATONTON</div>
+    @endif
 
     {{-- ── KEPALA SURAT ── --}}
     <div class="kepala-wrap">
@@ -36,9 +54,9 @@
     @else
         <table class="kepala" width="100%" cellpadding="0" cellspacing="0">
             <tr>
-                <td style="width:66px; padding-top:4px;"><img src="{{ $jata }}" style="width:62px;"></td>
+                <td style="width:66px; padding-top:4px;">@if($jata)<img src="{{ $jata }}" style="width:62px;">@endif</td>
                 <td style="padding-left:6px; white-space:nowrap;">
-                    <img src="{{ $tulisanJawi }}" style="height:22px; margin:0 0 1px 1px;">
+                    @if($tulisanJawi)<img src="{{ $tulisanJawi }}" style="height:22px; margin:0 0 1px 1px;">@endif
                     <div style="font-size:10.8pt; line-height:1.05;">JABATAN AGAMA ISLAM WILAYAH PERSEKUTUAN</div>
                     <div style="font-size:8.6pt; font-style:italic; line-height:1.1;">FEDERAL TERRITORY ISLAMIC AFFAIRS DEPARTMENT</div>
                     <div style="font-size:7.8pt; line-height:1.2; margin-top:1px;">Kompleks Pusat Islam<br>Jalan Perdana<br>50676 Kuala Lumpur</div>
@@ -50,7 +68,7 @@
                     &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;aduan@jawi.gov.my<br>
                     Web &nbsp;&nbsp;: www.jawi.gov.my
                 </td>
-                <td style="width:58px; text-align:right;"><img src="{{ $logo }}" style="width:56px;"></td>
+                <td style="width:58px; text-align:right;">@if($logo)<img src="{{ $logo }}" style="width:56px;">@endif</td>
             </tr>
         </table>
         <div style="border-bottom:1.2px solid #000; margin:6px 0 18px;"></div>
@@ -59,55 +77,26 @@
 
     {{-- ── RUJUKAN & TARIKH ── --}}
     <table class="rujukan" cellpadding="0" cellspacing="0" style="margin-left:52%; margin-bottom:26px;">
-        <tr><td style="text-align:right; padding-right:4px;">Ruj. Kami</td><td>: {{ $mesyuarat->surat_no_rujukan }}</td></tr>
-        <tr><td style="text-align:right; padding-right:4px;">Tarikh</td><td>: {{ $tarikhMasihi }}M</td></tr>
+        <tr><td style="text-align:right; padding-right:4px; white-space:nowrap;">Ruj. Kami</td><td>: {{ $rujKami }}</td></tr>
+        <tr><td style="text-align:right; padding-right:4px; white-space:nowrap;">Tarikh</td><td>: {{ $tarikhMasihi }}M</td></tr>
         <tr><td></td><td>&nbsp;&nbsp;{{ $tarikhHijri }}</td></tr>
     </table>
 
-    {{-- ── PENERIMA ── --}}
+    {{-- ── PENERIMA (DINAMIK DARIPADA TETAPAN SURAT) ── --}}
     <div style="margin-bottom:14px;">
-        Pengerusi<br>
-        {{ $namaSurau }}<br>
-        @foreach($alamatBaris as $baris){{ $baris }}<br>@endforeach
+        @foreach($penerimaBaris as $baris){{ $baris }}<br>@endforeach
     </div>
 
     <p class="i" style="margin-bottom:14px;">Assalamualaikum warahmatullah wbt.</p>
     <p>Tuan,</p>
 
-    <p class="b" style="margin-bottom:16px;">PELANTIKAN SEBAGAI ANGGOTA JAWATANKUASA {{ $tajukSurau }}</p>
+    {{-- ── TAJUK SURAT (DINAMIK DARIPADA TETAPAN SURAT) ── --}}
+    <p class="b" style="margin-bottom:16px;">{{ $tajukSurat }}</p>
 
-    <p>Dengan hormatnya saya menarik perhatian tuan kepada perkara di atas.</p>
-
-    <p>2.&nbsp;&nbsp;&nbsp;&nbsp;Sukacita dimaklumkan bahawa Jabatan Agama Islam Wilayah Persekutuan (JAWI) bersetuju dengan pelantikan anggota Jawatankuasa
-        <span class="b">{{ $namaSurau }}{{ $alamatSebaris ? ', ' . $alamatSebaris : '' }}</span>
-        berkuat kuasa mulai <span class="b">{{ $tempohMula }} hingga {{ $tempohTamat }}</span>.
-        Senarai AJK <span class="b">{{ $namaSurau }}</span> adalah seperti di <span class="b">LAMPIRAN.</span></p>
-
-    <p>3.&nbsp;&nbsp;&nbsp;&nbsp;Sehubungan dengan itu, anggota jawatankuasa <span class="b">{{ $namaSurau }}</span> dikehendaki mentadbir surau sejajar dengan
-        kehendak Majlis Agama Islam Wilayah Persekutuan dan Jabatan Agama Islam Wilayah Persekutuan termasuk mengurus kewangan surau secara
-        teratur selaras dengan <span class="b">Garis Panduan Pengurusan Kewangan Masjid dan Surau Wilayah Persekutuan dan Garis Panduan
-        Pentadbiran Undang-Undang Islam Wilayah-Wilayah Persekutuan (Jawatankuasa Surau)</span> yang boleh diakses melalui pautan berikut:</p>
-
-    @if($pautan)
-        <p style="text-decoration:underline;">{{ $pautan }}</p>
-    @endif
-
-    <p>4.&nbsp;&nbsp;&nbsp;&nbsp;Untuk makluman tuan, bagi urusan penukaran penandatangan akaun hendaklah dilaksanakan melalui keputusan Mesyuarat
-        Jawatankuasa selaras Garis Panduan Pengurusan Kewangan Masjid dan Surau Wilayah Persekutuan Perkara 29.2 memperuntukkan seperti berikut:</p>
-
-    <div class="tak-pecah" style="margin:6px 0 14px;">
-        <div class="i" style="text-decoration:underline;">Kaedah 29.2:</div>
-        <div class="i b" style="text-align:justify;">&ldquo;Penukaran penandatangan cek hendaklah mendapat kelulusan daripada Jawatankuasa Kariah&rdquo;</div>
-    </div>
-
-    <p>Perhatian dan kerjasama tuan berhubung perkara ini amatlah dihargai dan didahului dengan ucapan terima kasih.</p>
+    {{-- ── ISI SURAT (DINAMIK DARIPADA EDITOR TEKS TERKAWAL) ── --}}
+    <div class="isi-surat">{!! $kandunganHtml !!}</div>
 
     <div class="tak-pecah">
-        @php
-            $slogan1 = trim((string) \App\Models\Tetapan::ambil('surat.slogan_1'));
-            $slogan2 = trim((string) \App\Models\Tetapan::ambil('surat.slogan_2'));
-            $penutupTtd = trim((string) \App\Models\Tetapan::ambil('surat.penutup_tandatangan'));
-        @endphp
         @if($slogan1 !== '')
             <p class="b" style="margin-bottom:14px;">&ldquo;{{ $slogan1 }}&rdquo;</p>
         @endif
@@ -124,7 +113,7 @@
         </div>
     </div>
 
-    @if($salinan)
+    @if(!empty($salinan))
         <div class="tak-pecah" style="margin-top:34px;">
             <div style="margin-bottom:12px;">s.k.:</div>
             @foreach($salinan as $penerima)
@@ -133,7 +122,7 @@
         </div>
     @endif
 
-    {{-- ── LAMPIRAN ── --}}
+    {{-- ── LAMPIRAN (KEKAL AUTOMATIK DARIPADA REKOD AJK MESYUARAT AGM) ── --}}
     <div class="pecah"></div>
     <div style="text-align:right; margin:22px 0 34px;">LAMPIRAN</div>
     <div style="text-align:center; line-height:1.3; margin-bottom:18px;">
@@ -172,7 +161,7 @@
             <span class="b">({{ $namaPegawai ?? str_repeat('.', 40) }})</span><br>
             @foreach($blok as $baris){{ $baris }}<br>@endforeach
         </div>
-        <div style="margin-top:22px;">Tarikh : &nbsp;&nbsp;&nbsp;{{ $mesyuarat->surat_tarikh->format('d/m/Y') }}</div>
+        <div style="margin-top:22px;">Tarikh : &nbsp;&nbsp;&nbsp;{{ $tarikhLampiran }}</div>
     </div>
 
 </body>

@@ -399,7 +399,7 @@ class ProsesPermohonanBaharuTest extends TestCase
         $adminMasjidLain = $this->buatPengguna('masjid', 'Pentadbir Masjid Lain', 'masjid.lain.surat@test.my');
         $adminMasjidLain->masjids()->attach($masjidLain->id);
 
-        // 1. Pentadbir JAWI kemaskini templat Surat Pengesahan Pendaftaran & Ruj. Kami bersama di /admin/jawi/tetapan-surat
+        // 1. Pentadbir JAWI kemaskini templat Surat Pengesahan Pendaftaran, Pentauliahan AJK & Ruj. Kami bersama
         $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
             ->put(route('admin.jawi.tetapan-surat.update'), [
                 'active_tab'                   => 'pendaftaran',
@@ -414,18 +414,28 @@ class ProsesPermohonanBaharuTest extends TestCase
                 'pendaftaran_salinan_kepada'   => '',
                 'pendaftaran_sk_auto_surau'    => 1,
                 'pendaftaran_sk_auto_masjid'   => 1,
+                'pentauliahan_penerima'        => "Pengerusi\n{NAMA_SURAU}\n{ALAMAT_SURAU}",
+                'pentauliahan_tajuk'           => 'PELANTIKAN AJK {NAMA_SURAU} ({SESI_AGM})',
+                'pentauliahan_kandungan'       => '<p>Dengan hormatnya dimaklumkan <strong>{NAMA_SURAU}</strong> dilantik mulai {TEMPOH_MULA} hingga {TEMPOH_TAMAT}.</p>',
                 'pautan_garis_panduan'         => 'https://www.jawi.gov.my',
                 'salinan_kepada'               => 'Pengarah JAWI',
             ])
             ->assertRedirect()
             ->assertSessionHas('success');
 
-        // 2. Pratonton Contoh PDF berjaya (200, %PDF-) dan TIDAK menaikkan bil_seterusnya bersama
+        // 2. Pratonton Contoh PDF Pendaftaran & Pentauliahan berjaya (200, %PDF-) dan TIDAK menaikkan bil_seterusnya
         $previewRes = $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
             ->get(route('admin.jawi.tetapan-surat.pratonton-pendaftaran'));
         $previewRes->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $previewRes->headers->get('content-type'));
         $this->assertStringStartsWith('%PDF-', (string) $previewRes->getContent());
+
+        $previewPentauliahanRes = $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->get(route('admin.jawi.tetapan-surat.pratonton-pentauliahan'));
+        $previewPentauliahanRes->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $previewPentauliahanRes->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', (string) $previewPentauliahanRes->getContent());
+
         $this->assertSame('12', \App\Models\Tetapan::ambil('surat.bil_seterusnya'));
 
         // 3. Luluskan permohonan pendaftaran surau baharu di Fasa 3 -> Ruj. Kami dikunci & PDF dilampirkan dalam e-mel
@@ -529,14 +539,20 @@ class ProsesPermohonanBaharuTest extends TestCase
         $portalPdf->assertOk();
         $this->assertStringStartsWith('%PDF-', (string) $portalPdf->getContent());
 
-        // 6. Set semula ke templat lalai mengekalkan bil_seterusnya (13)
+        // 6. Set semula ke templat lalai (Tab 1 & Tab 2) mengekalkan bil_seterusnya (13)
         $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
             ->post(route('admin.jawi.tetapan-surat.reset-pendaftaran'))
+            ->assertRedirect();
+
+        $this->actingAs($jawi)->withSession(['active_role' => 'jawi'])
+            ->post(route('admin.jawi.tetapan-surat.reset-pentauliahan'))
             ->assertRedirect();
 
         $this->assertSame('13', \App\Models\Tetapan::ambil('surat.bil_seterusnya'));
         $this->assertSame(\App\Models\Tetapan::LALAI['surat_pendaftaran.penerima'], \App\Models\Tetapan::ambil('surat_pendaftaran.penerima'));
         $this->assertSame(\App\Models\Tetapan::LALAI['surat_pendaftaran.tajuk'], \App\Models\Tetapan::ambil('surat_pendaftaran.tajuk'));
+        $this->assertSame(\App\Models\Tetapan::LALAI['surat.tajuk'], \App\Models\Tetapan::ambil('surat.tajuk'));
+        $this->assertSame(\App\Models\Tetapan::LALAI['surat.kandungan'], \App\Models\Tetapan::ambil('surat.kandungan'));
 
         // 7. Semak pecahan pintar alamat surau ke maksimum 3 baris berdasarkan koma
         $this->assertSame(
@@ -550,6 +566,14 @@ class ProsesPermohonanBaharuTest extends TestCase
         $this->assertSame(
             ['Blok A, Pangsapuri Putra Damai', 'Jalan P11A, Presint 11', '62300 Putrajaya, Wilayah Persekutuan Putrajaya'],
             \App\Services\SuratPengesahanPendaftaranService::formatAlamatTigaBaris('Blok A, Pangsapuri Putra Damai, Jalan P11A, Presint 11, 62300 Putrajaya, Wilayah Persekutuan Putrajaya')
+        );
+
+        // 8. Semak sanitasi HTML editor teks terkawal (kekalkan B/I/U/senarai, buang script & gaya kotor Word)
+        $htmlKotor = '<p style="font-family:Calibri;color:red" onclick="alert(1)">Dengan hormatnya <b style="color:blue">{NAMA_SURAU}</b> <i>berdaftar</i> <u>rasmi</u>.</p><script>alert("xss")</script><ul><li style="margin:99px">Perkara satu</li></ul>';
+        $htmlBersih = \App\Services\SuratPengesahanPendaftaranService::sanitasiKandunganHtml($htmlKotor);
+        $this->assertSame(
+            '<p>Dengan hormatnya <strong>{NAMA_SURAU}</strong> <em>berdaftar</em> <u>rasmi</u>.</p><ul><li>Perkara satu</li></ul>',
+            $htmlBersih
         );
     }
 }

@@ -9,18 +9,18 @@
 <div class="container py-4">
 
     <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex align-items-center position-relative">
-            <div class="rounded-circle p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 52px; height: 52px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);">
-                <i class="fa-solid fa-plus fa-lg"></i>
-            </div>
-            <div>
-                <div class="badge bg-white bg-opacity-25 text-white mb-1" style="font-size:0.7rem; letter-spacing:0.05em;">
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
                     <i class="fa-solid fa-building-columns me-1"></i> MODUL JAWI
-                </div>
-                <h4 class="fw-bold mb-0 text-white">Daftar Surau Sedia Ada</h4>
-                <small class="text-white-50">Isi maklumat asas sahaja. Pentadbir Surau akan melengkapkan maklumat surau dan AJK.</small>
+                </span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-plus me-1"></i> PENDAFTARAN MANUAL
+                </span>
+            </div>
+            <h4 class="fw-bold mb-1 text-white">Daftar Surau Sedia Ada</h4>
+            <div class="small text-white-50">
+                Isi maklumat asas sahaja. Pentadbir Surau akan melengkapkan maklumat surau dan AJK.
             </div>
         </div>
     </div>
@@ -36,7 +36,7 @@
         </div>
     @endif
 
-    <form action="{{ route('admin.jawi.surau.store') }}" method="POST" id="formDaftarSurau" novalidate>
+    <form action="{{ route('admin.jawi.surau.store') }}" method="POST" enctype="multipart/form-data" id="formDaftarSurau" novalidate>
         @csrf
 
         {{-- 1. MAKLUMAT SURAU --}}
@@ -71,6 +71,13 @@
                                 <option value="{{ $masjid->id }}" {{ (string) old('masjid_id') === (string) $masjid->id ? 'selected' : '' }}>{{ $masjid->nama_masjid }}</option>
                             @endforeach
                         </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small">Salinan Surat Pendaftaran Lama JAWI <span class="text-muted fw-normal">(Pilihan)</span></label>
+                        <input type="file" name="surat_pendaftaran_lama" accept=".pdf,.jpg,.jpeg,.png" class="form-control form-control-sm @error('surat_pendaftaran_lama') is-invalid @enderror">
+                        <div class="form-text" style="font-size: 0.74rem;">
+                            Muat naik salinan PDF/imbasan surat kelulusan pendaftaran asal JAWI jika ada (maks. 5MB) untuk arkib digital surau &amp; masjid kariah.
+                        </div>
                     </div>
                 </div>
             </div>

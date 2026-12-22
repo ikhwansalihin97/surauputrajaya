@@ -5,51 +5,40 @@
 
     @include('surau._pemilih')
 
-    {{-- ── 1. HERO HEADER (GAYA KORPORAT BENDAHARI) ── --}}
+    {{-- ── 1. HERO HEADER KORPORAT ── --}}
     <div class="hero-welcome-card p-4 mb-3 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div class="d-flex align-items-center">
-                <div class="rounded-3 p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm"
-                     style="width: 52px; height: 52px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.28);">
-                    <i class="fa-solid fa-file-invoice-dollar fa-lg"></i>
-                </div>
-                <div>
-                    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                        <span class="badge bg-white bg-opacity-25 text-white" style="font-size:0.70rem; letter-spacing:0.05em;">
-                            MODUL KEWANGAN &bull; SEMAKAN PENYATA TAHUNAN {{ $tahun }}
-                        </span>
-                        @if($penyataTahunan->status_keseluruhan === 'LULUS_AUDIT')
-                            <span class="badge bg-white text-success fw-bold" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-circle-check me-1"></i> Audit Selesai Diperakukan
-                            </span>
-                        @elseif($penyataTahunan->status_keseluruhan === 'MENUNGGU_AUDIT')
-                            <span class="badge bg-info text-white fw-bold" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-user-check me-1"></i> Dalam Semakan Pemeriksa Kira-Kira
-                            </span>
-                        @elseif($penyataTahunan->status_keseluruhan === 'MENUNGGU_PENGERUSI')
-                            <span class="badge bg-warning text-dark fw-bold" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-clock me-1"></i> Menunggu Pengesahan Pengerusi
-                            </span>
-                        @else
-                            <span class="badge bg-secondary text-white fw-bold" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-pen-to-square me-1"></i> Status: Draf Bendahari
-                            </span>
-                        @endif
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
-                    <div class="small text-white-50">
-                        <strong class="text-white">{{ $sesi ? 'Pentadbiran Jawatankuasa Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</strong> &bull; Borang Paparan Penuh Penyata, Perincian Pendapatan, Perbelanjaan &amp; Penyata Bank
-                    </div>
-                </div>
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-file-invoice-dollar me-1"></i> PENYATA KEWANGAN TAHUNAN {{ $tahun }}
+                </span>
+                @if($penyataTahunan->status_keseluruhan === 'LULUS_AUDIT')
+                    <span class="badge bg-white text-success fw-bold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> AUDIT SELESAI DIPERAKUKAN
+                    </span>
+                @elseif($penyataTahunan->status_keseluruhan === 'MENUNGGU_AUDIT')
+                    <span class="badge bg-info text-white fw-bold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-user-check me-1"></i> DALAM SEMAKAN PEMERIKSA KIRA-KIRA
+                    </span>
+                @elseif($penyataTahunan->status_keseluruhan === 'MENUNGGU_PENGERUSI')
+                    <span class="badge bg-warning text-dark fw-bold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-clock me-1"></i> MENUNGGU PENGESAHAN PENGERUSI
+                    </span>
+                @else
+                    <span class="badge bg-secondary text-white fw-bold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-pen-to-square me-1"></i> DRAF BENDAHARI
+                    </span>
+                @endif
             </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <div class="bg-opacity-15 border border-white border-opacity-25 rounded-3 px-3 py-2 text-white">
-                    <div style="font-size: 10.5px; opacity: 0.85;">BAKI 31 DISEMBER {{ $tahun }}</div>
-                    <div class="fw-bold fs-5 lh-1 mt-1">RM {{ number_format($bakiAkhirTahun, 2) }}</div>
-                </div>
+            <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
+            <div class="small text-white-50">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
+                Sesi Semasa: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</strong>
+                &nbsp;&bull;&nbsp; Baki 31 Disember {{ $tahun }}: <strong class="text-white font-monospace">RM {{ number_format($bakiAkhirTahun, 2) }}</strong>
             </div>
         </div>
     </div>
@@ -189,10 +178,18 @@
             </div>
 
             {{-- KAD KPI RINGKASAN UTAMA --}}
-            <div class="row g-2 mb-4 text-center">
+            @php
+                $labelTarikhMulaShow = $tetapanTahun?->labelTarikhPembukaan() ?? ('1 Jan ' . $tahun);
+                $bilBulanVariansShow = (int) ($bulanBankVarians ?? 0);
+                $bilBulanTiadaPenyataShow = (int) ($bulanBankTiadaPenyata ?? 0);
+                $senaraiBulanVariansShow = $senaraiBulanVarians ?? [];
+                $semuaSeimbangShow = ($bilBulanVariansShow === 0 && $bilBulanTiadaPenyataShow === 0);
+                $adaVariansDisShow = ($variansBankDisember !== null && abs($variansBankDisember) >= 0.01);
+            @endphp
+            <div class="row g-2 mb-3 text-center">
                 <div class="col-6 col-md-3">
                     <div class="p-3 rounded-3 border bg-light h-100">
-                        <small class="text-muted text-uppercase fw-semibold d-block" style="font-size: 11px;">Baki Awal (1 Jan)</small>
+                        <small class="text-muted text-uppercase fw-semibold d-block" style="font-size: 11px;">Baki Awal ({{ $labelTarikhMulaShow }})</small>
                         <h5 class="fw-bold text-dark mb-0 mt-1">RM {{ number_format($bakiAwalTahun, 2) }}</h5>
                     </div>
                 </div>
@@ -215,6 +212,114 @@
                             RM {{ number_format($tahunanLebihan, 2) }}
                         </h5>
                     </div>
+                </div>
+            </div>
+
+            {{-- PANEL RINGKASAN IMBANGAN & VARIANS BANK TAHUNAN --}}
+            <div class="rounded-3 border mb-4 overflow-hidden" style="border-color: {{ $bilBulanVariansShow > 0 ? '#fecaca' : ($semuaSeimbangShow ? '#bbf7d0' : '#fde68a') }} !important; background-color: {{ $bilBulanVariansShow > 0 ? '#fff9f9' : ($semuaSeimbangShow ? '#f8fdf9' : '#fffdf5') }};">
+                <div class="px-3 py-2.5 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2" style="background-color: rgba(255,255,255,0.75);">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="fw-bold text-dark text-uppercase" style="font-size: 11.5px; letter-spacing: 0.04em;">
+                            <i class="fa-solid fa-scale-balanced text-primary me-1"></i> Ringkasan Imbangan &amp; Varians Bank ({{ $tahun }})
+                        </span>
+                        @if($bilBulanVariansShow > 0)
+                            <span class="badge bg-danger text-white" style="font-size: 11px;">
+                                <i class="fa-solid fa-triangle-exclamation me-1"></i>Tidak Seimbang ({{ $bilBulanVariansShow }} Bulan Ada Varians)
+                            </span>
+                        @elseif($bilBulanTiadaPenyataShow > 0)
+                            <span class="badge bg-warning text-dark" style="font-size: 11px;">
+                                <i class="fa-solid fa-clock me-1"></i>Penyata Bank Belum Lengkap ({{ $bilBulanTiadaPenyataShow }} Bulan)
+                            </span>
+                        @else
+                            <span class="badge bg-success text-white" style="font-size: 11px;">
+                                <i class="fa-solid fa-circle-check me-1"></i>Seimbang Sepenuhnya (RM 0.00)
+                            </span>
+                        @endif
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0.5 px-2.5 fw-semibold btn-buka-tab-bank" style="font-size: 11.5px;">
+                        <i class="fa-solid fa-building-columns me-1"></i>Lihat Pecahan 12 Bulan
+                    </button>
+                </div>
+
+                <div class="p-3">
+                    <div class="row g-3 align-items-center" style="font-size: 12.5px;">
+                        <div class="col-12 col-md-4">
+                            <div class="bg-white rounded-3 border p-2.5 h-100">
+                                <div class="text-muted text-uppercase fw-semibold mb-1" style="font-size: 10.5px;">Kedudukan Penutup (31 Dis {{ $tahun }})</div>
+                                <div class="d-flex justify-content-between">
+                                    <span class="text-muted">Baki Buku Bank:</span>
+                                    <strong class="font-monospace text-dark">RM {{ number_format($bakiBankAkhirTahun, 2) }}</strong>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span class="text-muted">Penyata Bank Dis:</span>
+                                    <strong class="font-monospace {{ $bakiPenyataBankDisember !== null ? 'text-dark' : 'text-muted' }}">
+                                        {{ $bakiPenyataBankDisember !== null ? 'RM ' . number_format($bakiPenyataBankDisember, 2) : 'Belum Dimuat Naik' }}
+                                    </strong>
+                                </div>
+                                <div class="d-flex justify-content-between border-top pt-1 mt-1">
+                                    <span class="text-muted">Tunai di Tangan:</span>
+                                    <span class="font-monospace fw-semibold text-dark">RM {{ number_format($bakiTunaiAkhirTahun, 2) }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <div class="bg-white rounded-3 border p-2.5 h-100 d-flex flex-column justify-content-between">
+                                <div class="text-muted text-uppercase fw-semibold mb-1" style="font-size: 10.5px;">Varians Bank Penutup (31 Dis)</div>
+                                @if($variansBankDisember === null)
+                                    <div class="fw-bold text-warning-emphasis fs-6">Belum Disemak</div>
+                                    <div class="text-muted" style="font-size: 11px;">Penyata bank bulan Disember belum dimuat naik.</div>
+                                @elseif(!$adaVariansDisShow)
+                                    <div class="fw-bold text-success fs-6 font-monospace">
+                                        <i class="fa-solid fa-circle-check me-1"></i>RM 0.00 (Seimbang)
+                                    </div>
+                                    <div class="text-muted" style="font-size: 11px;">Baki Buku Bank sepadan 100% dengan Penyata Bank Disember.</div>
+                                @else
+                                    <div class="fw-bold text-danger fs-6 font-monospace">
+                                        <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ $variansBankDisember > 0 ? '+' : '-' }}RM {{ number_format(abs($variansBankDisember), 2) }}
+                                    </div>
+                                    <div class="text-danger" style="font-size: 11px;">Baki Buku Bank berbeza dengan Penyata Bank Disember — sila semak kaedah bayaran atau penyata bank.</div>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <div class="bg-white rounded-3 border p-2.5 h-100">
+                                <div class="text-muted text-uppercase fw-semibold mb-1" style="font-size: 10.5px;">Status Penutupan Bulanan</div>
+                                <div class="d-flex justify-content-between">
+                                    <span class="text-muted">Bulan Aktif Disahkan:</span>
+                                    <strong class="{{ $semuaBulanDisahkan ? 'text-success' : 'text-warning-emphasis' }}">
+                                        {{ $jumlahBulanDisahkan }}/{{ $jumlahBulanAktif ?? 12 }} bln
+                                    </strong>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span class="text-muted">Menunggu Pengesahan:</span>
+                                    <strong class="text-dark">{{ $jumlahBulanMenunggu ?? 0 }} bln</strong>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span class="text-muted">Bulan Berstatus Kuiri:</span>
+                                    <strong class="{{ ($jumlahBulanKuiri ?? 0) > 0 ? 'text-danger' : 'text-success' }}">{{ $jumlahBulanKuiri ?? 0 }} bln</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if(!empty($senaraiBulanVariansShow))
+                        <div class="mt-2.5 pt-2.5 border-top border-danger-subtle">
+                            <div class="fw-semibold text-danger mb-1" style="font-size: 12px;">
+                                <i class="fa-solid fa-circle-info me-1"></i>Perincian Bulan Mempunyai Varians Bank:
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach($senaraiBulanVariansShow as $bv)
+                                    <span class="badge bg-white text-dark border border-danger-subtle fw-normal py-1.5 px-2.5" style="font-size: 11.5px;">
+                                        <strong>{{ $bv['nama'] }}</strong>:
+                                        Buku RM {{ number_format($bv['buku_bank'], 2) }} vs Penyata RM {{ number_format($bv['penyata_bank'], 2) }}
+                                        (<strong class="text-danger">{{ $bv['varians'] > 0 ? '+' : '-' }}RM {{ number_format(abs($bv['varians']), 2) }}</strong>)
+                                    </span>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -286,9 +391,19 @@
                                     <small class="opacity-75" style="font-size: 10.5px;">12 Bulan Penutupan</small>
                                 </div>
                             </div>
-                            <span class="badge bg-primary bg-opacity-25 text-primary fw-bold font-monospace" style="font-size: 11px;">
-                                12 Bln
-                            </span>
+                            @if($bilBulanVariansShow > 0)
+                                <span class="badge bg-danger text-white fw-bold" style="font-size: 10.5px;">
+                                    {{ $bilBulanVariansShow }} Varians
+                                </span>
+                            @elseif($bilBulanTiadaPenyataShow > 0)
+                                <span class="badge bg-warning text-dark fw-bold" style="font-size: 10.5px;">
+                                    {{ $bilBulanTiadaPenyataShow }} Belum
+                                </span>
+                            @else
+                                <span class="badge bg-success bg-opacity-25 text-success fw-bold" style="font-size: 10.5px;">
+                                    Seimbang
+                                </span>
+                            @endif
                         </button>
                     </li>
                 </ul>
@@ -443,7 +558,7 @@
                                 <table class="table table-sm table-bordered bg-white mb-0 align-middle" style="font-size: 13px;">
                                     <tbody>
                                         <tr>
-                                            <td class="ps-3 py-2 text-dark" style="width: 70%;">Baki Tunai &amp; Bank Pada 1 Januari {{ $tahun }}</td>
+                                            <td class="ps-3 py-2 text-dark" style="width: 70%;">Baki Tunai &amp; Bank Pada {{ $labelTarikhMulaShow }}</td>
                                             <td class="text-end pe-3 py-2 font-monospace text-dark">RM {{ number_format($bakiAwalTahun, 2) }}</td>
                                         </tr>
                                         <tr>
@@ -458,6 +573,34 @@
                                             <td class="ps-3 py-2 fw-bold text-dark text-uppercase small">BAKI TUNAI &amp; BANK PADA 31 DISEMBER {{ $tahun }}</td>
                                             <td class="text-end pe-3 py-2 fw-bold text-primary font-monospace" style="font-size: 14.5px;">
                                                 RM {{ number_format($bakiAkhirTahun, 2) }}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="ps-4 py-1.5 text-muted small">↳ Pecahan Tunai di Tangan (31 Disember {{ $tahun }})</td>
+                                            <td class="text-end pe-3 py-1.5 font-monospace text-dark small">RM {{ number_format($bakiTunaiAkhirTahun, 2) }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="ps-4 py-1.5 text-muted small">↳ Pecahan Baki Buku Bank (31 Disember {{ $tahun }})</td>
+                                            <td class="text-end pe-3 py-1.5 font-monospace text-dark small">RM {{ number_format($bakiBankAkhirTahun, 2) }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="ps-4 py-1.5 text-muted small">↳ Baki Penyata Bank Penutup (31 Disember {{ $tahun }})</td>
+                                            <td class="text-end pe-3 py-1.5 font-monospace small {{ $bakiPenyataBankDisember !== null ? 'text-dark fw-semibold' : 'text-muted' }}">
+                                                {{ $bakiPenyataBankDisember !== null ? 'RM ' . number_format($bakiPenyataBankDisember, 2) : 'Belum Dimuat Naik' }}
+                                            </td>
+                                        </tr>
+                                        <tr style="background-color: {{ $variansBankDisember === null ? '#fffbeb' : ($adaVariansDisShow ? '#fef2f2' : '#f0fdf4') }};">
+                                            <td class="ps-4 py-2 fw-semibold small {{ $variansBankDisember === null ? 'text-warning-emphasis' : ($adaVariansDisShow ? 'text-danger' : 'text-success') }}">
+                                                ↳ Status Varians Penutup Bank (Buku Bank &minus; Penyata Bank)
+                                            </td>
+                                            <td class="text-end pe-3 py-2 font-monospace fw-bold small {{ $variansBankDisember === null ? 'text-warning-emphasis' : ($adaVariansDisShow ? 'text-danger' : 'text-success') }}">
+                                                @if($variansBankDisember === null)
+                                                    Belum Disemak
+                                                @elseif(!$adaVariansDisShow)
+                                                    <i class="fa-solid fa-circle-check me-1"></i>RM 0.00 (Seimbang)
+                                                @else
+                                                    <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ $variansBankDisember > 0 ? '+' : '-' }}RM {{ number_format(abs($variansBankDisember), 2) }} (Tidak Seimbang)
+                                                @endif
                                             </td>
                                         </tr>
                                     </tbody>
@@ -715,15 +858,21 @@
                                     @php
                                         $kodBln = sprintf('%04d-%02d', $tahun, $m);
                                         $tb = $senaraiTutupTahun->get($kodBln);
+                                        $isAktifBln = ($m >= ($bulanMula ?? 1));
+                                        $isBankAktifBln = $surau->adakahAkaunBankAktifPadaBulan($kodBln);
                                     @endphp
-                                    <tr>
+                                    <tr class="{{ !$isAktifBln ? 'table-light text-muted opacity-75' : '' }}">
                                         <td class="ps-3 text-muted">{{ $m }}</td>
-                                        <td class="fw-bold text-dark">
+                                        <td class="fw-bold {{ $isAktifBln ? 'text-dark' : 'text-muted' }}">
                                             {{ $namaBulan[$m] }}
                                             <div class="text-muted fw-normal small" style="font-size: 11px;">{{ $kodBln }}</div>
                                         </td>
                                         <td>
-                                            @if($tb && $tb->nama_bank)
+                                            @if(!$isAktifBln)
+                                                <span class="badge bg-light text-secondary border" style="font-size: 10.5px;">Sebelum Mula</span>
+                                            @elseif(!$isBankAktifBln && (!$tb || !$tb->nama_bank))
+                                                <span class="text-muted small">Mod Tunai Sahaja</span>
+                                            @elseif($tb && $tb->nama_bank)
                                                 <div class="fw-semibold text-dark">{{ $tb->nama_bank }}</div>
                                                 <div class="text-muted font-monospace small" style="font-size: 11px;">{{ $tb->no_akaun_bank ?? '-' }}</div>
                                             @elseif($tetapanTahun?->nama_bank)
@@ -734,13 +883,13 @@
                                             @endif
                                         </td>
                                         <td class="text-center">
-                                            {{ $tb?->tarikh_penyata ? $tb->tarikh_penyata->format('d/m/Y') : '-' }}
+                                            {{ $isAktifBln && $tb?->tarikh_penyata ? $tb->tarikh_penyata->format('d/m/Y') : '-' }}
                                         </td>
                                         <td class="text-end font-monospace fw-semibold text-dark">
-                                            {{ $tb && $tb->baki_penyata_bank !== null ? number_format($tb->baki_penyata_bank, 2) : '-' }}
+                                            {{ $isAktifBln && $tb && $tb->baki_penyata_bank !== null ? number_format($tb->baki_penyata_bank, 2) : '-' }}
                                         </td>
                                         <td class="text-end font-monospace text-primary fw-bold">
-                                            @if($tb && $tb->baki_akhir_buku !== null)
+                                            @if($isAktifBln && $tb && $tb->baki_akhir_buku !== null)
                                                 @php
                                                     $bakiBankPaparan = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
                                                     $bakiTunaiPaparan = (float) ($tb->baki_akhir_tunai ?? 0.0);
@@ -752,29 +901,39 @@
                                             @endif
                                         </td>
                                         <td class="text-center">
-                                            @if($tb && $tb->baki_penyata_bank !== null)
+                                            @if(!$isAktifBln)
+                                                <span class="text-muted small">-</span>
+                                            @elseif($tb && $tb->baki_penyata_bank !== null)
                                                 @php
                                                     $bakiBankSemak = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
-                                                    $selisih = round(abs($bakiBankSemak - (float)$tb->baki_penyata_bank), 2);
+                                                    $variansSigned = round($bakiBankSemak - (float) $tb->baki_penyata_bank, 2);
                                                 @endphp
-                                                @if($selisih == 0)
+                                                @if(abs($variansSigned) < 0.01)
                                                     <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle font-sans-serif" style="font-size: 11px;">
-                                                        <i class="fa-solid fa-check me-1"></i>Seimbang
+                                                        <i class="fa-solid fa-check me-1"></i>Seimbang (RM 0.00)
                                                     </span>
                                                 @else
                                                     <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle font-sans-serif" style="font-size: 11px;">
-                                                        <i class="fa-solid fa-triangle-exclamation me-1"></i>Beza: RM {{ number_format($selisih, 2) }}
+                                                        <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ $variansSigned > 0 ? '+' : '-' }}RM {{ number_format(abs($variansSigned), 2) }}
                                                     </span>
                                                 @endif
+                                            @elseif(!$isBankAktifBln)
+                                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle font-sans-serif" style="font-size: 11px;">
+                                                    <i class="fa-solid fa-coins me-1"></i>Tunai Sahaja
+                                                </span>
                                             @else
                                                 <span class="badge bg-light text-muted border font-sans-serif" style="font-size: 11px;">Tiada Rekod</span>
                                             @endif
                                         </td>
                                         <td class="text-center pe-3">
-                                            @if($tb && $tb->fail_penyata_bank_path)
+                                            @if(!$isAktifBln)
+                                                <span class="text-muted small">-</span>
+                                            @elseif($tb && $tb->fail_penyata_bank_path)
                                                 <a href="{{ asset('storage/' . $tb->fail_penyata_bank_path) }}" target="_blank" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size: 11.5px;">
                                                     <i class="fa-solid fa-file-pdf me-1"></i> Fail Penyata
                                                 </a>
+                                            @elseif(!$isBankAktifBln)
+                                                <span class="text-muted small">Dikecualikan</span>
                                             @else
                                                 <span class="text-muted small">Tiada Fail</span>
                                             @endif
@@ -905,4 +1064,18 @@
     </div>
 
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.btn-buka-tab-bank').forEach((btn) => {
+        btn.addEventListener('click', function () {
+            const tabBtn = document.getElementById('tab-penyata-bank-btn');
+            if (tabBtn && window.bootstrap) {
+                bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+                document.getElementById('penyataTabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    });
+});
+</script>
 @endsection

@@ -32,15 +32,9 @@ class ProfileController extends Controller
             'no_telefon_bimbit'   => ['required', 'string', 'max:30'],
             'no_telefon_pejabat'  => ['nullable', 'string', 'max:30'],
             'sambungan'           => ['nullable', 'string', 'max:20'],
-            'jawatan'             => ['required', 'string', 'max:255'],
-            'gred'                => ['nullable', 'string', 'max:50'],
-            'skim_perkhidmatan'   => ['nullable', 'string', 'max:255'],
-            'status_perkhidmatan' => ['required', Rule::in(['TETAP', 'KONTRAK', 'SAMBILAN', 'LAIN_LAIN'])],
         ], [
-            'name.required'                => 'Nama penuh wajib diisi.',
-            'no_telefon_bimbit.required'   => 'No. telefon bimbit wajib diisi.',
-            'jawatan.required'             => 'Jawatan wajib diisi.',
-            'status_perkhidmatan.required' => 'Status perkhidmatan wajib dipilih.',
+            'name.required'              => 'Nama penuh wajib diisi.',
+            'no_telefon_bimbit.required' => 'No. telefon bimbit wajib diisi.',
         ]);
 
         // Perubahan direkod secara automatik oleh LogsActivity pada model User

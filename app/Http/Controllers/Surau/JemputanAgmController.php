@@ -10,11 +10,13 @@ use App\Models\SurauAgmJemputan;
 use App\Models\SurauAgmMesyuarat;
 use App\Models\SurauCommittee;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -28,8 +30,44 @@ class JemputanAgmController extends Controller
         $surau = $this->authorizeMesyuarat($mesyuarat);
         $mesyuarat->load(['sesi', 'jemputan']);
         $rujukanAjk = $mesyuarat->rujukanAjkMesyuarat();
+        $teksWhatsapp = $mesyuarat->teksJemputanWhatsapp();
+        $pautanQr = $mesyuarat->pautanKehadiranAwam();
 
-        return view('surau.agm.jemputan', compact('surau', 'mesyuarat', 'rujukanAjk'));
+        return view('surau.agm.jemputan', compact('surau', 'mesyuarat', 'rujukanAjk', 'teksWhatsapp', 'pautanQr'));
+    }
+
+    /**
+     * Jana Surat Panggilan Mesyuarat Agung Tahunan Umum (PDF) untuk edaran kepada penduduk / ahli kariah.
+     */
+    public function suratUmum(SurauAgmMesyuarat $mesyuarat)
+    {
+        $surau = $this->authorizeMesyuarat($mesyuarat);
+        $mesyuarat->load(['sesi.surau.masjid', 'sesi.surau.user']);
+        $sesi = $mesyuarat->sesi;
+
+        $qrTerbuka = $mesyuarat->adalahPendaftaranQrTerbuka();
+        $pautanQr = $mesyuarat->pautanKehadiranAwam();
+        $qrDataUri = $qrTerbuka ? $mesyuarat->janaQrSvgDataUri(180) : null;
+
+        $penandatanganNama = $surau->user?->name ?: 'Setiausaha Surau';
+        $penandatanganJawatan = 'Setiausaha (b.p. Pengerusi)';
+
+        $pdf = Pdf::loadView('pdf.surat-panggilan-agm-umum', [
+            'surau'                => $surau,
+            'sesi'                 => $sesi,
+            'mesyuarat'            => $mesyuarat,
+            'agendaList'           => $mesyuarat->agendaCadangan(),
+            'tarikhNotis'          => now()->locale('ms')->translatedFormat('j F Y'),
+            'qrTerbuka'            => $qrTerbuka,
+            'pautanQr'             => $pautanQr,
+            'qrDataUri'            => $qrDataUri,
+            'penandatanganNama'    => $penandatanganNama,
+            'penandatanganJawatan' => $penandatanganJawatan,
+        ])->setPaper('a4', 'portrait');
+
+        $namaFail = 'Notis-Panggilan-AGM-Bil-' . $mesyuarat->bilangan . '-' . $mesyuarat->tahun . '-' . Str::slug($surau->nama_surau) . '.pdf';
+
+        return $pdf->stream($namaFail);
     }
 
     public function store(Request $request, SurauAgmMesyuarat $mesyuarat)

@@ -293,12 +293,12 @@
                 </li>
             @endif
 
-            @if($isAdmin || $isJawi || $isMasjid || $isSurau || $isBendahari || $isPengerusi || $isPemeriksa)
+            @if($isJawi || $isMasjid || $isSurau || $isBendahari || $isPengerusi || $isPemeriksa)
                 @php
                     $laporanAktif = $isRoute('laporan.*');
                     $bahagianAktif = strtolower((string) request('bahagian', ''));
                     $subLaporan = match (true) {
-                        $isAdmin || $isJawi => [
+                        $isJawi => [
                             ['label' => 'Permohonan Surau', 'bahagian' => 'permohonan', 'ikon' => 'fa-file-signature'],
                             ['label' => 'AGM & Tauliah AJK', 'bahagian' => 'agm', 'ikon' => 'fa-people-roof'],
                         ],

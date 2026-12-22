@@ -336,27 +336,54 @@ class AuditKewanganV2Controller extends Controller
         $bakiTunaiAkhirTahun = $pecahanAkhirTahun['akhir_tunai'];
         $bakiBankAkhirTahun = $pecahanAkhirTahun['akhir_bank'];
 
+        $namaBulanMs = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Mac', 4 => 'April',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Julai', 8 => 'Ogos',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Disember',
+        ];
         $tutupByKod = $senaraiTutupBulan->keyBy('bulan_tahun');
         $bulanDisahkanAktif = 0;
         $bulanBankVarians = 0;
+        $bulanBankTiadaPenyata = 0;
+        $senaraiBulanVarians = [];
         for ($m = $bulanMula; $m <= 12; $m++) {
             $kod = sprintf('%04d-%02d', $tahun, $m);
             $tb = $tutupByKod->get($kod);
+            $bankAktifBln = $surau->adakahAkaunBankAktifPadaBulan($kod);
+
             if ($tb && $tb->status === 'DISAHKAN') {
                 $bulanDisahkanAktif++;
             }
             if ($tb && $tb->baki_penyata_bank !== null) {
                 $bakiBankBulanIni = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
-                if (abs($bakiBankBulanIni - (float) $tb->baki_penyata_bank) >= 0.01) {
+                $variansBln = round($bakiBankBulanIni - (float) $tb->baki_penyata_bank, 2);
+                if (abs($variansBln) >= 0.01) {
                     $bulanBankVarians++;
+                    $senaraiBulanVarians[] = [
+                        'kod' => $kod,
+                        'nama' => $namaBulanMs[$m] . ' ' . $tahun,
+                        'buku_bank' => $bakiBankBulanIni,
+                        'penyata_bank' => (float) $tb->baki_penyata_bank,
+                        'varians' => $variansBln,
+                    ];
                 }
+            } elseif ($bankAktifBln) {
+                $bulanBankTiadaPenyata++;
             }
         }
+
+        $tbDisember = $tutupByKod->get(sprintf('%04d-12', $tahun));
+        $bakiPenyataBankDisember = $tbDisember?->baki_penyata_bank;
+        $variansBankDisember = $bakiPenyataBankDisember !== null
+            ? round($bakiBankAkhirTahun - (float) $bakiPenyataBankDisember, 2)
+            : null;
 
         $statistikAudit = [
             'bulan_aktif_disahkan' => $bulanDisahkanAktif,
             'jumlah_bulan_aktif' => $jumlahBulanAktif,
             'bulan_bank_varians' => $bulanBankVarians,
+            'bulan_bank_tiada_penyata' => $bulanBankTiadaPenyata,
+            'senarai_bulan_varians' => $senaraiBulanVarians,
             'pendapatan_jumlah' => $transaksiPendapatan->count(),
             'pendapatan_tiada_lampiran' => $transaksiPendapatan->filter(fn ($t) => empty($t->fail_resit_path))->count(),
             'perbelanjaan_jumlah' => $transaksiPerbelanjaan->count(),
@@ -398,6 +425,8 @@ class AuditKewanganV2Controller extends Controller
             'bakiAkhirBuku',
             'bakiTunaiAkhirTahun',
             'bakiBankAkhirTahun',
+            'bakiPenyataBankDisember',
+            'variansBankDisember',
             'pendapatanByKategori',
             'perbelanjaanByKategori',
             'transaksiPendapatanGrouped',

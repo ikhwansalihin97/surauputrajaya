@@ -117,63 +117,72 @@
     @endphp
 
     {{-- ── 1. HERO WELCOME CARD PEMERIKSA KIRA-KIRA ── --}}
-    <div class="hero-welcome-card p-4 mb-4 shadow-sm">
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div>
-                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                    <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
-                        <i class="fa-solid fa-scale-balanced me-1"></i> DASHBOARD PEMERIKSA KIRA-KIRA
-                    </span>
-                    <span class="badge bg-white text-dark fw-bold" style="font-size: 0.72rem;">
-                        <i class="fa-solid fa-user-check me-1 text-primary"></i>
-                        {{ $slotSaya === 'PEMERIKSA_1' ? 'Pemeriksa Kira-Kira 1' : 'Pemeriksa Kira-Kira 2' }}
-                    </span>
-                    <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem;">
-                        Tahun {{ $tahunAudit }}
-                    </span>
-                    @if($jumlahTindakanPemeriksa > 0)
-                        <a href="#widgetTindakanPautanPemeriksa"
-                           id="btnHeroTindakanPemeriksa"
-                           class="badge bg-danger text-white fw-bold text-decoration-none shadow-sm"
-                           style="font-size: 0.72rem; cursor: pointer;"
-                           title="Klik untuk lihat senarai tindakan segera">
-                            <i class="fa-solid fa-bell me-1"></i> {{ $jumlahTindakanPemeriksa }} TINDAKAN SEGERA
-                        </a>
-                    @else
-                        <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 fw-semibold" style="font-size: 0.72rem;">
-                            <i class="fa-solid fa-circle-check me-1"></i> Tiada Tindakan Tertunggak
-                        </span>
-                    @endif
-                </div>
-                <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
-                <div class="small text-white-50">
-                    Sesi Semasa: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</strong>
-                    &nbsp;&bull;&nbsp; Baki Buku Tunai ({{ $tahunAudit }}):
-                    <strong class="text-white font-monospace">RM {{ number_format($bakiSemasa, 2) }}</strong>
-                </div>
-            </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-                @if($tahunPilihanList->count() > 1)
-                    <form action="{{ route('pemeriksa.dashboard') }}" method="GET" class="m-0">
-                        <select name="tahun" class="form-select form-select-sm fw-semibold shadow-sm rounded-3" onchange="this.form.submit()">
-                            @foreach($tahunPilihanList as $thnOpt)
-                                <option value="{{ $thnOpt }}" {{ (int) $thnOpt === (int) $tahunAudit ? 'selected' : '' }}>
-                                    Tahun Kewangan {{ $thnOpt }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </form>
-                @endif
-                <a href="{{ route('pemeriksa.audit_v2.show', $tahunAudit) }}" class="btn btn-light btn-sm fw-bold px-3 py-2 rounded-3 shadow-sm" style="color: #0f766e;">
-                    <i class="fa-solid fa-magnifying-glass me-1"></i> Ruang Audit {{ $tahunAudit }}
-                </a>
-                @if($penyataAktif && $penyataAktif->sudahLengkapDiaudit())
-                    <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunAudit]) }}" target="_blank" class="btn btn-hero-glass-dash btn-sm fw-semibold px-3 py-2 rounded-3">
-                        <i class="fa-solid fa-file-pdf me-1"></i> Penyata PDF
+    <div class="hero-welcome-card p-4 mb-3 shadow-sm">
+        <div class="position-relative">
+            <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-scale-balanced me-1"></i> DASHBOARD PEMERIKSA KIRA-KIRA
+                </span>
+                <span class="badge bg-white text-dark fw-bold" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-user-check me-1 text-primary"></i>
+                    {{ $slotSaya === 'PEMERIKSA_1' ? 'PEMERIKSA KIRA-KIRA 1' : 'PEMERIKSA KIRA-KIRA 2' }}
+                </span>
+                @if($jumlahTindakanPemeriksa > 0)
+                    <a href="#widgetTindakanPautanPemeriksa"
+                       id="btnHeroTindakanPemeriksa"
+                       class="badge bg-danger text-white fw-bold text-decoration-none shadow-sm"
+                       style="font-size: 0.72rem; cursor: pointer;"
+                       title="Klik untuk lihat senarai tindakan segera">
+                        <i class="fa-solid fa-bell me-1"></i> {{ $jumlahTindakanPemeriksa }} TINDAKAN SEGERA
                     </a>
+                @else
+                    <span class="badge bg-success bg-opacity-25 text-white border border-success border-opacity-50 fw-semibold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> Tiada Tindakan Tertunggak
+                    </span>
                 @endif
             </div>
+            <h4 class="fw-bold text-white mb-1">{{ $surau->nama_surau }}</h4>
+            <div class="text-white-50 small">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
+                Sesi Semasa: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Aktif' }}</strong>
+                &nbsp;&bull;&nbsp; Tahun Audit: <strong class="text-white">{{ $tahunAudit }}</strong>
+                &nbsp;&bull;&nbsp; Baki Buku Tunai:
+                <strong class="text-white font-monospace">RM {{ number_format($bakiSemasa, 2) }}</strong>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── BAR TINDAKAN PANTAS PEMERIKSA KIRA-KIRA ── --}}
+    <div class="page-action-bar mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="small fw-semibold text-muted">
+                <i class="fa-solid fa-bolt text-primary me-1.5"></i> Tindakan Pantas Audit
+            </span>
+            @if($tahunPilihanList->count() > 1)
+                <form action="{{ route('pemeriksa.dashboard') }}" method="GET" class="m-0">
+                    <select name="tahun" class="form-select form-select-sm fw-semibold" style="border-radius: 0.5rem;" onchange="this.form.submit()">
+                        @foreach($tahunPilihanList as $thnOpt)
+                            <option value="{{ $thnOpt }}" {{ (int) $thnOpt === (int) $tahunAudit ? 'selected' : '' }}>
+                                Tahun Kewangan {{ $thnOpt }}
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('pemeriksa.audit_v2.show', $tahunAudit) }}" class="btn btn-primary btn-sm fw-bold px-3 py-1.5 shadow-sm">
+                <i class="fa-solid fa-magnifying-glass me-1"></i> Ruang Audit {{ $tahunAudit }}
+            </a>
+            @if($penyataAktif && $penyataAktif->sudahLengkapDiaudit())
+                <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunAudit]) }}" target="_blank" class="btn btn-outline-danger btn-sm fw-semibold px-3 py-1.5">
+                    <i class="fa-solid fa-file-pdf me-1"></i> Penyata PDF
+                </a>
+            @endif
         </div>
     </div>
 

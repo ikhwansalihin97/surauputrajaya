@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Surau;
 use App\Models\SurauAgmKehadiran;
 use App\Models\SurauAgmMesyuarat;
+use App\Services\AgmKehadiranImportService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -33,7 +36,177 @@ class KehadiranAgmController extends Controller
         $ajkPenajaSemua = $rujukanAjk['calon'];
         $ajkPenajaBelumHadir = $this->tapisCalonBelumHadir($ajkPenajaSemua, $mesyuarat);
 
-        return view('surau.agm.kehadiran', compact('surau', 'mesyuarat', 'jemputanBelumHadir', 'rujukanAjk', 'ajkPenajaSemua', 'ajkPenajaBelumHadir'));
+        $qrTerbuka = $mesyuarat->adalahPendaftaranQrTerbuka();
+        $pautanQr = $mesyuarat->pautanKehadiranAwam();
+        $qrDataUri = $mesyuarat->janaQrSvgDataUri(180);
+
+        return view('surau.agm.kehadiran', compact(
+            'surau',
+            'mesyuarat',
+            'jemputanBelumHadir',
+            'rujukanAjk',
+            'ajkPenajaSemua',
+            'ajkPenajaBelumHadir',
+            'qrTerbuka',
+            'pautanQr',
+            'qrDataUri'
+        ));
+    }
+
+    /** Buka atau tutup pendaftaran kehadiran melalui Kod QR / pautan awam */
+    public function toggleQr(SurauAgmMesyuarat $mesyuarat)
+    {
+        $surau = $this->authorizeMesyuarat($mesyuarat);
+
+        if ($mesyuarat->dikunciPengesahan()) {
+            return redirect()->route('surau.agm.kehadiran.index', $mesyuarat)
+                ->with('error', 'Pendaftaran kehadiran QR tidak boleh dibuka kerana mesyuarat ini telah dikunci untuk pengesahan JAWI.');
+        }
+
+        $mesyuarat->pastikanTokenKehadiran();
+        $statusBaharu = !(bool) ($mesyuarat->kehadiran_qr_aktif ?? true);
+        $mesyuarat->update(['kehadiran_qr_aktif' => $statusBaharu]);
+
+        $this->log($surau, $mesyuarat, $statusBaharu ? 'Pendaftaran kehadiran QR dibuka' : 'Pendaftaran kehadiran QR ditutup');
+
+        return redirect()->route('surau.agm.kehadiran.index', $mesyuarat)
+            ->with('success', $statusBaharu
+                ? 'Pendaftaran kehadiran melalui Kod QR / pautan awam kini DIBUKA.'
+                : 'Pendaftaran kehadiran melalui Kod QR / pautan awam telah DITUTUP.');
+    }
+
+    /** Jana Poster Kod QR Kehadiran (PDF A4) sedia cetak untuk pintu surau / papan kenyataan */
+    public function posterQr(SurauAgmMesyuarat $mesyuarat)
+    {
+        $surau = $this->authorizeMesyuarat($mesyuarat);
+        $mesyuarat->load('sesi.surau');
+
+        $pautanQr = $mesyuarat->pautanKehadiranAwam();
+        $qrDataUri = $mesyuarat->janaQrSvgDataUri(300);
+
+        $pdf = Pdf::loadView('pdf.poster-qr-kehadiran-agm', [
+            'surau'     => $surau,
+            'mesyuarat' => $mesyuarat,
+            'pautanQr'  => $pautanQr,
+            'qrDataUri' => $qrDataUri,
+        ])->setPaper('a4', 'portrait');
+
+        $namaFail = 'Poster-QR-Kehadiran-AGM-Bil-' . $mesyuarat->bilangan . '-' . $mesyuarat->tahun . '-' . Str::slug($surau->nama_surau) . '.pdf';
+
+        return $pdf->stream($namaFail);
+    }
+
+    /** Import maklumat kehadiran secara pukal daripada fail Excel (.xlsx) atau CSV (termasuk eksport Google Form) */
+    public function importFail(Request $request, SurauAgmMesyuarat $mesyuarat, AgmKehadiranImportService $importer)
+    {
+        $surau = $this->authorizeMesyuarat($mesyuarat);
+
+        $request->validate([
+            'fail_kehadiran' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:2048'],
+        ], [
+            'fail_kehadiran.required' => 'Sila pilih fail Excel (.xlsx) atau CSV (.csv) untuk dimuat naik.',
+            'fail_kehadiran.mimes'    => 'Format fail mestilah Excel (.xlsx) atau CSV (.csv) sahaja.',
+            'fail_kehadiran.max'      => 'Saiz fail tidak boleh melebihi 2MB.',
+        ]);
+
+        $fail = $request->file('fail_kehadiran');
+        $ext = strtolower((string) $fail->getClientOriginalExtension());
+
+        try {
+            $hasil = $importer->bacaFail($fail->getRealPath(), $ext);
+        } catch (\Throwable $e) {
+            return redirect()->route('surau.agm.kehadiran.index', $mesyuarat)
+                ->with('error', $e->getMessage());
+        }
+
+        if (empty($hasil['rekod'])) {
+            return redirect()->route('surau.agm.kehadiran.index', $mesyuarat)
+                ->with('error', 'Tiada baris nama hadirin yang sah ditemui dalam fail yang dimuat naik.');
+        }
+
+        $mesyuarat->load(['kehadiran', 'jemputan']);
+        $emelSedia = $mesyuarat->kehadiran->pluck('email')
+            ->filter()
+            ->map(fn ($e) => strtolower(trim((string) $e)))
+            ->all();
+        $namaSedia = $mesyuarat->kehadiran->pluck('nama')
+            ->filter()
+            ->map(fn ($n) => mb_strtolower(trim((string) $n)))
+            ->all();
+        $jemputanByEmel = $mesyuarat->jemputan->keyBy(fn ($j) => strtolower(trim((string) $j->email)));
+
+        $ditambah = 0;
+        $dilangkauDuplikasi = 0;
+
+        DB::transaction(function () use ($mesyuarat, $hasil, &$emelSedia, &$namaSedia, $jemputanByEmel, &$ditambah, &$dilangkauDuplikasi) {
+            foreach ($hasil['rekod'] as $row) {
+                $nama = $row['nama'];
+                $namaLower = mb_strtolower($nama);
+                $emel = $row['email'];
+
+                if ($emel !== null && in_array($emel, $emelSedia, true)) {
+                    $dilangkauDuplikasi++;
+                    continue;
+                }
+                if ($emel === null && in_array($namaLower, $namaSedia, true)) {
+                    $dilangkauDuplikasi++;
+                    continue;
+                }
+
+                $mesyuarat->kehadiran()->create([
+                    'agm_jemputan_id' => $emel ? ($jemputanByEmel->get($emel)?->id) : null,
+                    'nama'            => $nama,
+                    'email'           => $emel,
+                    'created_by'      => Auth::id(),
+                ]);
+
+                if ($emel !== null) {
+                    $emelSedia[] = $emel;
+                }
+                $namaSedia[] = $namaLower;
+                $ditambah++;
+            }
+        });
+
+        $this->log($surau, $mesyuarat, "{$ditambah} kehadiran diimport daripada fail " . strtoupper($ext));
+
+        $nota = [];
+        if ($dilangkauDuplikasi > 0) {
+            $nota[] = "{$dilangkauDuplikasi} bertindih/sedia ada dilangkau";
+        }
+        if ($hasil['dilangkau_kosong'] > 0) {
+            $nota[] = "{$hasil['dilangkau_kosong']} baris tanpa nama dilangkau";
+        }
+        if ($hasil['emel_tidak_sah'] > 0) {
+            $nota[] = "{$hasil['emel_tidak_sah']} format e-mel tidak sah dikosongkan";
+        }
+        $tambahan = !empty($nota) ? ' (' . implode('; ', $nota) . ').' : '.';
+
+        return redirect()->route('surau.agm.kehadiran.index', $mesyuarat)->with(
+            $ditambah > 0 ? 'success' : 'error',
+            $ditambah > 0
+                ? "{$ditambah} rekod kehadiran berjaya diimport{$tambahan}"
+                : "Tiada rekod baharu ditambah{$tambahan}"
+        );
+    }
+
+    /** Muat turun templat Excel (.xlsx) atau CSV bagi import kehadiran AGM */
+    public function muatTurunTemplat(SurauAgmMesyuarat $mesyuarat, string $format, AgmKehadiranImportService $importer)
+    {
+        $this->authorizeMesyuarat($mesyuarat);
+        $prefix = "Templat-Kehadiran-AGM-Bil-{$mesyuarat->bilangan}-{$mesyuarat->tahun}";
+
+        if ($format === 'csv') {
+            return response($importer->janaTemplatCsv(), 200, [
+                'Content-Type'        => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => "attachment; filename=\"{$prefix}.csv\"",
+            ]);
+        }
+
+        return response($importer->janaTemplatXlsx($mesyuarat), 200, [
+            'Content-Type'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => "attachment; filename=\"{$prefix}.xlsx\"",
+        ]);
     }
 
     /** Tambah kehadiran secara manual */

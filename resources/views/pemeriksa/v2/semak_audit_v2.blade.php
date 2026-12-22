@@ -5,50 +5,39 @@
 
     @include('surau._pemilih')
 
-    {{-- ── 1. HERO HEADER (STANDARD SEPERTI MODUL KEWANGAN V2) ── --}}
+    {{-- ── 1. HERO HEADER KORPORAT ── --}}
     <div class="hero-welcome-card p-4 mb-3 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div class="d-flex align-items-center">
-                <div class="rounded-3 p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm"
-                     style="width: 52px; height: 52px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.28);">
-                    <i class="fa-solid fa-clipboard-check fa-lg"></i>
-                </div>
-                <div>
-                    <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                        <span class="badge bg-white bg-opacity-25 text-white" style="font-size:0.70rem; letter-spacing:0.05em;">
-                            MODUL KEWANGAN &bull; PENGAUDITAN PEMERIKSA KIRA-KIRA {{ $pemeriksaNo }}
-                        </span>
-                        @php
-                            $statusSaya = $pemeriksaNo === 1 ? $penyata->status_pemeriksa_1 : $penyata->status_pemeriksa_2;
-                        @endphp
-                        @if($statusSaya === 'DIPERAKUKAN')
-                            <span class="badge bg-white text-success fw-bold" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-check-circle me-1"></i> Telah Anda Perakukan
-                            </span>
-                        @elseif($statusSaya === 'KUIRI')
-                            <span class="badge bg-danger text-white fw-bold" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-circle-exclamation me-1"></i> Ada Kuiri Audit Anda
-                            </span>
-                        @else
-                            <span class="badge bg-warning text-dark fw-bold" style="font-size:0.70rem;">
-                                <i class="fa-solid fa-clock me-1"></i> Menunggu Semakan &amp; Perakuan Anda
-                            </span>
-                        @endif
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
-                    <div class="small text-white-50">
-                        <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</strong> &bull; Pengauditan Penyata Pendapatan &amp; Perbelanjaan Tahunan {{ $tahun }}
-                    </div>
-                </div>
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-clipboard-check me-1"></i> PENGAUDITAN PEMERIKSA KIRA-KIRA {{ $pemeriksaNo }} ({{ $tahun }})
+                </span>
+                @php
+                    $statusSaya = $pemeriksaNo === 1 ? $penyata->status_pemeriksa_1 : $penyata->status_pemeriksa_2;
+                @endphp
+                @if($statusSaya === 'DIPERAKUKAN')
+                    <span class="badge bg-white text-success fw-bold" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-circle-check me-1"></i> TELAH ANDA PERAKUKAN
+                    </span>
+                @elseif($statusSaya === 'KUIRI')
+                    <span class="badge bg-danger text-white fw-bold shadow-sm" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-circle-exclamation me-1"></i> ADA KUIRI AUDIT ANDA
+                    </span>
+                @else
+                    <span class="badge bg-warning text-dark fw-bold shadow-sm" style="font-size: 0.72rem;">
+                        <i class="fa-solid fa-clock me-1"></i> MENUNGGU SEMAKAN &amp; PERAKUAN ANDA
+                    </span>
+                @endif
             </div>
-
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <div class="border border-white border-opacity-25 rounded-3 px-3 py-2 text-white" style="background: rgba(255, 255, 255, 0.15);">
-                    <div style="font-size: 10.5px; opacity: 0.85;">BAKI BUKU TUNAI SEMASA</div>
-                    <div class="fw-bold fs-5 lh-1 mt-1">RM {{ number_format($bakiAkhirBuku, 2) }}</div>
-                </div>
+            <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
+            <div class="small text-white-50">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
+                Sesi Semasa: <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</strong>
+                &nbsp;&bull;&nbsp; Baki Buku Tunai Semasa: <strong class="text-white font-monospace">RM {{ number_format($bakiAkhirBuku, 2) }}</strong>
             </div>
         </div>
     </div>
@@ -152,6 +141,16 @@
         </div>
     @endif
 
+    {{-- ── 2B. BAR ALIRAN PROSES 4 PERINGKAT & PANDUAN 3 LANGKAH PEMERIKSA KIRA-KIRA ── --}}
+    @include('layouts.partials.panduan-penyata-tahunan', [
+        'perananPanduan' => 'pemeriksa',
+        'penyata' => $penyata,
+        'tahun' => $tahun,
+        'pemeriksaNo' => $pemeriksaNo,
+        'bolehTindakan' => !empty($bolehTindakanAudit) && $statusSaya !== 'DIPERAKUKAN',
+        'bilBulanVarians' => (int) ($statistikAudit['bulan_bank_varians'] ?? 0),
+    ])
+
     {{-- KERTAS LEMBARAN PENYATA RASMI (MENYERUPAI DOKUMEN PDF DALAM BENTUK FORM) --}}
     <div class="card border-0 shadow rounded-4 mb-4" style="background-color: #ffffff;">
         <div class="card-body p-4 p-md-5">
@@ -204,39 +203,63 @@
                 </div>
             </div>
 
-            {{-- RINGKASAN SEMAKAN & PENGECUALIAN AUDIT --}}
+            {{-- RINGKASAN SEMAKAN & KESEIMBANGAN AUDIT --}}
             @if(!empty($statistikAudit))
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 mb-4 rounded-3 border bg-light-subtle small">
-                    <div class="d-flex flex-wrap align-items-center gap-3">
-                        <span>
-                            <i class="fa-regular fa-calendar-check text-primary me-1"></i>
-                            Pengesahan Bulanan: <strong>{{ $statistikAudit['bulan_aktif_disahkan'] }}/{{ $statistikAudit['jumlah_bulan_aktif'] }} bln</strong>
-                        </span>
-                        <span>
-                            <i class="fa-solid fa-receipt text-success me-1"></i>
-                            Pendapatan tanpa lampiran:
-                            <strong class="{{ $statistikAudit['pendapatan_tiada_lampiran'] > 0 ? 'text-warning-emphasis' : 'text-success' }}">
-                                {{ $statistikAudit['pendapatan_tiada_lampiran'] }}/{{ $statistikAudit['pendapatan_jumlah'] }}
-                            </strong>
-                        </span>
-                        <span>
-                            <i class="fa-solid fa-file-invoice text-danger me-1"></i>
-                            Perbelanjaan tanpa lampiran:
-                            <strong class="{{ $statistikAudit['perbelanjaan_tiada_lampiran'] > 0 ? 'text-danger' : 'text-success' }}">
-                                {{ $statistikAudit['perbelanjaan_tiada_lampiran'] }}/{{ $statistikAudit['perbelanjaan_jumlah'] }}
-                            </strong>
-                        </span>
-                        <span>
-                            <i class="fa-solid fa-building-columns text-primary me-1"></i>
-                            Varians Bank:
-                            @if($statistikAudit['bulan_bank_varians'] > 0)
-                                <strong class="text-danger">{{ $statistikAudit['bulan_bank_varians'] }} bln ada perbezaan</strong>
-                            @else
-                                <strong class="text-success">Seimbang</strong>
-                            @endif
-                        </span>
+                @php
+                    $bilVariansAudit = (int) ($statistikAudit['bulan_bank_varians'] ?? 0);
+                    $bilTiadaPenyataAudit = (int) ($statistikAudit['bulan_bank_tiada_penyata'] ?? 0);
+                    $senaraiVariansAudit = $statistikAudit['senarai_bulan_varians'] ?? [];
+                    $adaVariansDisAudit = ($variansBankDisember !== null && abs($variansBankDisember) >= 0.01);
+                @endphp
+                <div class="rounded-3 border mb-4 overflow-hidden small" style="border-color: {{ $bilVariansAudit > 0 ? '#fecaca' : ($bilTiadaPenyataAudit > 0 ? '#fde68a' : '#bbf7d0') }} !important; background-color: {{ $bilVariansAudit > 0 ? '#fff9f9' : ($bilTiadaPenyataAudit > 0 ? '#fffdf5' : '#f8fdf9') }};">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom" style="background-color: rgba(255,255,255,0.75);">
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <span>
+                                <i class="fa-regular fa-calendar-check text-primary me-1"></i>
+                                Pengesahan Bulanan: <strong>{{ $statistikAudit['bulan_aktif_disahkan'] }}/{{ $statistikAudit['jumlah_bulan_aktif'] }} bln</strong>
+                            </span>
+                            <span>
+                                <i class="fa-solid fa-receipt text-success me-1"></i>
+                                Pendapatan tanpa lampiran:
+                                <strong class="{{ $statistikAudit['pendapatan_tiada_lampiran'] > 0 ? 'text-warning-emphasis' : 'text-success' }}">
+                                    {{ $statistikAudit['pendapatan_tiada_lampiran'] }}/{{ $statistikAudit['pendapatan_jumlah'] }}
+                                </strong>
+                            </span>
+                            <span>
+                                <i class="fa-solid fa-file-invoice text-danger me-1"></i>
+                                Perbelanjaan tanpa lampiran:
+                                <strong class="{{ $statistikAudit['perbelanjaan_tiada_lampiran'] > 0 ? 'text-danger' : 'text-success' }}">
+                                    {{ $statistikAudit['perbelanjaan_tiada_lampiran'] }}/{{ $statistikAudit['perbelanjaan_jumlah'] }}
+                                </strong>
+                            </span>
+                            <span>
+                                <i class="fa-solid fa-building-columns text-primary me-1"></i>
+                                Imbangan Bank:
+                                @if($bilVariansAudit > 0)
+                                    <span class="badge bg-danger text-white" style="font-size: 10.5px;">Tidak Seimbang ({{ $bilVariansAudit }} bln)</span>
+                                @elseif($bilTiadaPenyataAudit > 0)
+                                    <span class="badge bg-warning text-dark" style="font-size: 10.5px;">Belum Lengkap ({{ $bilTiadaPenyataAudit }} bln)</span>
+                                @else
+                                    <span class="badge bg-success text-white" style="font-size: 10.5px;"><i class="fa-solid fa-check me-1"></i>Seimbang (RM 0.00)</span>
+                                @endif
+                            </span>
+                        </div>
+                        <span class="text-muted" style="font-size: 11px;">Ringkasan Pengecualian &amp; Imbangan Audit</span>
                     </div>
-                    <span class="text-muted" style="font-size: 11px;">Ringkasan Pengecualian Audit</span>
+                    @if(!empty($senaraiVariansAudit))
+                        <div class="px-3 py-2 d-flex flex-wrap align-items-center gap-2">
+                            <span class="fw-semibold text-danger" style="font-size: 11.5px;">
+                                <i class="fa-solid fa-triangle-exclamation me-1"></i>Bulan Ada Varians:
+                            </span>
+                            @foreach($senaraiVariansAudit as $bv)
+                                <span class="badge bg-white text-dark border border-danger-subtle fw-normal py-1 px-2" style="font-size: 11px;">
+                                    <strong>{{ $bv['nama'] }}</strong>:
+                                    Buku RM {{ number_format($bv['buku_bank'], 2) }} vs Penyata RM {{ number_format($bv['penyata_bank'], 2) }}
+                                    (<strong class="text-danger">{{ $bv['varians'] > 0 ? '+' : '-' }}RM {{ number_format(abs($bv['varians']), 2) }}</strong>)
+                                </span>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             @endif
 
@@ -492,6 +515,29 @@
                                             <td class="ps-4 py-1 text-muted small">↳ Pecahan Baki Di Bank / Buku Bank (31 Disember {{ $tahun }})</td>
                                             <td class="text-end pe-3 py-1 font-monospace text-dark small">RM {{ number_format($bakiBankAkhirTahun ?? 0, 2) }}</td>
                                         </tr>
+                                        <tr>
+                                            <td class="ps-4 py-1 text-muted small">↳ Baki Penyata Bank Penutup (31 Disember {{ $tahun }})</td>
+                                            <td class="text-end pe-3 py-1 font-monospace small {{ $bakiPenyataBankDisember !== null ? 'text-dark fw-semibold' : 'text-muted' }}">
+                                                {{ $bakiPenyataBankDisember !== null ? 'RM ' . number_format($bakiPenyataBankDisember, 2) : 'Belum Dimuat Naik' }}
+                                            </td>
+                                        </tr>
+                                        @php
+                                            $adaVariansDisAuditRow = ($variansBankDisember !== null && abs($variansBankDisember) >= 0.01);
+                                        @endphp
+                                        <tr style="background-color: {{ $variansBankDisember === null ? '#fffbeb' : ($adaVariansDisAuditRow ? '#fef2f2' : '#f0fdf4') }};">
+                                            <td class="ps-4 py-2 fw-semibold small {{ $variansBankDisember === null ? 'text-warning-emphasis' : ($adaVariansDisAuditRow ? 'text-danger' : 'text-success') }}">
+                                                ↳ Status Varians Penutup Bank (Buku Bank &minus; Penyata Bank)
+                                            </td>
+                                            <td class="text-end pe-3 py-2 font-monospace fw-bold small {{ $variansBankDisember === null ? 'text-warning-emphasis' : ($adaVariansDisAuditRow ? 'text-danger' : 'text-success') }}">
+                                                @if($variansBankDisember === null)
+                                                    Belum Disemak
+                                                @elseif(!$adaVariansDisAuditRow)
+                                                    <i class="fa-solid fa-circle-check me-1"></i>RM 0.00 (Seimbang)
+                                                @else
+                                                    <i class="fa-solid fa-triangle-exclamation me-1"></i>{{ $variansBankDisember > 0 ? '+' : '-' }}RM {{ number_format(abs($variansBankDisember), 2) }} (Tidak Seimbang)
+                                                @endif
+                                            </td>
+                                        </tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -683,6 +729,50 @@
 
             </div>
 
+            {{-- 4B. KAD KEPUTUSAN AUDIT PEMERIKSA KIRA-KIRA (DI BAHAGIAN BAWAH SELEPAS SEMAKAN) --}}
+            @if(!empty($bolehTindakanAudit) && $statusSaya !== 'DIPERAKUKAN')
+                @php
+                    $bilVariansBawahAudit = (int) ($statistikAudit['bulan_bank_varians'] ?? 0);
+                @endphp
+                <div class="card border rounded-3 mt-4 mb-2 overflow-hidden shadow-xs" style="border-color: #cbd5e1 !important; background-color: #f8fafc;">
+                    <div class="card-body p-3 p-md-4">
+                        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                            <div style="max-width: 680px;">
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <span class="badge bg-primary text-white" style="font-size: 10.5px;">LANGKAH 3</span>
+                                    <h6 class="fw-bold text-dark mb-0">Keputusan Audit Pemeriksa Kira-Kira {{ $pemeriksaNo }}</h6>
+                                </div>
+                                <p class="text-muted small mb-1.5" style="line-height: 1.55;">
+                                    <strong>Apa berlaku selepas anda memperakukan?</strong> Perakuan anda akan direkodkan sebagai <strong>Pemeriksa Kira-Kira {{ $pemeriksaNo }}</strong>.
+                                    Sebaik sahaja kedua-dua <strong>Pemeriksa Kira-Kira 1 &amp; 2</strong> selesai memperakukan, status penyata akan dimuktamadkan dan
+                                    <strong>Salinan PDF Rasmi AGM Bil. 2</strong> akan dibuka untuk cetakan.
+                                </p>
+                                @if($bilVariansBawahAudit > 0)
+                                    <div class="small text-danger fw-semibold">
+                                        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                                        Perhatian: Terdapat {{ $bilVariansBawahAudit }} bulan dengan varians bank. Sila semak Tab 4 atau kemukakan kuiri audit jika ada ketidakpatuhan.
+                                    </div>
+                                @else
+                                    <div class="small text-success fw-semibold">
+                                        <i class="fa-solid fa-circle-check me-1"></i>
+                                        Semua rekod penyata bank yang dimuat naik adalah seimbang (RM 0.00).
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                                <button type="button" class="btn btn-outline-danger fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#modalKuiriAudit">
+                                    <i class="fa-solid fa-circle-exclamation me-1.5"></i>Kemukakan Kuiri Audit
+                                </button>
+                                <button type="button" class="btn btn-success fw-bold px-3 shadow-sm" id="btnPerakuBawah">
+                                    <i class="fa-solid fa-signature me-1.5"></i>Perakukan Lulus Audit (Pemeriksa {{ $pemeriksaNo }})
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             {{-- 5. BLOK 4 TANDATANGAN & BORANG PERAKUAN PEGAWAI (DIPAPARKAN SELEPAS PEMERIKSA 1 & 2 MENGESAHKAN) --}}
             @php
                 $pemeriksa1Selesai = in_array($penyata->status_pemeriksa_1, ['DIPERAKUKAN', 'DISAHKAN'], true);
@@ -823,22 +913,33 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const bilBulanVariansAudit = {{ (int) ($statistikAudit['bulan_bank_varians'] ?? 0) }};
+
     const handlePeraku = function (e) {
         if (e) e.preventDefault();
         const form = document.getElementById('formPerakuAudit');
         if (!form) return;
 
+        const amaranVariansHtml = bilBulanVariansAudit > 0
+            ? `<div class="alert alert-danger text-start small py-2 px-3 mt-2 mb-2" style="font-size: 12.5px;">
+                    <strong><i class="fa-solid fa-triangle-exclamation me-1"></i>Amaran: ${bilBulanVariansAudit} bulan mempunyai varians bank.</strong><br>
+                    Pastikan perbezaan tersebut telah disemak pada Tab 4 sebelum meluluskan perakuan audit.
+               </div>`
+            : '';
+
         Swal.fire({
-            title: 'Perakuan Audit Penyata?',
-            html: `Adakah anda selaku <strong>Pemeriksa Kira-Kira {{ $pemeriksaNo }}</strong> telah menyemak dan mengesahkan Penyata Pendapatan &amp; Perbelanjaan Tahunan {{ $tahun }} ini teratur, lengkap dan disokong oleh dokumen kewangan yang sah?`,
-            icon: 'question',
+            title: bilBulanVariansAudit > 0 ? 'Ada Varians Bank — Tetap Perakukan?' : 'Perakuan Audit Penyata?',
+            html: `Adakah anda selaku <strong>Pemeriksa Kira-Kira {{ $pemeriksaNo }}</strong> telah menyemak dan mengesahkan Penyata Pendapatan &amp; Perbelanjaan Tahunan {{ $tahun }} ini teratur, lengkap dan disokong oleh dokumen kewangan yang sah?${amaranVariansHtml}`,
+            icon: bilBulanVariansAudit > 0 ? 'warning' : 'question',
             input: 'textarea',
             inputPlaceholder: 'Catatan perakuan audit (pilihan)...',
             showCancelButton: true,
-            confirmButtonColor: '#10b981',
+            confirmButtonColor: bilBulanVariansAudit > 0 ? '#dc2626' : '#10b981',
             cancelButtonColor: '#6c757d',
-            confirmButtonText: '<i class="fa-solid fa-signature me-1"></i> Ya, Perakukan Lulus',
-            cancelButtonText: 'Batal',
+            confirmButtonText: bilBulanVariansAudit > 0
+                ? '<i class="fa-solid fa-signature me-1"></i> Tetap Perakukan Lulus'
+                : '<i class="fa-solid fa-signature me-1"></i> Ya, Perakukan Lulus',
+            cancelButtonText: 'Semak Semula',
             reverseButtons: true
         }).then((result) => {
             if (result.isConfirmed) {
@@ -861,6 +962,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const btnPerakuTop = document.getElementById('btnPerakuTop');
     if (btnPerakuTop) btnPerakuTop.addEventListener('click', handlePeraku);
+
+    const btnPerakuBawah = document.getElementById('btnPerakuBawah');
+    if (btnPerakuBawah) btnPerakuBawah.addEventListener('click', handlePeraku);
 
     // ── PENAPIS AUDITOR TAB 2 & TAB 3 ──
     document.querySelectorAll('.audit-filter-bar').forEach((bar) => {

@@ -16,16 +16,21 @@ class SurauAgmMesyuarat extends Model
     protected $table = 'surau_agm_mesyuarat';
 
     protected $fillable = [
-        'agm_sesi_id', 'bilangan', 'tahun', 'tarikh', 'masa', 'lokasi', 'minit_path', 'laporan_kewangan_path',
+        'agm_sesi_id', 'bilangan', 'adalah_bawa_ke_hadapan', 'agm_bil2_selesai_sebelum_sistem',
+        'tahun', 'tarikh', 'masa', 'lokasi', 'kehadiran_token', 'kehadiran_qr_aktif',
+        'minit_path', 'surat_pentauliahan_lama_path', 'laporan_kewangan_path',
         'pentadbir_pilihan', 'pentadbir_calon', 'status_pengesahan', 'dihantar_pengesahan_at',
         'surat_no_rujukan', 'surat_tarikh', 'surat_ditandatangani_oleh', 'created_by',
     ];
 
     protected $casts = [
-        'tarikh'                 => 'date',
-        'pentadbir_calon'        => 'array',
-        'dihantar_pengesahan_at' => 'datetime',
-        'surat_tarikh'           => 'date',
+        'adalah_bawa_ke_hadapan'          => 'boolean',
+        'agm_bil2_selesai_sebelum_sistem' => 'boolean',
+        'kehadiran_qr_aktif'              => 'boolean',
+        'tarikh'                          => 'date',
+        'pentadbir_calon'                 => 'array',
+        'dihantar_pengesahan_at'          => 'datetime',
+        'surat_tarikh'                    => 'date',
     ];
 
     /** Status keseluruhan pengesahan JAWI (null = belum dihantar) */
@@ -55,10 +60,41 @@ class SurauAgmMesyuarat extends Model
         return $this->belongsTo(User::class, 'surat_ditandatangani_oleh');
     }
 
-    /** Surat Pentauliahan AJK boleh dicetak: Mesyuarat Bil. 1 yang telah disahkan JAWI */
+    /** Rekod pendaftaran AJK penggal semasa bagi Surau Sedia Ada (bawa ke hadapan, bukan mesyuarat AGM) */
+    public function isBawaKeHadapan(): bool
+    {
+        return (bool) $this->adalah_bawa_ke_hadapan;
+    }
+
+    public function adaSuratPentauliahanLama(): bool
+    {
+        return filled($this->surat_pentauliahan_lama_path);
+    }
+
+    public function labelItemPengesahan(string $item): string
+    {
+        if ($this->isBawaKeHadapan() && $item === 'minit') {
+            return 'Surat Pentauliahan AJK Sedia Ada';
+        }
+
+        return SurauAgmPengesahan::ITEM_LABEL[$item] ?? $item;
+    }
+
+    public function tajukRingkas(): string
+    {
+        if ($this->isBawaKeHadapan()) {
+            $labelSesi = $this->sesi?->label ?? ($this->tahun . '/' . ($this->tahun + 2));
+
+            return "Pendaftaran AJK Penggal Semasa ({$labelSesi})";
+        }
+
+        return "Mesyuarat Bil. {$this->bilangan} ({$this->tahun})";
+    }
+
+    /** Surat Pentauliahan AJK janaan sistem: Mesyuarat Bil. 1 sebenar yang telah disahkan JAWI */
     public function bolehCetakPentauliahan(): bool
     {
-        return $this->bilangan === 1 && $this->status_pengesahan === 'DISAHKAN';
+        return $this->bilangan === 1 && !$this->isBawaKeHadapan() && $this->status_pengesahan === 'DISAHKAN';
     }
 
     /**
@@ -217,6 +253,10 @@ class SurauAgmMesyuarat extends Model
      */
     public function perluLaporanKewangan(): bool
     {
+        if ($this->isBawaKeHadapan()) {
+            return false;
+        }
+
         if ((int) $this->bilangan === 2) {
             return true;
         }
@@ -230,6 +270,26 @@ class SurauAgmMesyuarat extends Model
         return SurauAgmSesi::where('surau_id', $sesi->surau_id)
             ->where('tahun_mula', '<', $sesi->tahun_mula)
             ->exists();
+    }
+
+    /**
+     * Kelonggaran muat naik PDF Penyata Kewangan Teraudit luar sistem:
+     * hanya bagi Surau Sedia Ada apabila tahun kewangan yang dibentangkan ialah tahun
+     * sebelum surau mula didaftarkan ke dalam sistem.
+     */
+    public function bolehMuatNaikPenyataLuarSistem(): bool
+    {
+        if (!$this->perluLaporanKewangan()) {
+            return false;
+        }
+
+        $this->loadMissing('sesi.surau');
+        $surau = $this->sesi?->surau;
+        if (!$surau || !$surau->isSediaAda() || !$surau->created_at) {
+            return false;
+        }
+
+        return $this->tahunKewangan() < (int) $surau->created_at->year;
     }
 
     /**
@@ -474,6 +534,112 @@ class SurauAgmMesyuarat extends Model
         $akhir = $this->tarikh->copy()->subDays(2)->setTime(12, 0);
 
         return $akhir->isFuture() ? $akhir : null;
+    }
+
+    /** Pastikan mesyuarat mempunyai token unik bagi pautan & Kod QR pendaftaran kehadiran awam */
+    public function pastikanTokenKehadiran(): string
+    {
+        if (blank($this->kehadiran_token)) {
+            $token = \Illuminate\Support\Str::random(40);
+            $this->forceFill(['kehadiran_token' => $token])->save();
+            $this->kehadiran_token = $token;
+        }
+
+        return (string) $this->kehadiran_token;
+    }
+
+    /** Semak sama ada pendaftaran kehadiran melalui Kod QR / pautan awam sedang dibuka */
+    public function adalahPendaftaranQrTerbuka(): bool
+    {
+        return !$this->isBawaKeHadapan()
+            && !$this->dikunciPengesahan()
+            && (bool) ($this->kehadiran_qr_aktif ?? true);
+    }
+
+    /** Pautan borang kehadiran awam dijana secara dinamik mengikut host semasa (mesra local/Wi-Fi/produksi) */
+    public function pautanKehadiranAwam(?string $baseUrl = null): string
+    {
+        $token = $this->pastikanTokenKehadiran();
+        $path = route('agm.kehadiran.awam.show', ['token' => $token], false);
+        $host = rtrim((string) ($baseUrl ?: (app()->runningInConsole() ? config('app.url') : request()->getSchemeAndHttpHost())), '/');
+
+        return $host . $path;
+    }
+
+    /** Jana imej Kod QR SVG sebagai data URI (sedia dipaparkan pada HTML & DomPDF tanpa GD/Imagick) */
+    public function janaQrSvgDataUri(int $saiz = 220, ?string $baseUrl = null): string
+    {
+        $renderer = new \BaconQrCode\Renderer\ImageRenderer(
+            new \BaconQrCode\Renderer\RendererStyle\RendererStyle($saiz, 1),
+            new \BaconQrCode\Renderer\Image\SvgImageBackEnd()
+        );
+        $writer = new \BaconQrCode\Writer($renderer);
+        $svg = $writer->writeString($this->pautanKehadiranAwam($baseUrl));
+
+        return 'data:image/svg+xml;base64,' . base64_encode($svg);
+    }
+
+    /** Senarai agenda rasmi cadangan untuk Surat Panggilan Mesyuarat Umum */
+    public function agendaCadangan(): array
+    {
+        $sesiLabel = $this->sesi?->label ?? ($this->tahun . '/' . ($this->tahun + 2));
+
+        if ((int) $this->bilangan === 1) {
+            $agenda = [
+                'Ucapan Aluan Pengerusi Surau.',
+                'Membentang dan mengesahkan Minit Mesyuarat Agung Tahunan yang lalu (sekiranya ada).',
+            ];
+            if ($this->perluLaporanKewangan()) {
+                $agenda[] = 'Membentang dan meluluskan Penyata Kewangan Tahunan Teraudit Tahun ' . $this->tahunKewangan() . '.';
+            }
+            $agenda[] = "Pemilihan dan Pelantikan Ahli Jawatankuasa (AJK) serta dua (2) orang Pemeriksa Kira-Kira bagi Sesi {$sesiLabel}.";
+            $agenda[] = 'Membahaskan usul-usul yang dikemukakan (sekiranya ada) dan hal-hal lain.';
+            $agenda[] = 'Ucapan penangguhan dan bacaan doa.';
+
+            return $agenda;
+        }
+
+        return [
+            'Ucapan Aluan Pengerusi Surau.',
+            'Membentang dan mengesahkan Minit Mesyuarat Agung Tahunan Bil. 1 Sesi ' . $sesiLabel . '.',
+            'Membentang dan meluluskan Penyata Kewangan Tahunan Teraudit Tahun ' . $this->tahunKewangan() . '.',
+            'Laporan aktiviti dan pengimarahan surau.',
+            'Membahaskan usul-usul yang dikemukakan (sekiranya ada) dan hal-hal lain.',
+            'Ucapan penangguhan dan bacaan doa.',
+        ];
+    }
+
+    /** Teks jemputan sedia salin untuk diedarkan ke grup WhatsApp kariah / penduduk */
+    public function teksJemputanWhatsapp(?string $baseUrl = null): string
+    {
+        $this->loadMissing('sesi.surau.masjid');
+        $surau = $this->sesi?->surau;
+        $namaSurau = $surau?->nama_surau ?? 'Surau';
+        $sesiLabel = $this->sesi?->label ?? '';
+
+        $baris = [
+            "Assalamu'alaikum WBT & Salam Sejahtera,",
+            '',
+            "*NOTIS JEMPUTAN MESYUARAT AGUNG TAHUNAN (AGM) BIL. {$this->bilangan} ({$this->tahun})*",
+            "*{$namaSurau}* (Sesi {$sesiLabel})",
+            '',
+            'Sukacita menjemput semua ahli kariah / penduduk hadir ke Mesyuarat Agung Tahunan surau seperti ketetapan berikut:',
+            '',
+            'Tarikh: ' . $this->tarikhMelayu(),
+            'Masa: ' . $this->masaMelayu(),
+            'Tempat: ' . $this->lokasi,
+        ];
+
+        if ($this->adalahPendaftaranQrTerbuka()) {
+            $baris[] = '';
+            $baris[] = 'Pendaftaran Kehadiran (isi sendiri):';
+            $baris[] = $this->pautanKehadiranAwam($baseUrl);
+        }
+
+        $baris[] = '';
+        $baris[] = 'Kehadiran tuan/puan amatlah dihargai. Sekian, terima kasih.';
+
+        return implode("\n", $baris);
     }
 
     public function getActivitylogOptions(): LogOptions

@@ -28,6 +28,10 @@ class PengesahanAgmMail extends Mailable
         $surau  = $this->mesyuarat->sesi->surau->nama_surau;
         $status = $this->mesyuarat->status_pengesahan === 'DISAHKAN' ? 'Disahkan' : 'Perlu Pembetulan';
 
+        if ($this->mesyuarat->isBawaKeHadapan()) {
+            return new Envelope(subject: "Pengesahan AJK Penggal Semasa (Sesi {$this->mesyuarat->sesi->label}): {$status} - {$surau}");
+        }
+
         return new Envelope(subject: "Pengesahan Mesyuarat Agung Tahunan Bil. {$this->mesyuarat->bilangan} ({$this->mesyuarat->tahun}): {$status} - {$surau}");
     }
 

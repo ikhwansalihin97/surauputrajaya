@@ -1,5 +1,52 @@
 @extends('layouts.app')
 
+@push('styles')
+<style>
+    .kew-corp-card {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.85rem;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
+    }
+
+    .kew-step-tile {
+        background-color: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 0.8rem 0.9rem;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 0.55rem;
+        transition: all 0.16s ease;
+    }
+
+    .kew-step-tile.is-active {
+        background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+        border-color: #2563eb;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+    }
+
+    .kew-step-tile.is-done {
+        background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
+        border-color: #86efac;
+    }
+
+    .kew-step-num {
+        width: 24px;
+        height: 24px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.74rem;
+        font-weight: 800;
+        flex-shrink: 0;
+    }
+</style>
+@endpush
+
 @php
     $namaBulanMs = [
         1 => 'Januari', 2 => 'Februari', 3 => 'Mac', 4 => 'April',
@@ -14,68 +61,84 @@
     $bulanDipilihCarbon = \Carbon\Carbon::createFromFormat('Y-m', $bulanDipilih);
     $bulanDipilihLabel = $bulanDipilihCarbon->locale('ms')->translatedFormat('F Y');
     $bulanDipilihPendek = $bulanDipilihCarbon->locale('ms')->translatedFormat('M Y');
+    $namaBulanMulaPenuh = \Carbon\Carbon::createFromFormat('Y-m', $kodBulanMula)->locale('ms')->translatedFormat('F Y');
+
+    // Kira status pintar 4 langkah bagi membantu Bendahari tahu tindakan seterusnya
+    $step1Done = $isBakiAwalDitetapkan || $isBakiAwalTerkunci || $tahunanTransaksi->isNotEmpty();
+    $step2Done = !$isBulanSebelumMula && ($bulananTransaksi->isNotEmpty() || in_array($tutupBulan->status, ['MENUNGGU', 'DISAHKAN'], true));
+    $adaPenyataBulanIni = !$adakahAkaunBankAktif || !empty($tutupBulan->fail_penyata_bank_path);
+    $step3Done = !$isBulanSebelumMula && in_array($tutupBulan->status, ['MENUNGGU', 'DISAHKAN'], true);
+    $step4Done = $penyataTahunan && $penyataTahunan->status_keseluruhan !== 'DRAF';
+
+    if ($isBulanSebelumMula && $viewAktif === 'bulanan') {
+        $langkahAktif = 0;
+    } elseif (!$step1Done) {
+        $langkahAktif = 1;
+    } elseif (!$step2Done) {
+        $langkahAktif = 2;
+    } elseif (!$step3Done) {
+        $langkahAktif = 3;
+    } elseif (!$step4Done) {
+        $langkahAktif = 4;
+    } else {
+        $langkahAktif = 5;
+    }
 @endphp
 
 @section('content')
-<div class="container py-4">
+<div class="container-fluid py-3 px-3 px-md-4">
     @include('surau._pemilih')
 
-    {{-- ── 1. HERO HEADER ── --}}
+    {{-- ── 1. HERO HEADER KORPORAT ── --}}
     <div class="hero-welcome-card p-4 mb-3 shadow-sm">
-        <div class="hero-shape-1"></div>
-        <div class="hero-shape-2"></div>
-        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 position-relative">
-            <div class="d-flex align-items-center">
-                <div class="rounded-3 p-3 me-3 text-white d-flex align-items-center justify-content-center shadow-sm"
-                     style="width: 52px; height: 52px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.28);">
-                    <i class="fa-solid fa-wallet fa-lg"></i>
-                </div>
-                <div>
-                    <div class="d-flex align-items-center gap-2 mb-1">
-                        <span class="badge bg-white bg-opacity-25 text-white" style="font-size:0.70rem; letter-spacing:0.05em;">
-                            MODUL KEWANGAN
-                        </span>
-                        <!-- <span class="text-white-50 small">&bull; {{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</span> -->
-                        
-                    </div>
-                    <h4 class="fw-bold mb-0 text-white">{{ $surau->nama_surau }}</h4>
-                    <div class="small text-white-50">
-                        <strong class="text-white">{{ $sesi ? 'Sesi ' . $sesi->label : 'Tiada Sesi Direkod' }}</strong>
-                    </div>
-                </div>
+        <div class="position-relative">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="fa-solid fa-wallet me-1"></i> MODUL KEWANGAN SURAU
+                </span>
+                <span class="badge bg-white text-primary fw-bold font-monospace" style="font-size: 0.72rem;">
+                    {{ $sesi ? 'SESI ' . $sesi->label : 'TIADA SESI AKTIF' }}
+                </span>
+                <span class="badge bg-white bg-opacity-25 text-white fw-semibold font-monospace" style="font-size: 0.72rem;">
+                    BAKI BUKU: RM {{ number_format($bakiAkhirBuku, 2) }}
+                </span>
             </div>
+            <h4 class="fw-bold mb-1 text-white">{{ $surau->nama_surau }}</h4>
+            <div class="small text-white-50">
+                No. Rujukan JAWI: <strong class="text-white font-monospace">{{ $surau->no_rujukan_jawi ?? '-' }}</strong>
+                &nbsp;&bull;&nbsp; {{ $surau->kategori_surau }}
+                &nbsp;&bull;&nbsp; Kariah: <strong class="text-white">{{ $surau->masjid?->nama_masjid ?? '-' }}</strong>
+            </div>
+            <div class="text-white-50 mt-1" style="font-size: 0.78rem;">
+                Akaun Bank: <strong class="text-white">{{ $surau->nama_bank ?: 'Belum Direkod' }}</strong>@if($surau->no_akaun_bank) <span class="font-monospace text-white">({{ $surau->no_akaun_bank }})</span>@endif
+                &nbsp;&bull;&nbsp; Baki Buku Tunai Semasa: <strong class="text-white font-monospace">RM {{ number_format($bakiAkhirBuku, 2) }}</strong>
+            </div>
+        </div>
+    </div>
 
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <button type="button"
-                        class="btn btn-sm border border-white border-opacity-25 rounded-3 px-3 py-2 text-white text-start"
-                        style="background: rgba(255, 255, 255, 0.15);"
-                        data-bs-toggle="modal"
-                        data-bs-target="#modalAkaunBank"
-                        title="Kemaskini Maklumat Akaun Bank Surau">
-                    <div style="font-size: 10.5px; opacity: 0.85;">
-                        <i class="fa-solid fa-building-columns me-1"></i> AKAUN BANK SURAU
-                        @if(blank($surau->nama_bank) || blank($surau->no_akaun_bank))
-                            <span class="badge bg-warning text-dark ms-1" style="font-size: 9px;">BELUM DIISI</span>
-                        @else
-                            <span class="badge bg-white bg-opacity-25 text-white ms-1" style="font-size: 9px;">KEMASKINI</span>
-                        @endif
-                    </div>
-                    <div class="fw-bold small lh-sm mt-1">
-                        @if(filled($surau->nama_bank) && filled($surau->no_akaun_bank))
-                            {{ $surau->nama_bank }} &bull; <span class="font-monospace">{{ $surau->no_akaun_bank }}</span>
-                            @if($surau->tarikh_pembukaan_akaun)
-                                <div class="fw-normal opacity-75" style="font-size: 10.5px;">Dibuka: {{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('j M Y') }}</div>
-                            @endif
-                        @else
-                            <span class="text-warning">Klik untuk lengkapkan akaun bank</span>
-                        @endif
-                    </div>
-                </button>
-                <div class="bg-opacity-15 border border-white border-opacity-25 rounded-3 px-3 py-2 text-white">
-                    <div style="font-size: 10.5px; opacity: 0.85;">BAKI BUKU TUNAI SEMASA</div>
-                    <div class="fw-bold fs-5 lh-1 mt-1">RM {{ number_format($bakiAkhirBuku, 2) }}</div>
-                </div>
-            </div>
+    {{-- ── BAR TINDAKAN & AKAUN BANK SURAU ── --}}
+    <div class="page-action-bar mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2 small">
+            <i class="fa-solid fa-building-columns text-primary"></i>
+            <span class="fw-semibold text-dark">Akaun Bank Surau:</span>
+            @if(filled($surau->nama_bank) && filled($surau->no_akaun_bank))
+                <span class="text-secondary">{{ $surau->nama_bank }} &bull; <strong class="font-monospace text-dark">{{ $surau->no_akaun_bank }}</strong></span>
+                @if($surau->tarikh_pembukaan_akaun)
+                    <span class="text-muted d-none d-md-inline">(Dibuka: {{ $surau->tarikh_pembukaan_akaun->locale('ms')->translatedFormat('j M Y') }})</span>
+                @endif
+            @else
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Belum Diisi</span>
+            @endif
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <button type="button"
+                    class="btn {{ blank($surau->nama_bank) || blank($surau->no_akaun_bank) ? 'btn-warning text-dark fw-bold' : 'btn-outline-primary fw-semibold' }} btn-sm px-3 py-1.5"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalAkaunBank"
+                    title="Kemaskini Maklumat Akaun Bank Surau">
+                <i class="fa-solid fa-building-columns me-1"></i>
+                {{ blank($surau->nama_bank) || blank($surau->no_akaun_bank) ? 'Lengkapkan Akaun Bank' : 'Kemaskini Akaun Bank' }}
+            </button>
         </div>
     </div>
 
@@ -101,6 +164,247 @@
             <button type="button" class="btn btn-sm btn-warning fw-bold text-dark text-nowrap" data-bs-toggle="modal" data-bs-target="#modalAkaunBank">
                 <i class="fa-solid fa-pen-to-square me-1"></i> Kemaskini Akaun Bank
             </button>
+        </div>
+    @endif
+
+    {{-- ── BAR PANDUAN 4 LANGKAH PINTAR BENDAHARI ── --}}
+    <div class="kew-corp-card p-3 mb-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2.5">
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1">
+                    <i class="fa-solid fa-compass me-1"></i> PANDUAN ALIRAN KERJA BENDAHARI ({{ $tahunSemasa }})
+                </span>
+                <span class="small text-muted d-none d-md-inline">
+                    Ikuti 4 langkah mudah ini mengikut turutan untuk melengkapkan akaun bulanan &amp; penyata tahunan.
+                </span>
+            </div>
+            <span class="badge bg-light text-dark border small">
+                Bulan Mula Operasi: <strong class="text-primary">{{ $namaBulanMulaPenuh }}</strong>
+            </span>
+        </div>
+
+        <div class="row g-2">
+            {{-- LANGKAH 1: BAKI AWAL & BULAN MULA --}}
+            <div class="col-md-6 col-xl-3">
+                <div class="kew-step-tile {{ $langkahAktif === 1 ? 'is-active' : ($step1Done ? 'is-done' : '') }}">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="kew-step-num {{ $step1Done ? 'bg-success text-white' : ($langkahAktif === 1 ? 'bg-primary text-white' : 'bg-secondary-subtle text-secondary') }}">
+                                    @if($step1Done)<i class="fa-solid fa-check"></i>@else 1 @endif
+                                </span>
+                                <span class="fw-bold small text-dark">Baki Awal &amp; Bulan Mula</span>
+                            </div>
+                            @if($langkahAktif === 1)
+                                <span class="badge bg-primary" style="font-size:0.65rem;">Mula Di Sini</span>
+                            @endif
+                        </div>
+                        <div class="text-muted" style="font-size:0.74rem;">
+                            @if($step1Done)
+                                Mula <strong>{{ $namaBulanMulaPenuh }}</strong> &bull; RM {{ number_format($tetapanTahun->jumlah_baki_awal, 2) }}
+                            @else
+                                Masukkan baki bawa ke hadapan (tunai &amp; bank) sebelum merekod transaksi.
+                            @endif
+                        </div>
+                    </div>
+                    @if(!$isBakiAwalTerkunci)
+                        <button type="button"
+                                class="btn btn-sm {{ $langkahAktif === 1 ? 'btn-primary fw-bold' : 'btn-outline-secondary fw-semibold' }} w-100 py-1"
+                                style="font-size:0.75rem;"
+                                data-bs-toggle="modal"
+                                data-bs-target="#modalTetapanAwal">
+                            <i class="fa-solid fa-sliders me-1"></i>
+                            {{ $step1Done ? 'Ubah Baki Awal' : 'Tetapkan Baki Awal' }}
+                        </button>
+                    @else
+                        <div class="text-success fw-semibold" style="font-size:0.72rem;">
+                            <i class="fa-solid fa-lock me-1"></i>Baki awal dikunci (akaun aktif)
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            {{-- LANGKAH 2: REKOD TRANSAKSI --}}
+            <div class="col-md-6 col-xl-3">
+                <div class="kew-step-tile {{ $langkahAktif === 2 ? 'is-active' : ($step2Done ? 'is-done' : '') }}">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="kew-step-num {{ $step2Done ? 'bg-success text-white' : ($langkahAktif === 2 ? 'bg-primary text-white' : 'bg-secondary-subtle text-secondary') }}">
+                                    @if($step2Done)<i class="fa-solid fa-check"></i>@else 2 @endif
+                                </span>
+                                <span class="fw-bold small text-dark">Rekod Transaksi</span>
+                            </div>
+                            @if($langkahAktif === 2)
+                                <span class="badge bg-primary" style="font-size:0.65rem;">Seterusnya</span>
+                            @endif
+                        </div>
+                        <div class="text-muted" style="font-size:0.74rem;">
+                            @if($isBulanSebelumMula)
+                                Bulan dipilih sebelum mula operasi ({{ $namaBulanMulaPenuh }}).
+                            @elseif($bulananTransaksi->isNotEmpty())
+                                <strong>{{ $bulananTransaksi->count() }} transaksi</strong> direkod bagi {{ $bulanDipilihPendek }}.
+                            @else
+                                Rekod kutipan masuk &amp; perbelanjaan bagi <strong>{{ $bulanDipilihPendek }}</strong>.
+                            @endif
+                        </div>
+                    </div>
+                    @if($isBulanSebelumMula)
+                        <a href="{{ route('surau.kewangan_v2.index', ['view' => 'bulanan', 'bulan' => $kodBulanMula]) }}"
+                           class="btn btn-sm btn-primary fw-bold w-100 py-1" style="font-size:0.75rem;">
+                            <i class="fa-solid fa-arrow-right me-1"></i> Ke {{ $namaBulanMulaPenuh }}
+                        </a>
+                    @elseif($tutupBulan->status !== 'DISAHKAN')
+                        <button type="button"
+                                class="btn btn-sm {{ $langkahAktif === 2 ? 'btn-primary fw-bold' : 'btn-outline-primary fw-semibold' }} w-100 py-1"
+                                style="font-size:0.75rem;"
+                                data-bs-toggle="modal"
+                                data-bs-target="#modalTambahTransaksi">
+                            <i class="fa-solid fa-plus-circle me-1"></i> Tambah Transaksi
+                        </button>
+                    @else
+                        <div class="text-success fw-semibold" style="font-size:0.72rem;">
+                            <i class="fa-solid fa-circle-check me-1"></i>Bulan {{ $bulanDipilihPendek }} telah disahkan
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            {{-- LANGKAH 3: PENYATA BANK & TUTUP BULAN --}}
+            <div class="col-md-6 col-xl-3">
+                <div class="kew-step-tile {{ $langkahAktif === 3 ? 'is-active' : ($step3Done ? 'is-done' : '') }}">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="kew-step-num {{ $step3Done ? 'bg-success text-white' : ($langkahAktif === 3 ? 'bg-primary text-white' : 'bg-secondary-subtle text-secondary') }}">
+                                    @if($step3Done)<i class="fa-solid fa-check"></i>@else 3 @endif
+                                </span>
+                                <span class="fw-bold small text-dark">Penyata Bank &amp; Tutup</span>
+                            </div>
+                            @if($langkahAktif === 3)
+                                <span class="badge bg-primary" style="font-size:0.65rem;">Seterusnya</span>
+                            @endif
+                        </div>
+                        <div class="text-muted" style="font-size:0.74rem;">
+                            @if($isBulanSebelumMula)
+                                Tidak diperlukan bagi bulan sebelum mula.
+                            @elseif($tutupBulan->status === 'DISAHKAN')
+                                Aliran tunai {{ $bulanDipilihPendek }} disahkan Pengerusi.
+                            @elseif($tutupBulan->status === 'MENUNGGU')
+                                Menunggu pengesahan Pengerusi Surau.
+                            @elseif(!$adaPenyataBulanIni)
+                                Muat naik PDF Penyata Bank {{ $bulanDipilihPendek }} sebelum tutup bulan.
+                            @else
+                                Penyata bank siap — sedia tutup &amp; hantar ke Pengerusi.
+                            @endif
+                        </div>
+                    </div>
+                    @if(!$isBulanSebelumMula && in_array($tutupBulan->status, ['DRAF', 'KUIRI'], true))
+                        @if(!$adaPenyataBulanIni)
+                            <button type="button"
+                                    class="btn btn-sm {{ $langkahAktif === 3 ? 'btn-primary fw-bold' : 'btn-outline-primary fw-semibold' }} w-100 py-1"
+                                    style="font-size:0.75rem;"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalPenyataBank">
+                                <i class="fa-solid fa-upload me-1"></i> Muat Naik Penyata Bank
+                            </button>
+                        @elseif($viewAktif === 'bulanan')
+                            <a href="#kadPengesahanBulanan"
+                               class="btn btn-sm {{ $langkahAktif === 3 ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning text-dark fw-semibold' }} w-100 py-1"
+                               style="font-size:0.75rem;">
+                                <i class="fa-solid fa-paper-plane me-1"></i> Tutup &amp; Hantar ke Pengerusi
+                            </a>
+                        @else
+                            <a href="{{ route('surau.kewangan_v2.index', ['view' => 'bulanan', 'bulan' => $bulanDipilih]) }}"
+                               class="btn btn-sm btn-outline-primary fw-semibold w-100 py-1" style="font-size:0.75rem;">
+                                <i class="fa-regular fa-calendar me-1"></i> Buka Bulan {{ $bulanDipilihPendek }}
+                            </a>
+                        @endif
+                    @elseif($tutupBulan->status === 'MENUNGGU')
+                        <div class="text-warning-emphasis fw-semibold" style="font-size:0.72rem;">
+                            <i class="fa-solid fa-hourglass-half me-1"></i>Menunggu semakan Pengerusi
+                        </div>
+                    @elseif($tutupBulan->status === 'DISAHKAN')
+                        <div class="text-success fw-semibold" style="font-size:0.72rem;">
+                            <i class="fa-solid fa-stamp me-1"></i>Disahkan Pengerusi
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            {{-- LANGKAH 4: PENYATA TAHUNAN & AUDIT AGM --}}
+            <div class="col-md-6 col-xl-3">
+                <div class="kew-step-tile {{ $langkahAktif === 4 ? 'is-active' : ($step4Done ? 'is-done' : '') }}">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="kew-step-num {{ $step4Done ? 'bg-success text-white' : ($langkahAktif === 4 ? 'bg-primary text-white' : 'bg-secondary-subtle text-secondary') }}">
+                                    @if($step4Done)<i class="fa-solid fa-check"></i>@else 4 @endif
+                                </span>
+                                <span class="fw-bold small text-dark">Penyata Tahunan &amp; Audit</span>
+                            </div>
+                            <span class="badge {{ $semuaBulanDisahkan ? 'bg-success' : 'bg-light text-dark border' }}" style="font-size:0.65rem;">
+                                {{ $jumlahBulanDisahkan }}/{{ $jumlahBulanAktif }} Bln
+                            </span>
+                        </div>
+                        <div class="text-muted" style="font-size:0.74rem;">
+                            @if($penyataTahunan->sudahLengkapDiaudit())
+                                Lengkap diaudit Pengerusi &amp; 2 Pemeriksa. Sedia AGM!
+                            @elseif($step4Done)
+                                Penyata {{ $tahunSemasa }} telah dihantar untuk semakan &amp; audit.
+                            @elseif($semuaBulanDisahkan)
+                                Semua bulan aktif selesai! Sedia hantar untuk audit tahunan.
+                            @else
+                                Lengkapkan &amp; sahkan {{ $jumlahBulanAktif }} bulan aktif dahulu sebelum hantar audit.
+                            @endif
+                        </div>
+                    </div>
+                    @if($viewAktif !== 'tahunan')
+                        <a href="{{ route('surau.kewangan_v2.index', ['view' => 'tahunan', 'tahun' => $tahunSemasa]) }}"
+                           class="btn btn-sm {{ ($semuaBulanDisahkan && !$step4Done) ? 'btn-success fw-bold' : 'btn-outline-secondary fw-semibold' }} w-100 py-1"
+                           style="font-size:0.75rem;">
+                            <i class="fa-solid fa-chart-line me-1"></i>
+                            {{ ($semuaBulanDisahkan && !$step4Done) ? 'Hantar Penyata Tahunan' : 'Lihat Ringkasan Tahunan' }}
+                        </a>
+                    @elseif($penyataTahunan->sudahLengkapDiaudit())
+                        <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunSemasa]) }}" target="_blank"
+                           class="btn btn-sm btn-success fw-bold w-100 py-1" style="font-size:0.75rem;">
+                            <i class="fa-solid fa-file-pdf me-1"></i> Cetak PDF Tahunan
+                        </a>
+                    @else
+                        <div class="text-muted fw-semibold" style="font-size:0.72rem;">
+                            <i class="fa-solid fa-arrow-down me-1"></i>Urus pada kad Audit di bawah
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── NOTIS PINTAR BAGI BULAN SEBELUM MULA OPERASI ── --}}
+    @if($viewAktif === 'bulanan' && $isBulanSebelumMula)
+        <div class="alert border-0 shadow-sm rounded-3 mb-3 p-3 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3"
+             style="background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%); border-left: 4px solid #d97706 !important;">
+            <div class="small">
+                <div class="fw-bold text-warning-emphasis mb-1">
+                    <i class="fa-solid fa-calendar-xmark me-1"></i>
+                    Bulan {{ $bulanDipilihLabel }} Berada Sebelum Bulan Mula Operasi ({{ $namaBulanMulaPenuh }})
+                </div>
+                <div class="text-dark">
+                    Anda <strong>tidak perlu</strong> merekod transaksi atau menutup akaun bagi bulan ini. Teruskan pada bulan aktif <strong>{{ $namaBulanMulaPenuh }}</strong>, atau tukar Bulan Mula jika surau ingin merekod dari awal tahun.
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+                <a href="{{ route('surau.kewangan_v2.index', ['view' => 'bulanan', 'bulan' => $kodBulanMula]) }}"
+                   class="btn btn-sm btn-primary fw-bold text-nowrap">
+                    <i class="fa-solid fa-arrow-right me-1"></i> Pergi ke {{ $namaBulanMulaPenuh }}
+                </a>
+                @if(!$isBakiAwalTerkunci)
+                    <button type="button" class="btn btn-sm btn-outline-dark fw-semibold text-nowrap" data-bs-toggle="modal" data-bs-target="#modalTetapanAwal">
+                        <i class="fa-solid fa-sliders me-1"></i> Tukar Bulan Mula
+                    </button>
+                @endif
+            </div>
         </div>
     @endif
 
@@ -492,71 +796,126 @@
                     @endif
                 </div>
 
-                {{-- Kanan: Semua Butang Tindakan Bendahari Sebaris --}}
-                <div class="d-flex flex-wrap align-items-center gap-1.5">
-                    <button type="button"
-                            class="btn btn-primary btn-sm px-2.5 py-1.5 fw-bold shadow-sm"
-                            data-bs-toggle="modal"
-                            data-bs-target="#modalTambahTransaksi">
-                        <i class="fa-solid fa-plus-circle me-1"></i> Tambah Transaksi
-                    </button>
-
-                    <button type="button"
-                            class="btn btn-outline-dark btn-sm px-2.5 py-1.5 fw-semibold"
-                            data-bs-toggle="modal"
-                            data-bs-target="#modalTetapanAwal"
-                            title="Tetapan Baki Pembukaan ({{ $tetapanTahun->labelTarikhPembukaan() }})">
-                        <i class="fa-solid fa-sliders me-1"></i> Baki Awal
-                    </button>
-
-                    @if($adakahAkaunBankAktif && !$isBulanSebelumMula)
+                {{-- Kanan: Tindakan Utama Ringkas & Teratur (Tiada Pertindihan) --}}
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    @if($isBulanSebelumMula)
                         <button type="button"
-                                class="btn btn-outline-primary btn-sm px-2.5 py-1.5 fw-semibold"
-                                data-bs-toggle="modal"
-                                data-bs-target="#modalPenyataBank">
-                            <i class="fa-solid fa-building-columns me-1"></i> Penyata Bank
+                                class="btn btn-secondary btn-sm px-3 py-1.5 fw-bold opacity-75"
+                                disabled
+                                title="Bulan ini sebelum Bulan Mula Operasi ({{ $namaBulanMulaPenuh }}). Sila pergi ke bulan aktif atau tukar Bulan Mula.">
+                            <i class="fa-solid fa-lock me-1"></i> Tambah Transaksi
                         </button>
-                    @endif
-
-                    @if($viewAktif === 'bulanan')
-                        @if($tutupBulan?->status === 'DISAHKAN')
-                            <a href="{{ route('surau.kewangan_v2.aliran.pdf', $bulanDipilih) }}"
-                               target="_blank"
-                               class="btn btn-outline-danger btn-sm px-2.5 py-1.5 fw-semibold">
-                                <i class="fa-solid fa-file-pdf me-1"></i> PDF Bulanan
-                            </a>
-                        @else
-                            <button type="button"
-                                    class="btn btn-outline-secondary btn-sm px-2.5 py-1.5 fw-semibold opacity-75"
-                                    disabled
-                                    title="PDF Bulanan hanya boleh dicetak selepas dihantar dan disahkan oleh Pengerusi">
-                                <i class="fa-solid fa-lock me-1"></i> PDF Bulanan
-                            </button>
-                        @endif
-                    @endif
-
-                    @if($penyataTahunan && $penyataTahunan->sudahLengkapDiaudit())
-                        <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunSemasa]) }}"
-                           target="_blank"
-                           class="btn btn-outline-secondary btn-sm px-2.5 py-1.5 fw-semibold">
-                            <i class="fa-solid fa-file-pdf text-danger me-1"></i> PDF Tahunan
-                        </a>
+                    @elseif($tutupBulan->status === 'DISAHKAN')
+                        <button type="button"
+                                class="btn btn-secondary btn-sm px-3 py-1.5 fw-bold opacity-75"
+                                disabled
+                                title="Akaun bulan ini telah disahkan oleh Pengerusi Surau">
+                            <i class="fa-solid fa-lock me-1"></i> Bulan Dikunci
+                        </button>
                     @else
                         <button type="button"
-                                class="btn btn-outline-secondary btn-sm px-2.5 py-1.5 fw-semibold opacity-75"
-                                disabled
-                                title="PDF Tahunan hanya boleh dicetak selepas disahkan Pengerusi dan diperakukan Pemeriksa Kira-Kira 1 &amp; 2">
-                            <i class="fa-solid fa-lock me-1"></i> PDF Tahunan
+                                class="btn btn-primary btn-sm px-3 py-1.5 fw-bold shadow-sm"
+                                data-bs-toggle="modal"
+                                data-bs-target="#modalTambahTransaksi">
+                            <i class="fa-solid fa-plus-circle me-1"></i> Tambah Transaksi
                         </button>
                     @endif
+
+                    <div class="dropdown">
+                        <button class="btn btn-outline-secondary btn-sm px-2.5 py-1.5 fw-semibold dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                            <i class="fa-solid fa-sliders me-1"></i> Tetapan
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+                            <li>
+                                <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalTetapanAwal">
+                                    <i class="fa-solid fa-wallet me-2 text-primary"></i>Baki Awal &amp; Bulan Mula ({{ $tetapanTahun->labelTarikhPembukaan() }})
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalAkaunBank">
+                                    <i class="fa-solid fa-building-columns me-2 text-primary"></i>Maklumat Akaun Bank Surau
+                                </button>
+                            </li>
+                            @if($tutupBulan?->status === 'DISAHKAN')
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <a class="dropdown-item text-danger fw-semibold" href="{{ route('surau.kewangan_v2.aliran.pdf', $bulanDipilih) }}" target="_blank">
+                                        <i class="fa-solid fa-file-pdf me-2"></i>Cetak PDF Bulanan ({{ $bulanDipilihPendek }})
+                                    </a>
+                                </li>
+                            @endif
+                            @if($penyataTahunan && $penyataTahunan->sudahLengkapDiaudit())
+                                <li>
+                                    <a class="dropdown-item text-success fw-semibold" href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunSemasa]) }}" target="_blank">
+                                        <i class="fa-solid fa-file-pdf me-2"></i>Cetak PDF Tahunan ({{ $tahunSemasa }})
+                                    </a>
+                                </li>
+                            @endif
+                        </ul>
+                    </div>
                 </div>
             </div>
         </div>
 
-        {{-- ── SUSUN ATUR 2 PANEL: LEJAR TRANSAKSI (KIRI) + PENYATA BANK & PENGESAHAN PENGERUSI (KANAN) ── --}}
+        @php
+            $bakiBukuBankSemasa = (float) ($tutupBulan->baki_akhir_bank ?? $bakiBankBulan);
+            $adaRekodPenyataBank = $adakahAkaunBankAktif && !$isBulanSebelumMula && $tutupBulan->baki_penyata_bank !== null;
+            $variansBankSemasa = $adaRekodPenyataBank
+                ? round($bakiBukuBankSemasa - (float) $tutupBulan->baki_penyata_bank, 2)
+                : 0.00;
+            $adaVariansBank = $adaRekodPenyataBank && abs($variansBankSemasa) >= 0.01;
+            $isBolehEditPenyata = !in_array($tutupBulan->status, ['DISAHKAN', 'MENUNGGU'], true);
+        @endphp
+
+        @if($adaVariansBank)
+            <div class="card border-0 shadow-sm rounded-3 mb-3" style="border-left: 4px solid #dc2626 !important; background: #fff8f8;">
+                <div class="card-body py-3 px-3 px-md-4">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                        <div class="d-flex align-items-start gap-2.5">
+                            <div class="rounded-circle bg-danger bg-opacity-10 text-danger d-flex align-items-center justify-content-center flex-shrink-0 mt-0.5" style="width: 36px; height: 36px;">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <h6 class="fw-bold text-danger mb-0" style="font-size: 0.92rem;">
+                                        Amaran Varians Bank Dikesan:
+                                        {{ $variansBankSemasa > 0 ? '+' : '-' }}RM {{ number_format(abs($variansBankSemasa), 2) }}
+                                    </h6>
+                                    <span class="badge bg-white text-dark border fw-normal" style="font-size: 11px;">
+                                        Buku Bank: <strong>RM {{ number_format($bakiBukuBankSemasa, 2) }}</strong>
+                                    </span>
+                                    <span class="badge bg-white text-dark border fw-normal" style="font-size: 11px;">
+                                        Penyata Bank: <strong>RM {{ number_format($tutupBulan->baki_penyata_bank, 2) }}</strong>
+                                    </span>
+                                </div>
+                                <div class="text-secondary" style="font-size: 12.5px; line-height: 1.5;">
+                                    Baki Buku Bank sistem tidak sepadan dengan Baki Penyata Bank yang dimuat naik. Sila semak dua perkara berikut sebelum menghantar kepada Pengerusi:
+                                    <ul class="mb-0 mt-1 ps-3">
+                                        <li>Semak <strong>Kaedah Bayaran</strong> transaksi dalam lejar di bawah (pastikan bayaran tunai direkodkan sebagai <strong>Tunai</strong>, bukan <strong>Pindahan Bank</strong>).</li>
+                                        <li>Semak <strong>Baki Akhir Penyata Bank</strong> yang dimasukkan agar tepat mengikut baki penutup penyata bank bulan {{ $bulanDipilihLabel }}.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        @if($isBolehEditPenyata)
+                            <div class="flex-shrink-0">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger fw-semibold text-nowrap"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalPenyataBank">
+                                    <i class="fa-solid fa-pen-to-square me-1"></i> Semak Penyata Bank
+                                </button>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- ── SUSUN ATUR 2 PANEL KORPORAT: LEJAR TRANSAKSI (KIRI 8) + PENYATA BANK & PENGESAHAN (KANAN 4) ── --}}
         <div class="row g-3 align-items-start">
             {{-- PANEL KIRI: LEJAR TRANSAKSI BULANAN --}}
-            <div class="col-lg-9">
+            <div class="col-lg-8">
                 <div class="card border-0 shadow-sm rounded-3">
                     <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                         <h6 class="fw-bold mb-0 text-dark">
@@ -663,7 +1022,24 @@
                                         <td><span class="badge bg-light text-dark border">{{ $t->kategori }}</span></td>
                                         <td>
                                             <div class="fw-semibold text-dark">{{ $t->keterangan }}</div>
-                                            <div class="text-muted small" style="font-size: 11px;">Kaedah: {{ $t->kaedah_bayaran }}</div>
+                                            @php
+                                                $labelKaedahLedger = match ($t->kaedah_bayaran) {
+                                                    'TUNAI' => 'Tunai (Akaun Tunai)',
+                                                    'BANK_TRANSFER' => 'Pindahan Bank (Akaun Bank)',
+                                                    'QR_DUITNOW' => 'QR DuitNow (Akaun Bank)',
+                                                    'CEK' => 'Cek (Akaun Bank)',
+                                                    'TUNAI_KE_BANK' => 'Tunai → Bank',
+                                                    'BANK_KE_TUNAI' => 'Bank → Tunai',
+                                                    default => $t->kaedah_bayaran ?: '-',
+                                                };
+                                                $isKaedahTunai = $t->kaedah_bayaran === 'TUNAI';
+                                                $isKaedahBank = in_array($t->kaedah_bayaran, ['BANK_TRANSFER', 'QR_DUITNOW', 'CEK'], true);
+                                            @endphp
+                                            <div class="mt-0.5">
+                                                <span class="badge fw-normal {{ $isKaedahTunai ? 'bg-success-subtle text-success border border-success-subtle' : ($isKaedahBank ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-info-subtle text-info-emphasis border border-info-subtle') }}" style="font-size: 10.5px;">
+                                                    <i class="fa-solid {{ $isKaedahTunai ? 'fa-wallet' : ($isKaedahBank ? 'fa-building-columns' : 'fa-right-left') }} me-1"></i>{{ $labelKaedahLedger }}
+                                                </span>
+                                            </div>
                                         </td>
                                         <td class="text-nowrap">
                                             @if($t->no_resit_baucar)
@@ -757,14 +1133,27 @@
             </div>
 
             {{-- PANEL KANAN: PENYATA BANK & PENGESAHAN PENGERUSI --}}
-            <div class="col-lg-3">
-                <div class="d-flex flex-column gap-3 position-sticky" style="top: 1rem;">
+            <div class="col-lg-4">
+                <div class="d-flex flex-column gap-3 position-sticky" style="top: 1.25rem;">
                     {{-- KAD 1: PENYATA BANK --}}
-                    <div class="card border-0 shadow-sm rounded-3">
+                    <div class="card border-0 shadow-sm rounded-3 {{ $adaVariansBank ? 'border border-danger border-opacity-50' : '' }}">
                         <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex justify-content-between align-items-center gap-1">
-                            <h6 class="fw-bold text-dark mb-0" style="font-size: 0.88rem;">
-                                <i class="fa-solid fa-building-columns text-primary me-1.5"></i>Penyata Bank
-                            </h6>
+                            <div class="d-flex align-items-center gap-1.5 min-w-0">
+                                <h6 class="fw-bold text-dark mb-0 text-nowrap" style="font-size: 0.88rem;">
+                                    <i class="fa-solid fa-building-columns text-primary me-1.5"></i>Penyata Bank
+                                </h6>
+                                @if($adaRekodPenyataBank)
+                                    @if($adaVariansBank)
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 10px;">
+                                            <i class="fa-solid fa-triangle-exclamation me-0.5"></i>Ada Varians
+                                        </span>
+                                    @else
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 10px;">
+                                            <i class="fa-solid fa-check me-0.5"></i>Sepadan
+                                        </span>
+                                    @endif
+                                @endif
+                            </div>
                             @if(!$isBulanSebelumMula && $adakahAkaunBankAktif)
                                 @if($tutupBulan->baki_penyata_bank === null)
                                     <button type="button" class="btn btn-outline-primary btn-sm p-1 px-1.5" data-bs-toggle="modal" data-bs-target="#modalPenyataBank" title="Muat Naik Penyata Bank">
@@ -839,10 +1228,16 @@
                                             <span class="text-muted">Penyata Bank</span>
                                             <strong class="text-success text-nowrap">RM {{ number_format($tutupBulan->baki_penyata_bank, 2) }}</strong>
                                         </div>
-                                        <div class="d-flex justify-content-between align-items-center gap-1 pt-1 mt-1 border-top">
-                                            <span class="fw-semibold text-secondary">Varians (Bank)</span>
-                                            <strong class="text-nowrap {{ abs($tutupBulan->perbezaan_rekod_bank) < 0.01 ? 'text-success' : 'text-danger' }}">
-                                                RM {{ number_format($tutupBulan->perbezaan_rekod_bank, 2) }}
+                                        <div class="d-flex justify-content-between align-items-center gap-1 pt-1.5 pb-1.5 px-2 mt-1 rounded-2 {{ $adaVariansBank ? 'bg-danger bg-opacity-10 border border-danger border-opacity-25' : 'bg-success bg-opacity-10 border border-success border-opacity-25' }}">
+                                            <span class="fw-semibold {{ $adaVariansBank ? 'text-danger' : 'text-success' }}">
+                                                <i class="fa-solid {{ $adaVariansBank ? 'fa-triangle-exclamation' : 'fa-circle-check' }} me-1"></i>Varians (Bank)
+                                            </span>
+                                            <strong class="text-nowrap {{ $adaVariansBank ? 'text-danger' : 'text-success' }}">
+                                                @if($adaVariansBank)
+                                                    {{ $variansBankSemasa > 0 ? '+' : '-' }}RM {{ number_format(abs($variansBankSemasa), 2) }}
+                                                @else
+                                                    RM 0.00 (Sepadan)
+                                                @endif
                                             </strong>
                                         </div>
                                         <div class="d-flex justify-content-between align-items-center gap-1 pt-1 border-top text-muted" style="font-size: 11px;">
@@ -861,7 +1256,7 @@
                     </div>
 
                     {{-- KAD 2: PENGESAHAN PENGERUSI --}}
-                    <div class="card border-0 shadow-sm rounded-3">
+                    <div class="card border-0 shadow-sm rounded-3" id="kadPengesahanBulanan">
                         <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex justify-content-between align-items-center gap-1">
                             <h6 class="fw-bold text-dark mb-0" style="font-size: 0.88rem;">
                                 <i class="fa-solid fa-stamp text-primary me-1.5"></i>Pengesahan
@@ -883,13 +1278,18 @@
                                 </a>
                             @else
                                 @if($tutupBulan->status === 'DISAHKAN')
-                                    <div class="alert alert-success py-2 px-3 mb-0 small rounded-3">
+                                    <div class="alert alert-success py-2 px-3 mb-2 small rounded-3">
                                         <strong><i class="fa-solid fa-circle-check me-1"></i> DISAHKAN</strong>
                                         <div class="text-muted mt-1" style="font-size: 11px;">Tarikh: {{ $tutupBulan->tarikh_disahkan?->format('d/m/Y H:i') }}</div>
                                         @if($tutupBulan->catatan_pengerusi)
                                             <div class="mt-1 fst-italic">"{{ $tutupBulan->catatan_pengerusi }}"</div>
                                         @endif
                                     </div>
+                                    <a href="{{ route('surau.kewangan_v2.aliran.pdf', $bulanDipilih) }}"
+                                       target="_blank"
+                                       class="btn btn-outline-danger btn-sm w-100 fw-semibold">
+                                        <i class="fa-solid fa-file-pdf me-1"></i> Cetak PDF Aliran {{ $bulanDipilihPendek }}
+                                    </a>
                                 @elseif($tutupBulan->status === 'MENUNGGU')
                                     <div class="alert alert-warning py-2 px-3 mb-0 small rounded-3">
                                         <strong><i class="fa-solid fa-clock me-1"></i> MENUNGGU SEMAKAN PENGERUSI</strong>
@@ -944,7 +1344,11 @@
                                                 <button type="button"
                                                         class="btn btn-warning btn-sm w-100 fw-bold shadow-sm"
                                                         id="btnHantarTutupBulan"
-                                                        data-bulan="{{ \Carbon\Carbon::createFromFormat('Y-m', $bulanDipilih)->locale('ms')->translatedFormat('F Y') }}">
+                                                        data-bulan="{{ \Carbon\Carbon::createFromFormat('Y-m', $bulanDipilih)->locale('ms')->translatedFormat('F Y') }}"
+                                                        data-ada-varians="{{ $adaVariansBank ? '1' : '0' }}"
+                                                        data-varians-teks="{{ $adaVariansBank ? (($variansBankSemasa > 0 ? '+' : '-') . 'RM ' . number_format(abs($variansBankSemasa), 2)) : '' }}"
+                                                        data-buku-bank="RM {{ number_format($bakiBukuBankSemasa, 2) }}"
+                                                        data-penyata-bank="{{ $adaRekodPenyataBank ? 'RM ' . number_format($tutupBulan->baki_penyata_bank, 2) : '' }}">
                                                     <i class="fa-solid fa-paper-plane me-1"></i> Tutup &amp; Hantar ke Pengerusi
                                                 </button>
                                                 @if(!$adakahAkaunBankAktif)
@@ -1198,45 +1602,39 @@
                     </span>
                 </div>
 
-                {{-- Kanan: Semua Butang Tindakan Bendahari Sebaris --}}
-                <div class="d-flex flex-wrap align-items-center gap-1.5">
+                {{-- Kanan: Tindakan Ringkas Tab Tahunan --}}
+                <div class="d-flex flex-wrap align-items-center gap-2">
                     <button type="button"
-                            class="btn btn-primary btn-sm px-2.5 py-1.5 fw-bold shadow-sm"
+                            class="btn btn-primary btn-sm px-3 py-1.5 fw-bold shadow-sm"
                             data-bs-toggle="modal"
                             data-bs-target="#modalTambahTransaksi">
                         <i class="fa-solid fa-plus-circle me-1"></i> Tambah Transaksi
                     </button>
 
-                    <button type="button"
-                            class="btn btn-outline-dark btn-sm px-2.5 py-1.5 fw-semibold"
-                            data-bs-toggle="modal"
-                            data-bs-target="#modalTetapanAwal"
-                            title="Tetapan Baki Pembukaan ({{ $tetapanTahun->labelTarikhPembukaan() }})">
-                        <i class="fa-solid fa-sliders me-1"></i> Baki Awal
-                    </button>
-
-                    @if($adakahAkaunBankAktif && !$isBulanSebelumMula)
-                        <button type="button"
-                                class="btn btn-outline-primary btn-sm px-2.5 py-1.5 fw-semibold"
-                                data-bs-toggle="modal"
-                                data-bs-target="#modalPenyataBank">
-                            <i class="fa-solid fa-building-columns me-1"></i> Penyata Bank
+                    <div class="dropdown">
+                        <button class="btn btn-outline-secondary btn-sm px-2.5 py-1.5 fw-semibold dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                            <i class="fa-solid fa-sliders me-1"></i> Tetapan
                         </button>
-                    @endif
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+                            <li>
+                                <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalTetapanAwal">
+                                    <i class="fa-solid fa-wallet me-2 text-primary"></i>Baki Awal &amp; Bulan Mula ({{ $tetapanTahun->labelTarikhPembukaan() }})
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalAkaunBank">
+                                    <i class="fa-solid fa-building-columns me-2 text-primary"></i>Maklumat Akaun Bank Surau
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
 
                     @if($penyataTahunan && $penyataTahunan->sudahLengkapDiaudit())
                         <a href="{{ route('surau.kewangan_v2.penyata.pdf', ['tahun' => $tahunSemasa]) }}"
                            target="_blank"
-                           class="btn btn-outline-secondary btn-sm px-2.5 py-1.5 fw-semibold">
-                            <i class="fa-solid fa-file-pdf text-danger me-1"></i> PDF Tahunan
+                           class="btn btn-outline-danger btn-sm px-2.5 py-1.5 fw-semibold">
+                            <i class="fa-solid fa-file-pdf me-1"></i> Cetak PDF Tahunan
                         </a>
-                    @else
-                        <button type="button"
-                                class="btn btn-outline-secondary btn-sm px-2.5 py-1.5 fw-semibold opacity-75"
-                                disabled
-                                title="PDF Tahunan hanya boleh dicetak selepas disahkan Pengerusi dan diperakukan Pemeriksa Kira-Kira 1 &amp; 2">
-                            <i class="fa-solid fa-lock me-1"></i> PDF Tahunan
-                        </button>
                     @endif
                 </div>
             </div>
@@ -1521,13 +1919,15 @@
                             <select name="kategori" id="modal_kategori" class="form-select" required></select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold">Kaedah Bayaran</label>
-                            <select name="kaedah_bayaran" id="modal_kaedah_bayaran" class="form-select">
-                                <option value="BANK_TRANSFER">Pindahan Bank</option>
-                                <option value="TUNAI">Tunai</option>
-                                <option value="QR_DUITNOW">QR DuitNow</option>
-                                <option value="CEK">Cek</option>
+                            <label class="form-label small fw-bold">Kaedah Bayaran <span class="text-danger">*</span></label>
+                            <select name="kaedah_bayaran" id="modal_kaedah_bayaran" class="form-select" required>
+                                <option value="" disabled selected>-- Pilih Kaedah Bayaran --</option>
+                                <option value="TUNAI">Tunai (Akaun Tunai di Tangan)</option>
+                                <option value="BANK_TRANSFER">Pindahan Bank (Akaun Bank)</option>
+                                <option value="QR_DUITNOW">QR DuitNow (Akaun Bank)</option>
+                                <option value="CEK">Cek (Akaun Bank)</option>
                             </select>
+                            <div id="nota_kesan_kaedah" class="small mt-1 d-none" style="font-size: 11px;"></div>
                             <div id="notis_kaedah_tunai" class="text-info-emphasis small mt-1 d-none" style="font-size: 11px;">
                                 <i class="fa-solid fa-coins me-1"></i> Akaun bank belum dibuka pada bulan ini — mod Tunai sahaja.
                             </div>
@@ -1669,13 +2069,14 @@
                             <select name="kategori" id="edit_modal_kategori" class="form-select" required></select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold">Kaedah Bayaran</label>
-                            <select name="kaedah_bayaran" id="edit_kaedah_bayaran" class="form-select">
-                                <option value="BANK_TRANSFER">Pindahan Bank</option>
-                                <option value="TUNAI">Tunai</option>
-                                <option value="QR_DUITNOW">QR DuitNow</option>
-                                <option value="CEK">Cek</option>
+                            <label class="form-label small fw-bold">Kaedah Bayaran <span class="text-danger">*</span></label>
+                            <select name="kaedah_bayaran" id="edit_kaedah_bayaran" class="form-select" required>
+                                <option value="TUNAI">Tunai (Akaun Tunai di Tangan)</option>
+                                <option value="BANK_TRANSFER">Pindahan Bank (Akaun Bank)</option>
+                                <option value="QR_DUITNOW">QR DuitNow (Akaun Bank)</option>
+                                <option value="CEK">Cek (Akaun Bank)</option>
                             </select>
+                            <div id="nota_edit_kesan_kaedah" class="small mt-1 d-none" style="font-size: 11px;"></div>
                             <div id="notis_edit_kaedah_tunai" class="text-info-emphasis small mt-1 d-none" style="font-size: 11px;">
                                 <i class="fa-solid fa-coins me-1"></i> Akaun bank belum dibuka pada bulan ini — mod Tunai sahaja.
                             </div>
@@ -1721,17 +2122,56 @@ const kodBulanMulaTahun = @json($kodBulanMula);
 const adaAkaunBankSurau = @json($adaAkaunBank ?? false);
 const tarikhPembukaanAkaunKod = @json($tarikhPembukaanAkaunKod);
 
-function isiPilihanKaedah(selectKaedah, jenis, nilaiTerpilih = null) {
+function kemaskiniNotaKaedah(selectKaedahId, notaId) {
+    const selectKaedah = document.getElementById(selectKaedahId);
+    const notaEl = document.getElementById(notaId);
+    if (!selectKaedah || !notaEl) return;
+
+    const val = selectKaedah.value;
+    if (!val) {
+        notaEl.innerHTML = '';
+        notaEl.className = 'small mt-1 d-none';
+        return;
+    }
+
+    if (val === 'TUNAI') {
+        notaEl.className = 'small mt-1 text-success';
+        notaEl.innerHTML = '<i class="fa-solid fa-wallet me-1"></i>Melibatkan <strong>Akaun Tunai di Tangan</strong> (baki bank tidak berubah).';
+    } else if (val === 'TUNAI_KE_BANK') {
+        notaEl.className = 'small mt-1 text-primary';
+        notaEl.innerHTML = '<i class="fa-solid fa-right-left me-1"></i>Tunai berkurang, <strong>Akaun Bank</strong> bertambah.';
+    } else if (val === 'BANK_KE_TUNAI') {
+        notaEl.className = 'small mt-1 text-primary';
+        notaEl.innerHTML = '<i class="fa-solid fa-right-left me-1"></i><strong>Akaun Bank</strong> berkurang, Tunai bertambah.';
+    } else {
+        notaEl.className = 'small mt-1 text-primary';
+        notaEl.innerHTML = '<i class="fa-solid fa-building-columns me-1"></i>Melibatkan <strong>Akaun Bank</strong> (perlu sepadan dengan Penyata Bank).';
+    }
+}
+
+function isiPilihanKaedah(selectKaedah, jenis, nilaiTerpilih = null, sertakanPlaceholder = false) {
     if (!selectKaedah) return;
     const peta = jenis === 'PINDAHAN' ? kaedahPindahan : kaedahBiasa;
-    const current = nilaiTerpilih || selectKaedah.value;
+    const current = nilaiTerpilih !== null ? nilaiTerpilih : selectKaedah.value;
+    const adaDalamPeta = current && Object.prototype.hasOwnProperty.call(peta, current);
     selectKaedah.innerHTML = '';
+
+    if (sertakanPlaceholder && jenis !== 'PINDAHAN') {
+        const optPlaceholder = document.createElement('option');
+        optPlaceholder.value = '';
+        optPlaceholder.textContent = '-- Pilih Kaedah Bayaran --';
+        optPlaceholder.disabled = true;
+        if (!adaDalamPeta) {
+            optPlaceholder.selected = true;
+        }
+        selectKaedah.appendChild(optPlaceholder);
+    }
 
     Object.entries(peta).forEach(([val, label]) => {
         const opt = document.createElement('option');
         opt.value = val;
         opt.textContent = label;
-        if (current && val === current) {
+        if (adaDalamPeta && val === current) {
             opt.selected = true;
         }
         selectKaedah.appendChild(opt);
@@ -1783,7 +2223,9 @@ function semakKelayakanTarikhModal(opts) {
             notisTunai?.classList.add('d-none');
         } else {
             Array.from(selectKaedah.options).forEach((opt) => {
-                if (opt.value !== 'TUNAI') {
+                if (opt.value === '') {
+                    opt.disabled = true;
+                } else if (opt.value !== 'TUNAI') {
                     opt.disabled = !bankAktif;
                 }
             });
@@ -1791,6 +2233,9 @@ function semakKelayakanTarikhModal(opts) {
                 selectKaedah.value = 'TUNAI';
             }
             notisTunai?.classList.toggle('d-none', bankAktif);
+        }
+        if (opts.notaKaedahId) {
+            kemaskiniNotaKaedah(opts.kaedahId, opts.notaKaedahId);
         }
     }
 }
@@ -1804,10 +2249,11 @@ function semakTarikhTerkunci() {
         jenisId: 'modal_jenis',
         kaedahId: 'modal_kaedah_bayaran',
         notisTunaiId: 'notis_kaedah_tunai',
+        notaKaedahId: 'nota_kesan_kaedah',
     });
 }
 
-function kemaskiniKategoriDanKaedah(selectKatId, selectKaedahId, jenis, nilaiKategori = null, nilaiKaedah = null) {
+function kemaskiniKategoriDanKaedah(selectKatId, selectKaedahId, jenis, nilaiKategori = null, nilaiKaedah = null, sertakanPlaceholder = false) {
     const select = document.getElementById(selectKatId);
     const selectKaedah = document.getElementById(selectKaedahId);
     if (!select) return;
@@ -1837,11 +2283,11 @@ function kemaskiniKategoriDanKaedah(selectKatId, selectKaedahId, jenis, nilaiKat
         select.appendChild(opt);
     }
 
-    isiPilihanKaedah(selectKaedah, jenis, nilaiKaedah);
+    isiPilihanKaedah(selectKaedah, jenis, nilaiKaedah, sertakanPlaceholder);
 }
 
 function tukarKategori(jenis) {
-    kemaskiniKategoriDanKaedah('modal_kategori', 'modal_kaedah_bayaran', jenis);
+    kemaskiniKategoriDanKaedah('modal_kategori', 'modal_kaedah_bayaran', jenis, null, null, true);
     semakTarikhTerkunci();
 }
 
@@ -1854,11 +2300,12 @@ function semakTarikhEditTerkunci() {
         jenisId: 'edit_modal_jenis',
         kaedahId: 'edit_kaedah_bayaran',
         notisTunaiId: 'notis_edit_kaedah_tunai',
+        notaKaedahId: 'nota_edit_kesan_kaedah',
     });
 }
 
 function tukarKategoriEdit(jenis, nilaiTerpilih = null, kaedahTerpilih = null) {
-    kemaskiniKategoriDanKaedah('edit_modal_kategori', 'edit_kaedah_bayaran', jenis, nilaiTerpilih, kaedahTerpilih);
+    kemaskiniKategoriDanKaedah('edit_modal_kategori', 'edit_kaedah_bayaran', jenis, nilaiTerpilih, kaedahTerpilih, false);
     semakTarikhEditTerkunci();
 }
 
@@ -1866,8 +2313,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const elJenis = document.getElementById('modal_jenis');
     const inputTarikh = document.getElementById('input_tarikh_transaksi');
     const editInputTarikh = document.getElementById('edit_input_tarikh');
+    const selectKaedahTambah = document.getElementById('modal_kaedah_bayaran');
+    const selectKaedahEdit = document.getElementById('edit_kaedah_bayaran');
+    const modalTambahEl = document.getElementById('modalTambahTransaksi');
 
     if (elJenis) tukarKategori(elJenis.value);
+
+    if (selectKaedahTambah) {
+        selectKaedahTambah.addEventListener('change', () => kemaskiniNotaKaedah('modal_kaedah_bayaran', 'nota_kesan_kaedah'));
+    }
+
+    if (selectKaedahEdit) {
+        selectKaedahEdit.addEventListener('change', () => kemaskiniNotaKaedah('edit_kaedah_bayaran', 'nota_edit_kesan_kaedah'));
+    }
+
+    if (modalTambahEl) {
+        modalTambahEl.addEventListener('show.bs.modal', () => {
+            if (elJenis) {
+                kemaskiniKategoriDanKaedah('modal_kategori', 'modal_kaedah_bayaran', elJenis.value, null, '', true);
+                semakTarikhTerkunci();
+            }
+        });
+    }
 
     if (inputTarikh) {
         inputTarikh.addEventListener('change', semakTarikhTerkunci);
@@ -1903,7 +2370,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             document.getElementById('edit_modal_jenis').value = jenis;
             document.getElementById('edit_input_tarikh').value = tarikh;
-            tukarKategoriEdit(jenis, kategori, kaedah || (jenis === 'PINDAHAN' ? 'TUNAI_KE_BANK' : 'BANK_TRANSFER'));
+            tukarKategoriEdit(jenis, kategori, kaedah || (jenis === 'PINDAHAN' ? 'TUNAI_KE_BANK' : 'TUNAI'));
             document.getElementById('edit_jumlah').value = jumlah;
             document.getElementById('edit_keterangan').value = keterangan;
             document.getElementById('edit_no_resit').value = noResit;
@@ -2012,15 +2479,29 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             const form = document.getElementById('formTutupBulan');
             const bulanNama = this.dataset.bulan || 'bulan ini';
+            const adaVarians = this.dataset.adaVarians === '1';
+            const variansTeks = this.dataset.variansTeks || '';
+            const bukuBank = this.dataset.bukuBank || '';
+            const penyataBank = this.dataset.penyataBank || '';
+
+            const amaranVariansHtml = adaVarians
+                ? `<div class="alert alert-danger text-start small py-2 px-3 mt-2 mb-2" style="font-size: 12.5px;">
+                        <strong><i class="fa-solid fa-triangle-exclamation me-1"></i>Amaran Varians Bank (${variansTeks})</strong><br>
+                        Baki Buku Bank (<strong>${bukuBank}</strong>) tidak sepadan dengan Penyata Bank (<strong>${penyataBank}</strong>).
+                        Sila semak <strong>Kaedah Bayaran</strong> transaksi atau baki akhir penyata bank sebelum menghantar.
+                   </div>`
+                : '';
 
             Swal.fire({
-                title: 'Tutup Akaun & Hantar?',
-                html: `Akaun bagi bulan <strong>${bulanNama}</strong> akan dikunci untuk semakan dan pengesahan Pengerusi Surau.<br><small class="text-muted">Sebarang pertambahan/pindaan transaksi bulan ini tidak dibenarkan sehingga disemak.</small>`,
-                icon: 'question',
+                title: adaVarians ? 'Ada Varians Bank — Tetap Hantar?' : 'Tutup Akaun & Hantar?',
+                html: `Akaun bagi bulan <strong>${bulanNama}</strong> akan dikunci untuk semakan dan pengesahan Pengerusi Surau.${amaranVariansHtml}<small class="text-muted">Sebarang pertambahan/pindaan transaksi bulan ini tidak dibenarkan sehingga disemak.</small>`,
+                icon: adaVarians ? 'warning' : 'question',
                 showCancelButton: true,
-                confirmButtonColor: '#f59e0b',
+                confirmButtonColor: adaVarians ? '#dc2626' : '#f59e0b',
                 cancelButtonColor: '#6c757d',
-                confirmButtonText: '<i class="fa-solid fa-paper-plane me-1"></i> Ya, Tutup & Hantar',
+                confirmButtonText: adaVarians
+                    ? '<i class="fa-solid fa-paper-plane me-1"></i> Tetap Hantar ke Pengerusi'
+                    : '<i class="fa-solid fa-paper-plane me-1"></i> Ya, Tutup & Hantar',
                 cancelButtonText: 'Semak Semula',
                 reverseButtons: true
             }).then((result) => {

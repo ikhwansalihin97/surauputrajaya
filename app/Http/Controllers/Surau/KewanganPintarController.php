@@ -540,6 +540,48 @@ class KewanganPintarController extends Controller
         $jumlahBulanKuiri = $bulanKoleksi->where('status', 'KUIRI')->count();
         $semuaBulanDisahkan = ($jumlahBulanAktif > 0 && $jumlahBulanDisahkan === $jumlahBulanAktif);
 
+        // Pecahan baki akhir tahun (Tunai vs Bank) & semakan keseimbangan/varians bulanan
+        $pecahanAkhirTahun = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, sprintf('%04d-12', $tahun));
+        $bakiTunaiAkhirTahun = $pecahanAkhirTahun['akhir_tunai'];
+        $bakiBankAkhirTahun = $pecahanAkhirTahun['akhir_bank'];
+
+        $namaBulanMsShow = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Mac', 4 => 'April',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Julai', 8 => 'Ogos',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Disember',
+        ];
+        $bulanBankVarians = 0;
+        $bulanBankTiadaPenyata = 0;
+        $senaraiBulanVarians = [];
+        for ($m = $bulanMula; $m <= 12; $m++) {
+            $kod = sprintf('%04d-%02d', $tahun, $m);
+            $tb = $senaraiTutupTahun->get($kod);
+            $bankAktifBln = $surau->adakahAkaunBankAktifPadaBulan($kod);
+
+            if ($tb && $tb->baki_penyata_bank !== null) {
+                $bakiBankBln = (float) ($tb->baki_akhir_bank ?? $tb->baki_akhir_buku);
+                $variansBln = round($bakiBankBln - (float) $tb->baki_penyata_bank, 2);
+                if (abs($variansBln) >= 0.01) {
+                    $bulanBankVarians++;
+                    $senaraiBulanVarians[] = [
+                        'kod' => $kod,
+                        'nama' => $namaBulanMsShow[$m] . ' ' . $tahun,
+                        'buku_bank' => $bakiBankBln,
+                        'penyata_bank' => (float) $tb->baki_penyata_bank,
+                        'varians' => $variansBln,
+                    ];
+                }
+            } elseif ($bankAktifBln) {
+                $bulanBankTiadaPenyata++;
+            }
+        }
+
+        $tbDisember = $senaraiTutupTahun->get(sprintf('%04d-12', $tahun));
+        $bakiPenyataBankDisember = $tbDisember?->baki_penyata_bank;
+        $variansBankDisember = $bakiPenyataBankDisember !== null
+            ? round($bakiBankAkhirTahun - (float) $bakiPenyataBankDisember, 2)
+            : null;
+
         $penyataTahunan = SurauKewanganV2PenyataTahunan::firstOrCreate(
             ['surau_id' => $surau->id, 'tahun' => $tahun],
             [
@@ -637,6 +679,13 @@ class KewanganPintarController extends Controller
             'tahunanPerbelanjaan',
             'tahunanLebihan',
             'bakiAkhirTahun',
+            'bakiTunaiAkhirTahun',
+            'bakiBankAkhirTahun',
+            'bakiPenyataBankDisember',
+            'variansBankDisember',
+            'bulanBankVarians',
+            'bulanBankTiadaPenyata',
+            'senaraiBulanVarians',
             'pendapatanByKategori',
             'perbelanjaanByKategori',
             'bulanMatriks',
@@ -1454,8 +1503,14 @@ class KewanganPintarController extends Controller
                 ->first();
         }
 
-        // Jika tidak dipaksa jana semula dan fail laporan kewangan sudah wujud dalam storage, terus stream/muat turun fail tersebut
-        if (!$forceRegenerate && $mesyuarat && $mesyuarat->laporan_kewangan_path && Storage::disk('public')->exists($mesyuarat->laporan_kewangan_path)) {
+        // Jika tidak dipaksa jana semula dan fail laporan kewangan sudah wujud serta masih terkini berbanding templat PDF, terus stream fail tersebut
+        $templatePdfPath = resource_path('views/pdf/v2/laporan_kewangan_agm_diaudit.blade.php');
+        $failArkibMasihTerkini = $mesyuarat
+            && $mesyuarat->laporan_kewangan_path
+            && Storage::disk('public')->exists($mesyuarat->laporan_kewangan_path)
+            && (!file_exists($templatePdfPath) || filemtime(Storage::disk('public')->path($mesyuarat->laporan_kewangan_path)) >= filemtime($templatePdfPath));
+
+        if (!$forceRegenerate && $failArkibMasihTerkini) {
             return response()->file(Storage::disk('public')->path($mesyuarat->laporan_kewangan_path), [
                 'Content-Type' => 'application/pdf',
                 'Content-Disposition' => 'inline; filename="Laporan_Kewangan_AGM_' . $surau->nama_surau . '_' . $tahun . '.pdf"',
@@ -1497,6 +1552,16 @@ class KewanganPintarController extends Controller
         $rekodBankTerkini = $senaraiTutupBulan->first(fn($t) => !empty($t->nama_bank) || !empty($t->no_akaun_bank));
         $namaBankPaparan = $rekodBankTerkini?->nama_bank ?? $tetapan?->nama_bank ?? $surau->nama_bank ?? null;
         $noAkaunPaparan = $rekodBankTerkini?->no_akaun_bank ?? $tetapan?->no_akaun_bank ?? $surau->no_akaun_bank ?? null;
+
+        $bulanMula = $tetapan?->bulanMulaEfektif() ?? 1;
+        $pecahanAkhirTahun = SurauKewanganV2TutupBulan::kiraPecahanBakiTahun($surau, sprintf('%04d-12', $tahun));
+        $bakiTunaiAkhirTahun = $pecahanAkhirTahun['akhir_tunai'];
+        $bakiBankAkhirTahun = $pecahanAkhirTahun['akhir_bank'];
+        $tbDisember = $senaraiTutupBulan->firstWhere('bulan_tahun', sprintf('%04d-12', $tahun));
+        $bakiPenyataBankDisember = $tbDisember?->baki_penyata_bank;
+        $variansBankDisember = $bakiPenyataBankDisember !== null
+            ? round($bakiBankAkhirTahun - (float) $bakiPenyataBankDisember, 2)
+            : null;
 
         $ajkList = $sesi ? \App\Models\SurauCommittee::where('agm_sesi_id', $sesi->id)->get() : collect();
 
@@ -1584,10 +1649,15 @@ class KewanganPintarController extends Controller
             'mesyuarat',
             'penyata',
             'tetapan',
+            'bulanMula',
             'totalPendapatan',
             'totalPerbelanjaan',
             'lebihan',
             'bakiBuku',
+            'bakiTunaiAkhirTahun',
+            'bakiBankAkhirTahun',
+            'bakiPenyataBankDisember',
+            'variansBankDisember',
             'pendapatanByKategori',
             'perbelanjaanByKategori',
             'transaksiPendapatanGrouped',
